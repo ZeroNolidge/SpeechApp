@@ -2403,7 +2403,7 @@ class KitchenBeatStateTest {
     fun onlyTapChoiceAndFlipUseTheChoiceStrip() {
         assertTrue(KitchenFlow.TAP_CHOICE.usesStrip())
         assertTrue(KitchenFlow.FLIP.usesStrip())
-        for (flow in listOf(KitchenFlow.COUNT, KitchenFlow.STIR, KitchenFlow.BUBBLES, KitchenFlow.CUT, KitchenFlow.ASK)) {
+        for (flow in listOf(KitchenFlow.COUNT, KitchenFlow.STIR, KitchenFlow.BUBBLES, KitchenFlow.CUT, KitchenFlow.ASK, KitchenFlow.HANDFUL)) {
             assertFalse(flow.usesStrip(), "$flow shouldn't use the choice strip")
         }
     }
@@ -2447,6 +2447,7 @@ class KitchenBeatStateTest {
             KitchenBeatState(KitchenFlow.COUNT, goal = 3).named().tap(true).tap(true).tap(true),
             KitchenBeatState(KitchenFlow.CUT).named().tap(true),
             KitchenBeatState(KitchenFlow.ASK).named().talked(),
+            KitchenBeatState(KitchenFlow.HANDFUL, goal = 4).named().tap(true).tap(true).tap(true).tap(true),
         )
         for (p in paths) {
             assertEquals(KitchenPhase.CLOSE, p.phase)

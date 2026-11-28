@@ -28,6 +28,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -62,6 +63,7 @@ import com.zeronolidge.speechapp.logic.hasWrongTaps
 import com.zeronolidge.speechapp.logic.KitchenGame
 import com.zeronolidge.speechapp.logic.KitchenLayout
 import com.zeronolidge.speechapp.logic.KitchenPhase
+import com.zeronolidge.speechapp.logic.KitchenHandful
 import com.zeronolidge.speechapp.logic.Numbers
 import com.zeronolidge.speechapp.logic.PatternRound
 import com.zeronolidge.speechapp.logic.Prop
@@ -197,6 +199,11 @@ fun VoiceStoryScreen(id: String, nav: Nav, firstBeat: Int = 0) {
     var kitchenPhase by remember { mutableStateOf(KitchenBeatState(KitchenFlow.FLIP)) }
     var kitchenRound by remember { mutableStateOf<Choice<String>?>(null) }
     var kitchenHopped by remember { mutableStateOf(setOf<Int>()) }
+    var handfulQueued by remember { mutableIntStateOf(0) }
+    var lastHandfulMs by remember { mutableLongStateOf(0L) }
+    var roryCelebrate by remember { mutableStateOf(false) }
+    val handfulOrigin = remember { kotlin.time.TimeSource.Monotonic.markNow() }
+    fun handfulNow() = handfulOrigin.elapsedNow().inWholeMilliseconds + 1L
     var kitchenWrong by remember { mutableIntStateOf(-1) }
     var kitchenWiggleBump by remember { mutableIntStateOf(0) }
     // K3a: true for the moment Rory says "Say it out loud!" on a kitchen talk turn, before he
@@ -241,6 +248,7 @@ fun VoiceStoryScreen(id: String, nav: Nav, firstBeat: Int = 0) {
             KitchenFlow.CUT, KitchenFlow.SWIPE -> 1
             KitchenFlow.DRAG -> 4
             KitchenFlow.PICK -> tiles.size + 1
+            KitchenFlow.HANDFUL -> 1
             else -> tiles.size
         }
         // K-fruit: the drag step's own four slice boxes stay put on screen (unlike a counted
@@ -333,6 +341,11 @@ fun VoiceStoryScreen(id: String, nav: Nav, firstBeat: Int = 0) {
     val strawberryIn = fruitPrepped(FruitPicker.Fruit.STRAWBERRY)
     val grapeIn = fruitPrepped(FruitPicker.Fruit.GRAPE)
     val blueberryIn = fruitPrepped(FruitPicker.Fruit.BLUEBERRY)
+    val blueberryCount = when {
+        blueberryIn -> KitchenHandful.MAX_IN_BOWL
+        beats.getOrNull(index)?.kitchen == KitchenFlow.HANDFUL -> KitchenHandful.berriesInBowl(kitchenHopped.size)
+        else -> 0
+    }
     val fruitDoneFlags = mapOf(
         FruitPicker.Fruit.BANANA to fruitInBowl, FruitPicker.Fruit.STRAWBERRY to strawberryIn,
         FruitPicker.Fruit.GRAPE to grapeIn, FruitPicker.Fruit.BLUEBERRY to blueberryIn,
@@ -758,6 +771,9 @@ fun VoiceStoryScreen(id: String, nav: Nav, firstBeat: Int = 0) {
             if (b.kitchen == com.zeronolidge.speechapp.logic.KitchenFlow.SWIPE) com.zeronolidge.speechapp.ui.art.clearBananaCuts()
             kitchenRound = if (b.kitchen == KitchenFlow.TAP_CHOICE) KitchenGame.tapRound(b.word, b.kitchenChoices.size + 1, gameRnd) else null
             kitchenHopped = emptySet()
+            handfulQueued = 0
+            lastHandfulMs = 0L
+            roryCelebrate = false
             kitchenWrong = -1
             kitchenTapReplayed = false
             phase = VPhase.KITCHEN
@@ -1018,6 +1034,20 @@ fun VoiceStoryScreen(id: String, nav: Nav, firstBeat: Int = 0) {
                 app.speaker.say(Numbers.word(next.tapsDone))
                 logKitchen(next)
             }
+            KitchenFlow.HANDFUL -> {
+                val now = handfulNow()
+                val d = KitchenHandful.onTap(now, lastHandfulMs, kitchenHopped.size, handfulQueued)
+                handfulQueued = d.queued
+                lastHandfulMs = d.acceptedAt
+                if (d.start) {
+                    val i = (0 until KitchenHandful.GOAL).first { it !in kitchenHopped }
+                    kitchenHopped = kitchenHopped + i
+                    val next = kitchenPhase.tap(true)
+                    kitchenPhase = next
+                    logKitchen(next)
+                    if (next.phase == KitchenPhase.CLOSE) roryCelebrate = true
+                }
+            }
             KitchenFlow.FLIP, KitchenFlow.CUT -> {
                 if (beats[index].kitchen == KitchenFlow.CUT) { app.sfx.chop(); println("KITCHEN cut step=$index") }
                 val next = kitchenPhase.tap(true)
@@ -1098,6 +1128,23 @@ fun VoiceStoryScreen(id: String, nav: Nav, firstBeat: Int = 0) {
         idleHelpAt = index to (if (kitchenPhase.tapsDone != before) kitchenPhase.tapsDone else before + 1)
     }
 
+    LaunchedEffect(handfulQueued, kitchenHopped.size, lastHandfulMs) {
+        if (handfulQueued <= 0) return@LaunchedEffect
+        val wait = (KitchenHandful.LOCKOUT_MS - (handfulNow() - lastHandfulMs)).coerceAtLeast(0L)
+        delay(wait)
+        val d = KitchenHandful.drain(handfulNow(), lastHandfulMs, kitchenHopped.size, handfulQueued)
+        handfulQueued = d.queued
+        lastHandfulMs = d.acceptedAt
+        if (d.start && kitchenPhase.phase == KitchenPhase.TAP) {
+            val i = (0 until KitchenHandful.GOAL).firstOrNull { it !in kitchenHopped } ?: return@LaunchedEffect
+            kitchenHopped = kitchenHopped + i
+            val next = kitchenPhase.tap(true)
+            kitchenPhase = next
+            logKitchen(next)
+            if (next.phase == KitchenPhase.CLOSE) roryCelebrate = true
+        }
+    }
+
     LaunchedEffect(kitchenPhase.phase) {
         val s = session
         val b = beats.getOrNull(index) ?: return@LaunchedEffect
@@ -1137,7 +1184,17 @@ fun VoiceStoryScreen(id: String, nav: Nav, firstBeat: Int = 0) {
                 // The picker's own fix is silent (K-fruit picker): he's already seen which fruit
                 // hopped away, and its own task names the problem right away -- a spoken success
                 // line here would just be chatter between the pick and the very next thing said.
-                if (b.success.isEmpty()) advance() else app.speaker.then(b.success) { advance() }
+                // test63 / #7: the blueberry box finishes with action praise only (Rory hops, the
+                // box fades with a grey check) — no spoken "good job" or success line.
+                when {
+                    b.kitchen == KitchenFlow.HANDFUL -> {
+                        roryCelebrate = true
+                        delay(KitchenHandful.CELEBRATE_MS)
+                        advance()
+                    }
+                    b.success.isEmpty() -> advance()
+                    else -> app.speaker.then(b.success) { advance() }
+                }
             }
             else -> {}
         }
@@ -1273,7 +1330,9 @@ fun VoiceStoryScreen(id: String, nav: Nav, firstBeat: Int = 0) {
     // test41: the cake's prop taps -- the flour bag and the oven (each one big tap), and the
     // whole cake as the blow step's tap fallback (any voice try counts too, the usual way).
     val cakePropTap: (() -> Unit)? = when {
-        !isCakeStory || index < 0 -> null
+        index < 0 -> null
+        phase == VPhase.KITCHEN && beats[index].kitchen == KitchenFlow.HANDFUL -> { { tapKitchen(kitchenHopped.size) } }
+        !isCakeStory -> null
         phase == VPhase.KITCHEN && beats[index].kitchen == KitchenFlow.FLIP -> { { tapKitchen(0) } }
         blowTurn && blowHint -> { { blowTapped() } }
         else -> null
@@ -1551,7 +1610,7 @@ fun VoiceStoryScreen(id: String, nav: Nav, firstBeat: Int = 0) {
                                         kitchenPointing = kitchenPointing, kitchenSpeechBubble = kitchenTalkStep && !blowTurn,
                                         kitchenFPose = fPoseShown,
                                         butterCut = kitchenButterCut, countHopped = kitchenHopped,
-                                        fruitSliced = fruitSliced, fruitInBowl = fruitInBowl, fruitBerriesIn = blueberryIn, strawberryIn = strawberryIn, grapeIn = grapeIn, fruitStirring = fruitStirring, onStirDone = if (bowlStirLive) { _ -> bowlStirLive = false; if (isCakeStory) { cakeStirDone = true; println("KITCHEN step=$index phase=DONE"); startBeat(index + 1) } else { spoonStirDone = true; finish() } } else null,
+                                        fruitSliced = fruitSliced, fruitInBowl = fruitInBowl, fruitBerriesIn = blueberryCount, strawberryIn = strawberryIn, grapeIn = grapeIn, fruitStirring = fruitStirring, roryCelebrate = roryCelebrate, onStirDone = if (bowlStirLive) { _ -> bowlStirLive = false; if (isCakeStory) { cakeStirDone = true; println("KITCHEN step=$index phase=DONE"); startBeat(index + 1) } else { spoonStirDone = true; finish() } } else null,
                                         onPropTap = cakePropTap, propTapHint = cakeI != 5, cakeLean = cakeLean,
                                         onBerryTap = if (phase == VPhase.KITCHEN && beat.kitchen == KitchenFlow.COUNT) { i -> tapKitchen(i) } else null,
                                         onCut = if (phase == VPhase.KITCHEN && beat.kitchen == KitchenFlow.CUT) { { tapKitchen(0) } } else null,
@@ -1577,7 +1636,7 @@ fun VoiceStoryScreen(id: String, nav: Nav, firstBeat: Int = 0) {
                                     kitchenPointing = kitchenPointing, kitchenSpeechBubble = kitchenTalkStep && !blowTurn,
                                         kitchenFPose = fPoseShown,
                                         butterCut = kitchenButterCut, countHopped = kitchenHopped,
-                                        fruitSliced = fruitSliced, fruitInBowl = fruitInBowl, fruitBerriesIn = blueberryIn, strawberryIn = strawberryIn, grapeIn = grapeIn, fruitStirring = fruitStirring, onStirDone = if (bowlStirLive) { _ -> bowlStirLive = false; if (isCakeStory) { cakeStirDone = true; println("KITCHEN step=$index phase=DONE"); startBeat(index + 1) } else { spoonStirDone = true; finish() } } else null,
+                                        fruitSliced = fruitSliced, fruitInBowl = fruitInBowl, fruitBerriesIn = blueberryCount, strawberryIn = strawberryIn, grapeIn = grapeIn, fruitStirring = fruitStirring, roryCelebrate = roryCelebrate, onStirDone = if (bowlStirLive) { _ -> bowlStirLive = false; if (isCakeStory) { cakeStirDone = true; println("KITCHEN step=$index phase=DONE"); startBeat(index + 1) } else { spoonStirDone = true; finish() } } else null,
                                         onPropTap = cakePropTap, propTapHint = cakeI != 5, cakeLean = cakeLean,
                                         onBerryTap = if (phase == VPhase.KITCHEN && beat.kitchen == KitchenFlow.COUNT) { i -> tapKitchen(i) } else null,
                                         onCut = if (phase == VPhase.KITCHEN && beat.kitchen == KitchenFlow.CUT) { { tapKitchen(0) } } else null,
@@ -2131,7 +2190,7 @@ private fun kitchenTiles(beat: VoiceBeat, flow: KitchenFlow, round: Choice<Strin
     // (so a tile's own index always maps straight to the fruit tapped, see `tapKitchen`).
     KitchenFlow.PICK -> FruitPicker.Fruit.entries.map { it.emoji }
     KitchenFlow.COUNT, KitchenFlow.CUT, KitchenFlow.STIR, KitchenFlow.BUBBLES, KitchenFlow.ASK,
-    KitchenFlow.SWIPE, KitchenFlow.DRAG,
+    KitchenFlow.SWIPE, KitchenFlow.DRAG, KitchenFlow.HANDFUL,
     -> emptyList()
 }
 
@@ -2156,7 +2215,7 @@ private fun kitchenTargetIndex(state: KitchenBeatState, round: Choice<String>?, 
     KitchenFlow.COUNT -> tiles.indices.firstOrNull { it !in hopped } ?: -1
     KitchenFlow.FLIP -> 0
     // No single "right" fruit to hint at -- any unpicked one is a fine choice.
-    KitchenFlow.CUT, KitchenFlow.STIR, KitchenFlow.BUBBLES, KitchenFlow.ASK, KitchenFlow.SWIPE, KitchenFlow.DRAG, KitchenFlow.PICK -> -1
+    KitchenFlow.CUT, KitchenFlow.STIR, KitchenFlow.BUBBLES, KitchenFlow.ASK, KitchenFlow.SWIPE, KitchenFlow.DRAG, KitchenFlow.PICK, KitchenFlow.HANDFUL -> -1
 }
 
 /**

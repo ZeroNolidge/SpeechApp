@@ -44,7 +44,7 @@ import kotlin.random.Random
  * machine now also covers Rory's Fruit Salad (bananas and berries, not pancakes), so every doc
  * comment's "kitchen" here means either story, not just the pancake one.
  */
-enum class KitchenFlow { TAP_CHOICE, COUNT, STIR, BUBBLES, FLIP, CUT, ASK, SWIPE, DRAG, PICK }
+enum class KitchenFlow { TAP_CHOICE, COUNT, STIR, BUBBLES, FLIP, CUT, ASK, SWIPE, DRAG, PICK, HANDFUL }
 
 /** True when [KitchenFlow]'s tap phase can be tapped wrong (only [KitchenFlow.TAP_CHOICE]: a real
  * choice among distractors; the others are plain taps that always count, so they can never fail). */
@@ -55,14 +55,14 @@ fun KitchenFlow.hasWrongTaps(): Boolean = this == KitchenFlow.TAP_CHOICE
  * as [COUNT]'s own goal-many berries, so dragging/tapping only one slice can never finish the step. */
 fun KitchenFlow.tapGoal(goal: Int): Int = when (this) {
     KitchenFlow.TAP_CHOICE, KitchenFlow.FLIP, KitchenFlow.CUT, KitchenFlow.SWIPE, KitchenFlow.PICK -> 1
-    KitchenFlow.COUNT, KitchenFlow.DRAG -> goal
+    KitchenFlow.COUNT, KitchenFlow.DRAG, KitchenFlow.HANDFUL -> goal
     KitchenFlow.STIR, KitchenFlow.BUBBLES, KitchenFlow.ASK -> 0
 }
 
 /** How many talk turns this flow needs before the fix plays (0: no talk turn at all; K3a: every
  * tap flow is now 0, so a tap step never slides into a talk/listening turn afterward). */
 fun KitchenFlow.talkGoal(goal: Int): Int = when (this) {
-    KitchenFlow.COUNT, KitchenFlow.TAP_CHOICE, KitchenFlow.FLIP, KitchenFlow.CUT, KitchenFlow.SWIPE, KitchenFlow.DRAG, KitchenFlow.PICK -> 0
+    KitchenFlow.COUNT, KitchenFlow.TAP_CHOICE, KitchenFlow.FLIP, KitchenFlow.CUT, KitchenFlow.SWIPE, KitchenFlow.DRAG, KitchenFlow.PICK, KitchenFlow.HANDFUL -> 0
     KitchenFlow.STIR, KitchenFlow.BUBBLES, KitchenFlow.ASK -> goal
 }
 

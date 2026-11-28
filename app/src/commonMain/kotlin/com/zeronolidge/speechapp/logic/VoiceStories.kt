@@ -119,7 +119,7 @@ enum class Prop {
     BOAT, SAIL, BUBBLE, DUCK, SUN, OWL, SLEEPY_OWL, LEAVES, BERRIES, BALLOON, BIRD, CUPCAKE, MOON, GAP_BALLOON,
     BOWL, MILK, BATTER, PAN, PANCAKE, STEAM, BUTTER, BANANA, FRUIT_BOWL,
     // Rory's Fruit Salad's own picker (K-fruit picker): the 3 fruits besides the banana, each with
-    // its own tap task (STRAWBERRY/GRAPE: tap several off, one at a time; BLUEBERRY_BOX: one tap
+    // its own tap task (STRAWBERRY/GRAPE: tap several off, one at a time; BLUEBERRY_BOX: 3-4 handful taps
     // pours it in). All 3 draw at the picker's own 4-tile tray (`FruitPickerOverlay`) and, once
     // picked, at the single shared work area ([KitchenLayout.fruitWorkSlot]/[KitchenLayout.bananaBox]).
     STRAWBERRY, GRAPE, BLUEBERRY_BOX,
@@ -408,7 +408,7 @@ object VoiceStories {
             Fruit.BLUEBERRY -> listOf(
                 VoiceBeat(
                     Backdrop.KITCHEN, "Let's pour the blueberries in! Tap the box!", listOf("pour", "pour it", "Pour the box!"), "p", Prop.BLUEBERRY_BOX, Move.SHAKE,
-                    "Pour! The blueberries tumble into the bowl!", "🫐", kitchen = KitchenFlow.FLIP, still = Prop.FRUIT_BOWL, caption = "Tap to pour!", fruitTag = Fruit.BLUEBERRY,
+                    "Pour! The blueberries tumble into the bowl!", "🫐", kitchen = KitchenFlow.HANDFUL, kitchenGoal = KitchenHandful.GOAL, still = Prop.FRUIT_BOWL, caption = "Tap the box!", fruitTag = Fruit.BLUEBERRY,
                 ),
                 VoiceBeat(
                     Backdrop.KITCHEN, "Let's fill the bowl with berries! Say fill!", listOf("fill", "fill it", "Fill the bowl!"), "f", Prop.FRUIT_BOWL, Move.SHAKE,
