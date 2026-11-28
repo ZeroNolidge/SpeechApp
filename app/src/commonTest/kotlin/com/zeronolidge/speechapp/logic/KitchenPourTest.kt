@@ -16,7 +16,8 @@ class KitchenPourTest {
         assertTrue(KitchenPour.lift(0.1f) in 0.4f..0.7f)
         assertEquals(1f, KitchenPour.lift(0.22f), 0.001f)
         assertEquals(1f, KitchenPour.lift(0.8f), 0.001f)
-        assertTrue(KitchenPour.lift(0.91f) in 0.4f..0.7f)
+        assertEquals(1f, KitchenPour.lift(0.90f), 0.001f)
+        assertTrue(KitchenPour.lift(0.95f) in 0.4f..0.7f)
     }
 
     private fun checkAim(aim: KitchenPour.Aim, label: String) {
@@ -164,7 +165,8 @@ class KitchenHandfulTest {
     }
 
     @Test
-    fun cookingPanIs1_2HRoundWith1_0HPancakeInsideAnd0_5HHandle() {
+    fun cookingPanIs1_2HFlatOvalWith1_0HPancakeInsideAnd0_5HHandle() {
+        assertTrue(KitchenLayout.PAN_OVAL_RATIO in 0.35f..0.40f, "pan oval ratio should be 0.35-0.4, was ${KitchenLayout.PAN_OVAL_RATIO}")
         val sizes = listOf(390f to 844f, 1180f to 820f, 1024f to 768f, 768f to 1024f)
         for ((w, h) in sizes) {
             val landscape = w > h
@@ -172,16 +174,26 @@ class KitchenHandfulTest {
             val pan = KitchenLayout.cookingPanBodyBox(w, h, landscape)
             val cake = KitchenLayout.cookingPancakeBox(w, h, landscape)
             val held = KitchenLayout.cookingPanWithHandleBox(w, h, landscape)
-            assertEquals(KitchenLayout.PAN_HEADS * H, (pan.r - pan.l) * w, 0.5f, "pan width at ${w}x$h")
-            assertEquals(KitchenLayout.PAN_HEADS * H, (pan.b - pan.t) * h, 0.5f, "pan height at ${w}x$h")
-            assertEquals(KitchenLayout.PANCAKE_HEADS * H, (cake.r - cake.l) * w, 0.5f, "pancake width at ${w}x$h")
-            assertEquals(KitchenLayout.PANCAKE_HEADS * H, (cake.b - cake.t) * h, 0.5f, "pancake height at ${w}x$h")
+            val panW = (pan.r - pan.l) * w
+            val panHgt = (pan.b - pan.t) * h
+            val cakeW = (cake.r - cake.l) * w
+            val cakeHgt = (cake.b - cake.t) * h
+            assertEquals(KitchenLayout.PAN_HEADS * H, panW, 0.5f, "pan width at ${w}x$h")
+            assertEquals(KitchenLayout.PAN_HEADS * H * KitchenLayout.PAN_OVAL_RATIO, panHgt, 0.5f, "pan height at ${w}x$h")
+            assertEquals(KitchenLayout.PAN_OVAL_RATIO, panHgt / panW, 0.002f, "pan not the 3/4 oval ratio at ${w}x$h")
+            assertEquals(KitchenLayout.PANCAKE_HEADS * H, cakeW, 0.5f, "pancake width at ${w}x$h")
+            assertEquals(KitchenLayout.PANCAKE_HEADS * H * KitchenLayout.PAN_OVAL_RATIO, cakeHgt, 0.5f, "pancake height at ${w}x$h")
             assertEquals((pan.l + pan.r) / 2f, (cake.l + cake.r) / 2f, 0.0001f, "pancake not centred in pan at ${w}x$h")
             assertEquals((pan.t + pan.b) / 2f, (cake.t + cake.b) / 2f, 0.0001f, "pancake not vertically centred at ${w}x$h")
             assertTrue(cake.l > pan.l && cake.r < pan.r && cake.t > pan.t && cake.b < pan.b, "pancake does not leave a rim at ${w}x$h")
             assertEquals(KitchenLayout.PAN_HANDLE_HEADS * H, (held.r - pan.r) * w, 0.5f, "handle length at ${w}x$h")
-            val clearOfShelf = pan.r <= KitchenLayout.SHELF_LEFT + 0.0001f || pan.t >= KitchenLayout.shelfY(landscape) + 0.02f
-            assertTrue(clearOfShelf, "pan overlaps the shelf at ${w}x$h: pan=$pan shelfY=${KitchenLayout.shelfY(landscape)}")
+            val bowl = KitchenLayout.bowlBox(landscape)
+            val bowlCx = (bowl.l + bowl.r) / 2f
+            val panCx = (pan.l + pan.r) / 2f
+            // Prefer the bowl station; a small shift to clear Rory is allowed.
+            assertTrue(kotlin.math.abs(panCx - bowlCx) < 0.12f, "pan not at the bowl at ${w}x$h: cx=$panCx bowl=$bowlCx")
+            assertTrue(pan.l + 0.0001f >= KitchenLayout.roryClearLeft(landscape), "pan overlaps Rory at ${w}x$h: left=${pan.l}")
+            assertTrue(pan.t >= KitchenLayout.shelfY(landscape) + 0.02f, "pan overlaps the shelf at ${w}x$h: pan.t=${pan.t} shelfY=${KitchenLayout.shelfY(landscape)}")
             assertTrue(pan.l >= 0f && held.r <= 1.05f, "pan/handle off screen at ${w}x$h")
         }
     }
@@ -218,9 +230,15 @@ class KitchenHandfulTest {
                 assertTrue(end.y > start.y, "stream must fall downward at lift=$lift")
             }
             val spout = KitchenPour.spout(aim, 1f)
+            val (start, _) = KitchenPour.stream(aim, 1f)
+            assertEquals(spout.x, start.x, 0.0001f, "stream does not start at the spout tip x at ${w}x$h")
+            assertEquals(spout.y, start.y, 0.0001f, "stream does not start at the spout tip y at ${w}x$h")
             assertTrue(spout.x in aim.openLeft..aim.openRight, "spout not over the bowl at ${w}x$h")
             assertTrue(spout.y < aim.openTop, "spout not lifted above the rim at ${w}x$h")
         }
+        assertEquals(-120f, KitchenPour.MILK_TILT, 0.01f)
+        assertEquals(0.50f, KitchenPour.MILK_SPOUT_LX, 0.0001f)
+        assertEquals(0.14f, KitchenPour.MILK_SPOUT_LY, 0.0001f)
     }
 
     @Test

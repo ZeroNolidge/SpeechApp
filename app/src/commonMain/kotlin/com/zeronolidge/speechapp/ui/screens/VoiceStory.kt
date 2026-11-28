@@ -1363,7 +1363,7 @@ fun VoiceStoryScreen(id: String, nav: Nav, firstBeat: Int = 0) {
             val showKitchenBackpack = isKitchenStory && !isFruitSaladStory && kitchenEnd != null
             if (kitchenNarrow) Unit
             else if (isFruitSaladStory || isCakeStory) PaperChip("${story.emoji} ${story.title}", modifier = Modifier.weight(1f, fill = false), fontSize = 20.sp, maxLines = 1)
-            else PaperChip("${story.emoji} ${story.title}", modifier = Modifier.weight(1f, fill = true), fontSize = 20.sp, maxLines = 1)
+            else PaperChip("${story.emoji} ${story.title}", fontSize = 20.sp, maxLines = 1)
             // Rory's Fruit Salad's own recipe card (banana, berries, fork), ticked off as each
             // part is done: a steady visual anchor beside Rory's spoken line, same spirit as
             // Rory's Kitchen's own caption (K2l). Clear of 🏠/🔊 and the Continue button (this row
@@ -1379,10 +1379,10 @@ fun VoiceStoryScreen(id: String, nav: Nav, firstBeat: Int = 0) {
             // its own flying sticker), so it sits beside the recipe card above rather than
             // replacing it -- only [isFruitSaladStory] ever shows both at once.
             if (showKitchenBackpack) {
-                // Own reserved slot, clear of the title (which yields via weight) and of the
-                // 80dp Hear button (ScreenFrame already leaves 14.dp; this extra gap plus
-                // requiredSize keeps the icon from sliding under the speaker on a phone).
-                Spacer(Modifier.width(10.dp))
+                // Title stays a compact wrap-content chip at the left (no weight, so a phone
+                // ending cannot shrink "Rory's" away). This spacer parks the backpack in its
+                // own slot just before the 80dp Hear button.
+                Spacer(Modifier.weight(1f))
                 Box(
                     Modifier.requiredSize(44.dp)
                         .graphicsLayer { scaleX = backpackBounce.value; scaleY = backpackBounce.value }

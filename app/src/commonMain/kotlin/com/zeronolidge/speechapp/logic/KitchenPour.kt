@@ -11,7 +11,7 @@ import kotlin.math.sin
  */
 object KitchenPour {
     const val LIFT_IN = 0.18f
-    const val LIFT_OUT = 0.82f
+    const val LIFT_OUT = 0.90f
 
     /** 0 at rest, 1 held over the target, back to 0 as [f] finishes. */
     fun lift(f: Float): Float {
@@ -147,10 +147,11 @@ object KitchenPour {
         )
     }
 
-    // Carton: the pour opening is the left slope of the gable, tipped about a lower-right hold.
-    const val MILK_TILT = -50f
-    const val MILK_SPOUT_LX = 0.32f
-    const val MILK_SPOUT_LY = 0.22f
+    // Carton: tip ~120° about a lower-right hold so the gable opening points down.
+    // The spout tip is the gable peak (ridge), matching the carton art in VoiceScenes.kt.
+    const val MILK_TILT = -120f
+    const val MILK_SPOUT_LX = 0.50f
+    const val MILK_SPOUT_LY = 0.14f
     const val MILK_PIVOT_LX = 0.62f
     const val MILK_PIVOT_LY = 0.90f
 

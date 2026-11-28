@@ -506,9 +506,16 @@ object KitchenLayout {
      * bottom-touching requirement of its own. */
     const val BOWL_INNER_CONTROL_Y = 0.72f
 
-    /** The bowl's inner rim highlight oval. */
+    /** The bowl's inner rim highlight oval (width is [BOWL_INNER_RIM_WIDTH] of the square box). */
     const val BOWL_INNER_RIM_TOP = 0.44f
     const val BOWL_INNER_RIM_HEIGHT = 0.24f
+    const val BOWL_INNER_RIM_WIDTH = 0.88f
+    /** The bowl opening's height / width (0.24 / 0.88 ≈ 0.273). */
+    const val BOWL_OVAL_RATIO = BOWL_INNER_RIM_HEIGHT / BOWL_INNER_RIM_WIDTH
+    /** 3/4 perspective for the frying pan and pancake, same family as the bowl and plate
+     * openings, a little taller than [BOWL_OVAL_RATIO] so the pan's near wall still reads.
+     * On-screen height is 0.38 of width, so a 1.2H pan fits under the shelf. */
+    const val PAN_OVAL_RATIO = 0.38f
 
     /** [Prop.BUTTER]'s plate oval: top offset and height, as fractions of the box -- their sum
      * must land at 1f so the plate sits flush on the counter surface. */
@@ -527,22 +534,19 @@ object KitchenLayout {
     const val BERRIES_LOWEST_CENTER_Y = 0.83f
     const val BERRIES_RADIUS_FRACTION = 0.17f
 
-    /** [Prop.PAN]'s own oval body (also redrawn, identically, by the pancake-bubbles beat's own
-     * `KitchenPancakeBubbles` in VoiceScenes.kt, so the pan it draws always matches this one): top
-     * offset and height, as fractions of the box -- their sum must land at 1f. */
+    /** [Prop.PAN] in a square station box (pour-batter): a flattened 3/4 oval flush on the
+     * bottom, height = width * [PAN_OVAL_RATIO]. Sum of top+height is 1f. */
     const val PAN_ART_LEFT = 0.02f
     const val PAN_ART_WIDTH = 0.96f
-    const val PAN_ART_TOP = 0.22f
-    const val PAN_ART_HEIGHT = 0.78f
+    const val PAN_ART_HEIGHT = PAN_ART_WIDTH * PAN_OVAL_RATIO
+    const val PAN_ART_TOP = 1f - PAN_ART_HEIGHT
 
-    /** [Prop.PANCAKE]'s own base oval (also shared with `KitchenPancakeBubbles`): top offset and
-     * height, as fractions of the box -- their sum must land at 1f. The lighter top-highlight oval
-     * keeps its original offset from this one (see the Canvas drawing), no bottom-touching
-     * requirement of its own. */
-    const val PANCAKE_ART_LEFT = 0.05f
-    const val PANCAKE_ART_WIDTH = 0.90f
-    const val PANCAKE_ART_TOP = 0.16f
-    const val PANCAKE_ART_HEIGHT = 0.84f
+    /** [Prop.PANCAKE] in its own box (already the 1.0H × 0.38 oval when cooking): fills the box,
+     * flush on the bottom. */
+    const val PANCAKE_ART_LEFT = 0.02f
+    const val PANCAKE_ART_WIDTH = 0.96f
+    const val PANCAKE_ART_HEIGHT = 1f
+    const val PANCAKE_ART_TOP = 0f
 
     /** Pancake oval as a fraction of the *pan* box, so a 1.0H pancake sits inside a 1.2H pan. */
     const val PANCAKE_IN_PAN = 1.0f / 1.2f
@@ -680,40 +684,48 @@ object KitchenLayout {
         return Rect(roryRight(landscape) + 0.04f, top, panRight(landscape), BEAR_FLOOR)
     }
 
-    /** The 1.2H round pan body, flush on the counter, centred where the bowl sits but shifted
-     * left if needed so the body stays left of [SHELF_LEFT] (below the open wall, not under
-     * the shelf/window). */
     /** Shelf board Y, as a fraction of the scene (matches VoiceScenes.kt: `ct * 0.74f`). */
     fun shelfY(landscape: Boolean): Float = counterTop(landscape) * 0.74f
 
+    /** Just to the right of Rory's lane, so a counter prop stays clear of him. */
+    fun roryClearLeft(landscape: Boolean): Float = roryRight(landscape) + 0.02f
+
+    /** The 1.2H-wide pan body as a flattened 3/4 ellipse (height = width * [PAN_OVAL_RATIO]),
+     * flush on the counter, centred where the bowl sits, and shifted right only if needed so
+     * it stays clear of Rory. The short oval fits under the shelf, so it does not move left
+     * into his arm. */
     fun cookingPanBodyBox(sceneW: Float, sceneH: Float, landscape: Boolean): Rect {
         val h = roryHeadWidth(sceneW, sceneH, landscape)
-        val halfW = (PAN_HEADS * h / 2f) / sceneW
-        val height = (PAN_HEADS * h) / sceneH
+        val widthPx = PAN_HEADS * h
+        val heightPx = widthPx * PAN_OVAL_RATIO
+        val halfW = (widthPx / 2f) / sceneW
+        val height = heightPx / sceneH
         val bowl = bowlBox(landscape)
         val bowlCx = (bowl.l + bowl.r) / 2f
         val bottom = counterTop(landscape) + PROPS_MARGIN
         val top = bottom - height
-        // If the 1.2H disc fits under the shelf, sit it at the bowl. Otherwise shift left of
-        // the shelf so the disc stays on the open wall.
-        val fitsBelowShelf = top >= shelfY(landscape) + 0.02f
-        val cx = if (fitsBelowShelf) bowlCx else minOf(bowlCx, SHELF_LEFT - halfW)
+        val handle = (PAN_HANDLE_HEADS * h) / sceneW
+        val minCx = roryClearLeft(landscape) + halfW
+        // Prefer the bowl; shift right just enough to clear Rory. Keep the handle on screen
+        // only when that does not push the body back into him.
+        val cx = maxOf(bowlCx, minCx)
         return Rect(cx - halfW, top, cx + halfW, bottom)
     }
 
-    /** [cookingPanBodyBox] plus a 0.5H handle pointing right. */
+    /** [cookingPanBodyBox] plus a 0.5H handle pointing right, lying flat. */
     fun cookingPanWithHandleBox(sceneW: Float, sceneH: Float, landscape: Boolean): Rect {
         val body = cookingPanBodyBox(sceneW, sceneH, landscape)
         val handle = (PAN_HANDLE_HEADS * roryHeadWidth(sceneW, sceneH, landscape)) / sceneW
         return Rect(body.l, body.t, body.r + handle, body.b)
     }
 
-    /** A 1.0H pancake centred inside [cookingPanBodyBox], leaving a dark rim on all sides. */
+    /** A 1.0H-wide pancake, same 3/4 ellipse ratio as the pan, centred inside the pan body
+     * so a dark rim shows on all sides. */
     fun cookingPancakeBox(sceneW: Float, sceneH: Float, landscape: Boolean): Rect {
         val body = cookingPanBodyBox(sceneW, sceneH, landscape)
         val h = roryHeadWidth(sceneW, sceneH, landscape)
         val halfW = (PANCAKE_HEADS * h / 2f) / sceneW
-        val halfHt = (PANCAKE_HEADS * h / 2f) / sceneH
+        val halfHt = (PANCAKE_HEADS * h * PAN_OVAL_RATIO / 2f) / sceneH
         val cx = (body.l + body.r) / 2f
         val cy = (body.t + body.b) / 2f
         return Rect(cx - halfW, cy - halfHt, cx + halfW, cy + halfHt)

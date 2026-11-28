@@ -358,8 +358,10 @@ private fun BoxWithConstraintsScope.Item(
     rotation: () -> Float = { 0f },
     scale: () -> Float = { 1f },
     onRect: ((androidx.compose.ui.layout.LayoutCoordinates) -> Unit)? = null,
+    pivotX: () -> Float = { 0.5f },
+    pivotY: () -> Float = { 0.5f },
     content: @Composable () -> Unit,
-) = Item(size, size, x, y, alpha, rotation, scale, onRect, content)
+) = Item(size, size, x, y, alpha, rotation, scale, onRect, pivotX, pivotY, content)
 
 @Composable
 private fun BoxWithConstraintsScope.Item(
@@ -371,6 +373,8 @@ private fun BoxWithConstraintsScope.Item(
     rotation: () -> Float = { 0f },
     scale: () -> Float = { 1f },
     onRect: ((androidx.compose.ui.layout.LayoutCoordinates) -> Unit)? = null,
+    pivotX: () -> Float = { 0.5f },
+    pivotY: () -> Float = { 0.5f },
     content: @Composable () -> Unit,
 ) {
     val wPx = constraints.maxWidth
@@ -385,6 +389,8 @@ private fun BoxWithConstraintsScope.Item(
                 rotationZ = rotation()
                 scaleX = scale()
                 scaleY = scale()
+                transformOrigin = TransformOrigin(pivotX(), pivotY())
+                clip = false
             },
         contentAlignment = Alignment.Center,
     ) { content() }
@@ -397,6 +403,9 @@ private fun Emoji(e: String, size: Dp) = Text(e, fontSize = (size.value * 0.72f)
  * One beat of a voice story: its backdrop (with the light changing as the move happens), a still
  * prop for company, and the prop his voice moves. [f] and [push] are read only while drawing.
  */
+/** Window position of the milk carton's visible spout tip, updated while it pours. */
+private val milkSpoutInWindow = androidx.compose.runtime.mutableStateOf<Offset?>(null)
+
 @Composable
 fun VoiceBeatScene(
     beat: VoiceBeat,
@@ -560,9 +569,11 @@ fun VoiceBeatScene(
                 return when {
                     prop == Prop.MILK -> (hDp * KitchenLayout.MILK_WIDTH_HEADS) to (hDp * KitchenLayout.MILK_HEIGHT_HEADS)
                     cookingFocus && prop in setOf(Prop.PAN, Prop.BUBBLE, Prop.STEAM) ->
-                        (hDp * (KitchenLayout.PAN_HEADS + KitchenLayout.PAN_HANDLE_HEADS)) to (hDp * KitchenLayout.PAN_HEADS)
+                        (hDp * (KitchenLayout.PAN_HEADS + KitchenLayout.PAN_HANDLE_HEADS)) to
+                            (hDp * KitchenLayout.PAN_HEADS * KitchenLayout.PAN_OVAL_RATIO)
                     cookingFocus && prop == Prop.PANCAKE ->
-                        (hDp * KitchenLayout.PANCAKE_HEADS) to (hDp * KitchenLayout.PANCAKE_HEADS)
+                        (hDp * KitchenLayout.PANCAKE_HEADS) to
+                            (hDp * KitchenLayout.PANCAKE_HEADS * KitchenLayout.PAN_OVAL_RATIO)
                     else -> {
                         val s = kitchenUnit * sizeOf(prop)
                         s to s
@@ -656,7 +667,16 @@ fun VoiceBeatScene(
                     if (aim != null) KitchenPour.lerp(aim.restY, aim.pourY, KitchenPour.lift(f()))
                     else kitchenPropCenter?.second ?: if (puzzleSafe) 0.8f else if (bushBerries) BERRY_BUSH_GROUND - (unit * propSize(beat.prop) * BERRY_BUSH_BASE - unit * propSize(beat.prop) / 2) / maxHeight else if (cupcakeBeat) 0.3f + (pawY - 0.3f) * f() * f() else if (owlMain && phonePortrait) groundY(unit.value * propSize(beat.prop)) + (now().y - 0.7f) else now().y
                 },
-                alpha = { now().alpha }, rotation = { if (isKitchen) 0f else now().rotation }, scale = { now().scale },
+                alpha = { now().alpha },
+                rotation = {
+                    val aim = pourAim
+                    if (aim != null) aim.tilt * KitchenPour.lift(f())
+                    else if (isKitchen) 0f
+                    else now().rotation
+                },
+                scale = { now().scale },
+                pivotX = { pourAim?.pivotLx ?: 0.5f },
+                pivotY = { pourAim?.pivotLy ?: 0.5f },
                 onRect = if (!isKitchen) null else { c ->
                     if (beat.prop == Prop.CAKE) CakeScene.cakeAt.value = c.boundsInWindow().center
                     onKitchenPropRect?.invoke(beat.prop, c)
@@ -670,12 +690,20 @@ fun VoiceBeatScene(
             if (pour != null) {
                 val liftNow = KitchenPour.lift(f())
                 if (liftNow > 0.2f) {
-                    Canvas(Modifier.fillMaxSize()) {
+                    val tipWindow = milkSpoutInWindow.value
+                    val streamOrigin = remember { androidx.compose.runtime.mutableStateOf(Offset.Zero) }
+                    Canvas(Modifier.fillMaxSize().onGloballyPositioned { c -> streamOrigin.value = c.positionInWindow() }) {
                         val a = ((liftNow - 0.2f) / 0.25f).coerceIn(0f, 1f)
                         val (spout, endV) = KitchenPour.stream(pour, liftNow)
-                        if (spout.x in pour.openLeft..pour.openRight) {
-                            val start = Offset(size.width * spout.x, size.height * spout.y)
-                            val end = Offset(size.width * endV.x, size.height * endV.y)
+                        val origin = streamOrigin.value
+                        val start = if (pouringMilk && tipWindow != null && tipWindow != Offset.Zero) {
+                            Offset(tipWindow.x - origin.x, tipWindow.y - origin.y)
+                        } else {
+                            Offset(size.width * spout.x, size.height * spout.y)
+                        }
+                        val overBowl = start.x in (size.width * pour.openLeft)..(size.width * pour.openRight)
+                        if (overBowl) {
+                            val end = Offset(start.x, size.height * endV.y)
                             val col = if (pouringMilk) Color.White else Color(0xFFFFE082)
                             val thick = maxOf(size.minDimension * 0.028f, 8.dp.toPx())
                             drawLine(col.copy(alpha = 0.95f * a), start, end, thick, cap = StrokeCap.Round)
@@ -1679,15 +1707,10 @@ private fun PropArt(
         // (its own beat's move, Move.SINK, into the bowl) it tilts over from the side, and a
         // white stream arcs toward the bowl's own station, which sits just to its left.
         Prop.MILK -> {
-            val pouring = moving && beat.move == Move.SINK && beat.still == Prop.BOWL
-            val tilt = if (pouring) KitchenPour.MILK_TILT * KitchenPour.lift(f()) else 0f
-            Box(Modifier.fillMaxSize()) {
-                Canvas(
-                    Modifier.fillMaxSize().graphicsLayer {
-                        rotationZ = tilt
-                        transformOrigin = TransformOrigin(KitchenPour.MILK_PIVOT_LX, KitchenPour.MILK_PIVOT_LY)
-                    },
-                ) {
+            // Tilt is applied on the Item (around the spout pivot) so the rotated carton
+            // is not clipped to the upright box and the stream can start at the visible tip.
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                Canvas(Modifier.fillMaxSize()) {
                     val w = size.width
                     val h = size.height
                     val bodyLeft = w * 0.26f
@@ -1729,22 +1752,24 @@ private fun PropArt(
                     }
                     paperPath(drop, Color(0xFFFFFFFF))
                 }
+                // Invisible 1px marker at the gable peak, so the scene-space stream can start
+                // exactly at the visible spout after the Item rotates around the pour pivot.
+                val spoutX = maxWidth * KitchenPour.MILK_SPOUT_LX
+                val spoutY = maxHeight * KitchenPour.MILK_SPOUT_LY
+                Box(
+                    Modifier
+                        .offset(spoutX, spoutY)
+                        .size(1.dp)
+                        .onGloballyPositioned { c ->
+                            milkSpoutInWindow.value = c.positionInWindow()
+                        },
+                )
             }
         }
         // The bowl, now with pale batter inside (reuses the grounded bowl shape).
         Prop.BATTER -> {
             val kitchenHDp = LocalKitchenH.current
-            Canvas(
-            Modifier.fillMaxSize().then(
-                if (moving && beat.move == Move.SINK && beat.still == Prop.PAN) {
-                    val tilt = KitchenPour.BATTER_TILT * KitchenPour.lift(f())
-                    Modifier.graphicsLayer {
-                        rotationZ = tilt
-                        transformOrigin = TransformOrigin(KitchenPour.BATTER_PIVOT_LX, KitchenPour.BATTER_PIVOT_LY)
-                    }
-                } else Modifier
-            ),
-        ) {
+            Canvas(Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
             val body = Path().apply {
@@ -1794,12 +1819,13 @@ private fun PropArt(
             if (beat.prop == Prop.BATTER && beat.still == Prop.PAN) {
                 val fill = f().coerceIn(0f, 1f)
                 if (fill > 0.05f) {
+                    val g = kitchenPanGeom(w, h)
                     val inset = 0.08f * (1f - fill)
-                    val pl = w * (KitchenLayout.PAN_ART_LEFT + KitchenLayout.PAN_ART_WIDTH * 0.10f + inset)
-                    val pw = w * (KitchenLayout.PAN_ART_WIDTH * 0.80f - 2f * inset)
-                    val top = KitchenLayout.PAN_ART_TOP + 0.08f + 0.10f * (1f - fill)
-                    val hh = KitchenLayout.PAN_ART_HEIGHT * (0.72f * fill)
-                    paperOval(Color(0xFFFFE082), Offset(pl, h * top), Size(pw, h * hh))
+                    val pl = g.left + g.width * (0.10f + inset)
+                    val pw = g.width * (0.80f - 2f * inset)
+                    val top = g.top + g.height * (0.18f + 0.10f * (1f - fill))
+                    val hh = g.height * (0.62f * fill)
+                    paperOval(Color(0xFFFFE082), Offset(pl, top), Size(pw, hh))
                 }
             }
         }
@@ -2187,36 +2213,51 @@ private fun FruitBowlArt(bananaIn: Boolean, strawberryIn: Boolean, grapeIn: Bool
  * always matches the one its "still" prop drew underneath, then adds the bubbles themselves
  * (small raised paper circles, not the generic open-air bubble's pale rings).
  */
-/** A clear dark round pan, flat on the counter. When the box includes the 0.5H handle
- * (width/height ~= 1.7/1.2), the pan is a 1.2H circle on the left and the handle points right.
- * In a square box (pour-batter still), the pan fills the box and the handle is a short stub. */
+/** A flattened 3/4-view pan lying on the counter (same perspective as the bowl and plate).
+ * When the box includes the 0.5H handle, the pan body is a 1.2H-wide ellipse of height
+ * 1.2H * [KitchenLayout.PAN_OVAL_RATIO] on the left, and the handle lies flat to the right.
+ * In a square box (pour-batter still), the same oval sits flush on the bottom with a short stub. */
+private data class KitchenPanGeom(val left: Float, val top: Float, val width: Float, val height: Float, val handleLeft: Float, val handleTop: Float, val handleW: Float, val handleH: Float)
+
+private fun kitchenPanGeom(w: Float, h: Float): KitchenPanGeom {
+    val ratio = KitchenLayout.PAN_OVAL_RATIO
+    val includeHandle = w > h / ratio * 1.15f
+    val panW = if (includeHandle) h / ratio else minOf(w, h) * KitchenLayout.PAN_ART_WIDTH
+    val panH = panW * ratio
+    val panLeft = if (includeHandle) 0f else (w - panW) / 2f
+    val panTop = h - panH
+    val handleLeft = panLeft + panW - panH * 0.12f
+    val handleW = if (includeHandle) (w - handleLeft) else panW * 0.18f
+    val handleH = panH * 0.22f
+    val handleTop = panTop + panH * 0.48f
+    return KitchenPanGeom(panLeft, panTop, panW, panH, handleLeft, handleTop, handleW, handleH)
+}
+
 private fun DrawScope.drawKitchenPan(w: Float, h: Float) {
-    val includeHandle = w > h * 1.25f
-    val panD = if (includeHandle) h else minOf(w, h) * 0.92f
-    val panLeft = if (includeHandle) 0f else (w - panD) / 2f
-    val panTop = h - panD
-    paperOval(Color(0xFF2E2E2E), Offset(panLeft, panTop), Size(panD, panD))
-    paperOval(Color(0xFF424242), Offset(panLeft + panD * 0.06f, panTop + panD * 0.06f), Size(panD * 0.88f, panD * 0.88f))
-    // Handle pointing right, 0.5H in the handle-included box (the remaining width).
-    val handleLeft = panLeft + panD - panD * 0.02f
-    val handleW = if (includeHandle) (w - handleLeft) else w * 0.12f
-    val handleH = panD * 0.16f
-    val handleY = panTop + panD * 0.42f
-    paperRoundRect(Color(0xFF5D4037), Offset(handleLeft, handleY), Size(handleW, handleH), CornerRadius(handleH * 0.5f))
-    paperOval(Color(0xFF4E342E), Offset(handleLeft + handleW - handleH * 0.7f, handleY - handleH * 0.15f), Size(handleH * 0.9f, handleH * 1.3f))
+    val g = kitchenPanGeom(w, h)
+    paperOval(Color(0xFF2E2E2E), Offset(g.left, g.top), Size(g.width, g.height))
+    paperOval(
+        Color(0xFF424242),
+        Offset(g.left + g.width * 0.06f, g.top + g.height * 0.10f),
+        Size(g.width * 0.88f, g.height * 0.80f),
+    )
+    // Handle lying flat, pointing right, attached at mid-ellipse height.
+    paperRoundRect(Color(0xFF5D4037), Offset(g.handleLeft, g.handleTop), Size(g.handleW, g.handleH), CornerRadius(g.handleH * 0.5f))
+    paperOval(Color(0xFF4E342E), Offset(g.handleLeft + g.handleW - g.handleH * 0.85f, g.handleTop - g.handleH * 0.08f), Size(g.handleH * 1.15f, g.handleH * 1.16f))
 }
 
 private fun DrawScope.drawKitchenPancake(left: Float, top: Float, width: Float, height: Float) {
     paperOval(Color(0xFFD08A3E), Offset(left, top), Size(width, height))
-    paperOval(Color(0xFFF2C06B), Offset(left + width * 0.12f, top + height * 0.10f), Size(width * 0.76f, height * 0.62f))
+    paperOval(Color(0xFFF2C06B), Offset(left + width * 0.12f, top + height * 0.12f), Size(width * 0.76f, height * 0.58f))
 }
 
 private fun DrawScope.drawPancakeDimples(left: Float, top: Float, width: Float, height: Float) {
     KitchenBubbles.SPOTS.forEach { (sx, sy) ->
         val at = Offset(left + width * sx, top + height * sy)
-        val r = width * 0.055f
-        drawCircle(Color(0xFFB8722A).copy(alpha = 0.55f), r, at)
-        drawCircle(Color(0xFF8A4E16).copy(alpha = 0.35f), r * 0.65f, Offset(at.x, at.y + r * 0.18f))
+        val rw = width * 0.055f
+        val rh = rw * 0.85f
+        drawOval(Color(0xFFB8722A).copy(alpha = 0.55f), Offset(at.x - rw, at.y - rh), Size(rw * 2f, rh * 2f))
+        drawOval(Color(0xFF8A4E16).copy(alpha = 0.35f), Offset(at.x - rw * 0.65f, at.y - rh * 0.35f), Size(rw * 1.3f, rh * 1.3f))
     }
 }
 
@@ -2226,27 +2267,26 @@ private fun KitchenPancakeBubbles(moving: Boolean, beat: VoiceBeat, f: () -> Flo
         val w = size.width
         val h = size.height
         drawKitchenPan(w, h)
-        val includeHandle = w > h * 1.25f
-        val panD = if (includeHandle) h else minOf(w, h) * 0.92f
-        val panLeft = if (includeHandle) 0f else (w - panD) / 2f
-        val panTop = h - panD
-        // 1.0H pancake in a 1.2H pan: 1/1.2 of the pan diameter, centred, rim on all sides.
-        val cakeD = panD * KitchenLayout.PANCAKE_IN_PAN
-        val cakeLeft = panLeft + (panD - cakeD) / 2f
-        val cakeTop = panTop + (panD - cakeD) / 2f
-        drawKitchenPancake(cakeLeft, cakeTop, cakeD, cakeD)
-        drawPancakeDimples(cakeLeft, cakeTop, cakeD, cakeD)
+        val g = kitchenPanGeom(w, h)
+        // 1.0H pancake in a 1.2H pan, same 3/4 ellipse, centred, rim on all sides.
+        val cakeW = g.width * KitchenLayout.PANCAKE_IN_PAN
+        val cakeH = cakeW * KitchenLayout.PAN_OVAL_RATIO
+        val cakeLeft = g.left + (g.width - cakeW) / 2f
+        val cakeTop = g.top + (g.height - cakeH) / 2f
+        drawKitchenPancake(cakeLeft, cakeTop, cakeW, cakeH)
+        drawPancakeDimples(cakeLeft, cakeTop, cakeW, cakeH)
         val popping = moving && beat.move == Move.POP
         val along = if (popping) (f() / 0.55f).coerceIn(0f, 1f) else 0f
         val burst = if (popping) ((f() - 0.8f) / 0.2f).coerceIn(0f, 1f) else 0f
         KitchenBubbles.SPOTS.forEachIndexed { i, (sx, sy) ->
             val grow = 0.65f + 0.35f * (along * KitchenBubbles.SPOTS.size - i).coerceIn(0f, 1f)
             if (burst < 1f) {
-                val r = cakeD * 0.08f * grow * (1f - burst)
-                val at = Offset(cakeLeft + cakeD * sx, cakeTop + cakeD * sy)
-                drawCircle(Color(0xFFFFF5C0).copy(alpha = 0.98f * (1f - burst)), r, at)
-                drawCircle(Color(0xFFA85E1A).copy(alpha = 0.85f * (1f - burst)), r, at, style = Stroke(2.dp.toPx()))
-                drawCircle(Color.White.copy(alpha = 0.75f * (1f - burst)), r * 0.28f, Offset(at.x - r * 0.3f, at.y - r * 0.3f))
+                val rw = cakeW * 0.07f * grow * (1f - burst)
+                val rh = rw * 0.85f
+                val at = Offset(cakeLeft + cakeW * sx, cakeTop + cakeH * sy)
+                drawOval(Color(0xFFFFF5C0).copy(alpha = 0.98f * (1f - burst)), Offset(at.x - rw, at.y - rh), Size(rw * 2f, rh * 2f))
+                drawOval(Color(0xFFA85E1A).copy(alpha = 0.85f * (1f - burst)), Offset(at.x - rw, at.y - rh), Size(rw * 2f, rh * 2f), style = Stroke(2.dp.toPx()))
+                drawOval(Color.White.copy(alpha = 0.75f * (1f - burst)), Offset(at.x - rw * 0.7f, at.y - rh * 0.7f), Size(rw * 0.55f, rh * 0.55f))
             }
         }
     }
