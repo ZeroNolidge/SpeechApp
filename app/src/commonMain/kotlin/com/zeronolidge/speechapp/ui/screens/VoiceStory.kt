@@ -1359,11 +1359,23 @@ fun VoiceStoryScreen(id: String, nav: Nav, firstBeat: Int = 0) {
             }
             // test49: on a phone the kitchen stories' recipe strip takes the whole row (the title
             // used to squeeze it, cutting off the cake's 4th icon); the title shows on wider screens.
-            val kitchenNarrow = (isCakeStory || isFruitSaladStory) && LocalScreenWidth.current < 520.dp
+            val phoneBar = LocalScreenWidth.current < 520.dp
+            val kitchenNarrow = (isCakeStory || isFruitSaladStory) && phoneBar
             val showKitchenBackpack = isKitchenStory && !isFruitSaladStory && kitchenEnd != null
             if (kitchenNarrow) Unit
             else if (isFruitSaladStory || isCakeStory) PaperChip("${story.emoji} ${story.title}", modifier = Modifier.weight(1f, fill = false), fontSize = 20.sp, maxLines = 1)
-            else PaperChip("${story.emoji} ${story.title}", fontSize = 20.sp, maxLines = 1)
+            else {
+                // On a phone the ending used to squeeze this chip down to just the pancake icon
+                // once the backpack joined the bar. Keep the readable "Rory's" (same as the
+                // other phone panels) and shrink the backpack slot instead of the title.
+                val titleText = if (phoneBar) "${story.emoji} Rory's" else "${story.emoji} ${story.title}"
+                PaperChip(
+                    titleText,
+                    fontSize = if (phoneBar && showKitchenBackpack) 18.sp else 20.sp,
+                    maxLines = 1,
+                    horizontalPadding = if (phoneBar) 10.dp else 14.dp,
+                )
+            }
             // Rory's Fruit Salad's own recipe card (banana, berries, fork), ticked off as each
             // part is done: a steady visual anchor beside Rory's spoken line, same spirit as
             // Rory's Kitchen's own caption (K2l). Clear of 🏠/🔊 and the Continue button (this row
@@ -1379,17 +1391,15 @@ fun VoiceStoryScreen(id: String, nav: Nav, firstBeat: Int = 0) {
             // its own flying sticker), so it sits beside the recipe card above rather than
             // replacing it -- only [isFruitSaladStory] ever shows both at once.
             if (showKitchenBackpack) {
-                // Title stays a compact wrap-content chip at the left (no weight, so a phone
-                // ending cannot shrink "Rory's" away). This spacer parks the backpack in its
-                // own slot just before the 80dp Hear button.
                 Spacer(Modifier.weight(1f))
+                val pack = if (phoneBar) 28.dp else 44.dp
                 Box(
-                    Modifier.requiredSize(44.dp)
+                    Modifier.requiredSize(pack)
                         .graphicsLayer { scaleX = backpackBounce.value; scaleY = backpackBounce.value }
                         .onGloballyPositioned { c -> backpackCenter = c.positionInWindow() + Offset(c.size.width / 2f, c.size.height / 2f) },
                     contentAlignment = Alignment.Center,
-                ) { Text("🎒", fontSize = 28.sp) }
-                Spacer(Modifier.width(10.dp))
+                ) { Text("🎒", fontSize = if (phoneBar) 18.sp else 28.sp) }
+                Spacer(Modifier.width(if (phoneBar) 4.dp else 10.dp))
             }
         },
     ) {

@@ -2295,7 +2295,7 @@ private fun KitchenPancakeBubbles(moving: Boolean, beat: VoiceBeat, f: () -> Flo
 /** Soft paper steam, rising and fading in a gentle loop (Rory's Kitchen's ending, Ruby's K2c):
  * 3 wavy wisps, each a little behind the last, fading as it nears the top. */
 @Composable
-private fun PancakeSteam(modifier: Modifier = Modifier) {
+private fun PancakeSteam(modifier: Modifier = Modifier, topY: Float = 0.42f, maxTopY: Float = 0.36f) {
     val still = LocalReduceMotion.current
     val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "pancakeSteam")
     val phase by t.loop(0f, 1f, 2200, mode = androidx.compose.animation.core.RepeatMode.Restart, easing = androidx.compose.animation.core.LinearEasing, label = "steamPhase")
@@ -2303,57 +2303,67 @@ private fun PancakeSteam(modifier: Modifier = Modifier) {
         val w = size.width
         val h = size.height
         val p = if (still) 0f else phase
-        // K6: 3 SHORT wisps, starting just above the stack's own top (py~0.26, see
-        // PancakeStackArt) and fading out well before the top of the box -- the old version ran
-        // the full height of the box, from near the counter up past the top, which read as tall
-        // lines through the counter once the box itself shrank to a sane, Rory-relative size.
-        listOf(0.3f, 0.5f, 0.68f).forEachIndexed { i, x ->
-            val rise = (p + i / 3f) % 1f
+        // Two short wisps just above the top pancake, never reaching the shelf (maxTopY).
+        listOf(0.42f, 0.58f).forEachIndexed { i, x ->
+            val rise = (p + i / 2f) % 1f
+            val y0 = h * (topY - 0.01f - rise * 0.01f)
+            val y1 = maxOf(h * maxTopY, y0 - h * 0.06f)
             val wisp = Path().apply {
-                moveTo(w * x, h * (0.24f - rise * 0.03f))
-                quadraticTo(w * (x - 0.06f), h * (0.12f - rise * 0.05f), w * x, h * (0.02f - rise * 0.06f))
+                moveTo(w * x, y0)
+                quadraticTo(w * (x - 0.05f), (y0 + y1) / 2f, w * (x + 0.02f), y1)
             }
-            drawPath(wisp, Color.White.copy(alpha = 0.55f * (1f - rise)), style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
+            drawPath(wisp, Color.White.copy(alpha = 0.55f * (1f - rise * 0.5f)), style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
         }
     }
 }
 
 /**
  * The stack of pancakes Bear's about to eat (Rory's Kitchen's ending, Ruby's K2c): three golden
- * paper pancakes, each a touch smaller than the one below, a pat of butter on top, and
- * [PancakeSteam] rising behind them. Once [bitten], the top pancake carries a bite-shaped notch
- * cut from its left edge (nearest Bear, who sits at the far left of the counter): a scalloped mark
- * (K2f), 3 overlapping circular "scallops" instead of one smooth oval, so it reads as a real bite
- * rather than a clean scoop, spanning about 35% of the pancake's own width and reaching about half
- * of its own height deep. The notch is cut out of BOTH the pancake's base and its lighter top
- * highlight (K2e fix: cutting only the base left an un-notched highlight oval painted straight
- * over it, so the bite never showed); each scallop is centred right on the edge so half falls
- * outside the pancake's own outline and the other half carves into it, same as the single-circle
- * bite K2e started from.
+ * pancakes, each the same flattened 3/4 ellipse with fully rounded ends, stacked on a shared
+ * centre with only a 2-3px wobble. A small flat square pat (same size as the cut quarter, seen
+ * as a squashed rhombus) sits in a glossy amber pool on the top pancake, with 2-3 short drips
+ * over the front edge (no longer than one pancake's thickness, never reaching the plate).
+ * Two short steam wisps stay below the shelf. Once [bitten], the top pancake carries a bite
+ * from its left edge (nearest Bear).
  */
 @Composable
 fun PancakeStackArt(bitten: Boolean, modifier: Modifier = Modifier, landscape: Boolean = true, patWidthPx: Float? = null, patHeightPx: Float? = null) {
     Box(modifier.fillMaxSize()) {
-        // K6: 2-3 short wisps, just above the stack's own top (py~0.42 below), never the full
-        // height of the box -- a tall line used to run straight down through where the counter
-        // sits once the box itself shrank to a sane, Rory-relative size (see KitchenEndingScene).
-        PancakeSteam(Modifier.fillMaxSize())
+        PancakeSteam(Modifier.fillMaxSize(), topY = 0.40f, maxTopY = 0.355f)
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
-            // K6: a real plate under the stack (Ruby's old version floated free with no plate at
-            // all) -- a wide, flat white oval sitting on the counter, the stack's own lowest
-            // pancake resting just inside its own rim.
-            paperOval(Color.White, Offset(w * 0.04f, h * 0.74f), Size(w * 0.92f, h * 0.2f))
-            paperOval(Color(0xFFE0E0E0), Offset(w * 0.1f, h * 0.78f), Size(w * 0.8f, h * 0.1f))
-            // Three round pancakes, each a touch smaller than the one below, stacked on the plate.
-            val layers = listOf(0.82f to 0.56f, 0.74f to 0.42f, 0.66f to 0.30f)
-            layers.forEachIndexed { i, (pw, py) ->
-                val oval = Rect(Offset(w * (0.5f - pw / 2f), h * py), Size(w * pw, h * 0.22f))
-                val highlight = Rect(Offset(w * (0.5f - pw * 0.36f), h * (py + 0.02f)), Size(w * pw * 0.72f, h * 0.12f))
-                if (bitten && i == layers.lastIndex) {
-                    val biteTotalW = w * pw * 0.5f
-                    val scallopD = h * 0.16f
+            // Wide, flat plate sitting on the counter. The bottom pancake rests on its surface.
+            val plateW = w * 0.92f
+            val plateH = h * 0.16f
+            val plateLeft = (w - plateW) / 2f
+            val plateTop = h * 0.80f
+            paperOval(Color.White, Offset(plateLeft, plateTop), Size(plateW, plateH))
+            paperOval(Color(0xFFE0E0E0), Offset(plateLeft + plateW * 0.08f, plateTop + plateH * 0.28f), Size(plateW * 0.84f, plateH * 0.50f))
+            val plateSurface = plateTop + plateH * 0.28f
+
+            // All three pancakes are the same flattened ellipse (3/4, fully rounded ends).
+            val cakeW = w * 0.80f
+            val cakeH = cakeW * 0.26f
+            val thickness = maxOf(cakeH * 0.22f, 8.dp.toPx())
+            val cx0 = w * 0.5f
+            // Bottom pancake's underside sits on the plate; each layer rises by one thickness.
+            val cy0 = plateSurface - cakeH / 2f - thickness * 0.35f
+            val wobble = listOf(2f, -2.5f, 1.5f)
+            for (i in 0..2) {
+                val cx = cx0 + wobble[i]
+                val cy = cy0 - i * thickness
+                val left = cx - cakeW / 2f
+                val top = cy - cakeH / 2f
+                // Darker edge (the pancake's thickness) slightly below the top surface.
+                paperOval(Color(0xFFB56A2A), Offset(left, top + thickness * 0.55f), Size(cakeW, cakeH))
+                val base = Color(0xFFD08A3E)
+                val hi = Color(0xFFF2C06B)
+                if (bitten && i == 2) {
+                    val oval = Rect(Offset(left, top), Size(cakeW, cakeH))
+                    val highlight = Rect(Offset(left + cakeW * 0.14f, top + cakeH * 0.10f), Size(cakeW * 0.72f, cakeH * 0.55f))
+                    val biteTotalW = cakeW * 0.35f
+                    val scallopD = cakeH * 0.70f
                     val scallopR = scallopD / 2f
                     val edgeX = oval.left
                     val centerY = oval.top + oval.height * 0.45f
@@ -2366,50 +2376,70 @@ fun PancakeStackArt(bitten: Boolean, modifier: Modifier = Modifier, landscape: B
                     val bite = Path().apply {
                         scallops.forEach { c -> addOval(Rect(Offset(c.x - scallopR, c.y - scallopR), Size(scallopD, scallopD))) }
                     }
-                    val topPath = Path().apply { addOval(oval) }
-                    val hiPath = Path().apply { addOval(highlight) }
-                    paperPath(Path().apply { op(topPath, bite, PathOperation.Difference) }, Color(0xFFD08A3E))
-                    paperPath(Path().apply { op(hiPath, bite, PathOperation.Difference) }, Color(0xFFF2C06B))
+                    paperPath(Path().apply { op(Path().apply { addOval(oval) }, bite, PathOperation.Difference) }, base)
+                    paperPath(Path().apply { op(Path().apply { addOval(highlight) }, bite, PathOperation.Difference) }, hi)
                 } else {
-                    paperOval(Color(0xFFD08A3E), Offset(oval.left, oval.top), Size(oval.width, oval.height))
-                    paperOval(Color(0xFFF2C06B), Offset(highlight.left, highlight.top), Size(highlight.width, highlight.height))
+                    paperOval(base, Offset(left, top), Size(cakeW, cakeH))
+                    paperOval(hi, Offset(left + cakeW * 0.14f, top + cakeH * 0.10f), Size(cakeW * 0.72f, cakeH * 0.55f))
                 }
             }
-            // test63 / #6 and #4: one melting pat, the same on-screen size as the quarter cut
-            // from the stick, sitting in a syrup pool with drips down the stack onto the plate.
-            val unit = minOf(w, h)
-            val patW = patWidthPx ?: (unit * KitchenButter.stackPatWidth(kitchenPropSize(Prop.PANCAKE, landscape)))
-            val patH = patHeightPx ?: (unit * KitchenButter.stackPatHeight(kitchenPropSize(Prop.PANCAKE, landscape)))
-            val patLeft = w * 0.5f - patW / 2f
-            val patTop = h * 0.24f
-            val syrup = Color(0xFFB9752E)
-            // Pool around the pat on the top pancake, plus a puddle on the plate.
-            paperOval(syrup.copy(alpha = 0.92f), Offset(w * 0.38f, h * 0.30f), Size(w * 0.28f, h * 0.10f))
-            paperOval(syrup, Offset(w * 0.36f, h * 0.80f), Size(w * 0.30f, h * 0.07f))
-            val drip1 = Path().apply {
-                moveTo(w * 0.58f, h * 0.36f)
-                quadraticTo(w * 0.64f, h * 0.52f, w * 0.60f, h * 0.66f)
-                quadraticTo(w * 0.58f, h * 0.74f, w * 0.62f, h * 0.82f)
+
+            // Top pancake surface (for syrup, pat, drips).
+            val topCy = cy0 - 2f * thickness
+            val topLeft = cx0 + wobble[2] - cakeW / 2f
+            val topTop = topCy - cakeH / 2f
+
+            // Glossy amber pool on the top pancake, with 2-3 short drips over the front edge.
+            val syrup = Color(0xFFC4842A)
+            val syrupShine = Color(0xFFE8B45A)
+            val poolW = cakeW * 0.42f
+            val poolH = cakeH * 0.48f
+            val poolLeft = cx0 + wobble[2] - poolW / 2f
+            val poolTop = topTop + cakeH * 0.22f
+            paperOval(syrup, Offset(poolLeft, poolTop), Size(poolW, poolH))
+            paperOval(syrupShine.copy(alpha = 0.55f), Offset(poolLeft + poolW * 0.18f, poolTop + poolH * 0.12f), Size(poolW * 0.50f, poolH * 0.40f))
+            val frontY = poolTop + poolH * 0.85f
+            val dripLen = thickness * 0.95f
+            val dripXs = listOf(poolLeft + poolW * 0.32f, poolLeft + poolW * 0.52f, poolLeft + poolW * 0.70f)
+            val dripWidths = listOf(cakeW * 0.022f, cakeW * 0.028f, cakeW * 0.018f)
+            dripXs.forEachIndexed { i, dx ->
+                val drip = Path().apply {
+                    moveTo(dx, frontY)
+                    quadraticTo(dx + cakeW * 0.01f, frontY + dripLen * 0.55f, dx - cakeW * 0.005f, frontY + dripLen)
+                }
+                drawPath(drip, syrup, style = Stroke(dripWidths[i], cap = StrokeCap.Round))
             }
-            val drip2 = Path().apply {
-                moveTo(w * 0.44f, h * 0.38f)
-                quadraticTo(w * 0.40f, h * 0.55f, w * 0.43f, h * 0.70f)
-                quadraticTo(w * 0.44f, h * 0.78f, w * 0.41f, h * 0.83f)
-            }
-            drawPath(drip1, syrup, style = Stroke(w * 0.028f, cap = StrokeCap.Round))
-            drawPath(drip2, syrup, style = Stroke(w * 0.018f, cap = StrokeCap.Round))
-            // Melting pat: the solid quarter slumps (wider at the base, rounded, a small drip).
-            val melt = Path().apply {
-                moveTo(patLeft + patW * 0.12f, patTop + patH * 0.15f)
-                quadraticTo(patLeft + patW * 0.5f, patTop - patH * 0.15f, patLeft + patW * 0.88f, patTop + patH * 0.15f)
-                quadraticTo(patLeft + patW * 1.15f, patTop + patH * 0.85f, patLeft + patW * 0.70f, patTop + patH * 1.15f)
-                quadraticTo(patLeft + patW * 0.5f, patTop + patH * 1.35f, patLeft + patW * 0.30f, patTop + patH * 1.15f)
-                quadraticTo(patLeft - patW * 0.15f, patTop + patH * 0.85f, patLeft + patW * 0.12f, patTop + patH * 0.15f)
+
+            // Flat square pat in 3/4 (a squashed rounded rhombus), same width as the cut quarter,
+            // with a soft melt puddle around it. Ignore the standing-block height.
+            val patW = patWidthPx ?: (minOf(w, h) * KitchenButter.stackPatWidth(kitchenPropSize(Prop.PANCAKE, landscape)))
+            val patH = patW * 0.42f
+            val patCx = cx0 + wobble[2] + cakeW * 0.04f
+            val patCy = poolTop + poolH * 0.42f
+            val patLeft = patCx - patW / 2f
+            val patTop = patCy - patH / 2f
+            // Soft melt puddle under and around the pat.
+            paperOval(Color(0xFFFFE066).copy(alpha = 0.7f), Offset(patLeft - patW * 0.12f, patTop + patH * 0.15f), Size(patW * 1.24f, patH * 0.95f))
+            val skew = patW * 0.22f
+            val pat = Path().apply {
+                val r = minOf(patW, patH) * 0.18f
+                // Back edge (further, higher) and front edge (closer, lower): a 3/4 rounded rhombus.
+                moveTo(patLeft + r, patTop)
+                lineTo(patLeft + patW - r + skew * 0.15f, patTop)
+                quadraticTo(patLeft + patW + skew * 0.15f, patTop, patLeft + patW + skew * 0.35f, patTop + r)
+                lineTo(patLeft + patW + skew, patTop + patH - r)
+                quadraticTo(patLeft + patW + skew, patTop + patH, patLeft + patW + skew - r, patTop + patH)
+                lineTo(patLeft + r, patTop + patH)
+                quadraticTo(patLeft, patTop + patH, patLeft, patTop + patH - r)
+                lineTo(patLeft + skew * 0.15f, patTop + r)
+                quadraticTo(patLeft + skew * 0.15f, patTop, patLeft + r, patTop)
                 close()
             }
-            paperPath(melt, Color(0xFFFFE066))
+            paperPath(pat, Color(0xFFFFE066))
             paperPath(
-                Path().apply { addOval(Rect(Offset(patLeft + patW * 0.18f, patTop + patH * 0.10f), Size(patW * 0.45f, patH * 0.35f))) },
+                Path().apply {
+                    addOval(Rect(Offset(patLeft + patW * 0.16f, patTop + patH * 0.12f), Size(patW * 0.42f, patH * 0.32f)))
+                },
                 Color(0xFFFFF3B0),
             )
         }
