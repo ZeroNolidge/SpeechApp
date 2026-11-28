@@ -530,15 +530,22 @@ object KitchenLayout {
     /** [Prop.PAN]'s own oval body (also redrawn, identically, by the pancake-bubbles beat's own
      * `KitchenPancakeBubbles` in VoiceScenes.kt, so the pan it draws always matches this one): top
      * offset and height, as fractions of the box -- their sum must land at 1f. */
-    const val PAN_ART_TOP = 0.78f
-    const val PAN_ART_HEIGHT = 0.22f
+    const val PAN_ART_LEFT = 0.02f
+    const val PAN_ART_WIDTH = 0.96f
+    const val PAN_ART_TOP = 0.22f
+    const val PAN_ART_HEIGHT = 0.78f
 
     /** [Prop.PANCAKE]'s own base oval (also shared with `KitchenPancakeBubbles`): top offset and
      * height, as fractions of the box -- their sum must land at 1f. The lighter top-highlight oval
      * keeps its original offset from this one (see the Canvas drawing), no bottom-touching
      * requirement of its own. */
-    const val PANCAKE_ART_TOP = 0.6f
-    const val PANCAKE_ART_HEIGHT = 0.4f
+    const val PANCAKE_ART_LEFT = 0.05f
+    const val PANCAKE_ART_WIDTH = 0.90f
+    const val PANCAKE_ART_TOP = 0.16f
+    const val PANCAKE_ART_HEIGHT = 0.84f
+
+    /** Pancake oval as a fraction of the *pan* box, so a 1.0H pancake sits inside a 1.2H pan. */
+    const val PANCAKE_IN_PAN = 1.0f / 1.2f
 
     /** [Prop.BANANA]'s own plate oval (Rory's Fruit Salad): top offset and height, as fractions
      * of the box -- their sum must land at 1f, same rule as [BUTTER_PLATE_TOP]/[BUTTER_PLATE_HEIGHT]
@@ -635,6 +642,45 @@ object KitchenLayout {
         val centerX = w * (rory.l + rory.r) / 2f
         val bottom = h * ct + fittedHeight * roryHiddenFraction(landscape)
         return Rect(centerX - fittedWidth / 2f, bottom - fittedHeight, centerX + fittedWidth / 2f, bottom)
+    }
+
+    /** Ruby's H: Rory's drawn head width, in the same scene units [roryFittedBox] uses.
+     * The skin circle in Critter.kt is `circle(50f, 63f, 30f)` in a 100-wide art canvas. */
+    const val RORY_HEAD_DIAMETER_IN_ART = 60f
+    const val CRITTER_ART_WIDTH = 100f
+    const val BERRY_IN_BOWL_HEADS = 0.11f
+    const val PAN_HEADS = 1.2f
+    const val PANCAKE_HEADS = 1.0f
+    const val BLUEBERRY_BOX_HEADS = 1.0f
+
+    fun roryHeadWidth(sceneW: Float, sceneH: Float, landscape: Boolean): Float {
+        val box = roryFittedBox(sceneW, sceneH, landscape)
+        return (box.r - box.l) * (RORY_HEAD_DIAMETER_IN_ART / CRITTER_ART_WIDTH)
+    }
+
+    /** [heads] of Rory's head, as a fraction of `min(sceneW, sceneH)` (the kitchen unit). */
+    fun sizeHeadsFraction(heads: Float, sceneW: Float, sceneH: Float, landscape: Boolean): Float {
+        val unit = minOf(sceneW, sceneH)
+        if (unit <= 0f) return 0f
+        return heads * roryHeadWidth(sceneW, sceneH, landscape) / unit
+    }
+
+    /** Wide free counter right of Rory, used when the pan is the focus (bubbles / flip)
+     * so a 1.2H pan can sit centred instead of being squeezed into the narrow pan station. */
+    fun cookingFocusBox(landscape: Boolean): Rect {
+        val top = counterTop(landscape) + PROPS_MARGIN
+        return Rect(roryRight(landscape) + 0.04f, top, panRight(landscape), BEAR_FLOOR)
+    }
+
+    /** A prop box centred in [slot], bottom-anchored on the counter, unclamped (so a 1.2H pan
+     * is actually 1.2H, not squeezed by the station). */
+    fun boxInSlot(slot: Rect, sizeFraction: Float, sceneWidth: Float, sceneHeight: Float): Rect {
+        val unit = minOf(sceneWidth, sceneHeight)
+        val halfWidth = (unit * sizeFraction / 2f) / sceneWidth
+        val height = (unit * sizeFraction) / sceneHeight
+        val centerX = (slot.l + slot.r) / 2f
+        val bottom = slot.t
+        return Rect(centerX - halfWidth, bottom - height, centerX + halfWidth, bottom)
     }
 
     /**

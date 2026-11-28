@@ -167,9 +167,9 @@ object KitchenPour {
         val panC = center(Prop.PAN, landscape, panFrac, sceneW, sceneH)
         val batterBox = boxSize(batterFrac, sceneW, sceneH)
         val panBox = boxSize(panFrac, sceneW, sceneH)
-        // Pan art oval: left 0.06, width 0.7, top PAN_ART_TOP, height PAN_ART_HEIGHT.
-        val openL = panC.x + (0.06f - 0.5f) * panBox.x
-        val openR = panC.x + (0.06f + 0.70f - 0.5f) * panBox.x
+        // Pan art oval: PAN_ART_LEFT/WIDTH, top PAN_ART_TOP, height PAN_ART_HEIGHT.
+        val openL = panC.x + (KitchenLayout.PAN_ART_LEFT - 0.5f) * panBox.x
+        val openR = panC.x + (KitchenLayout.PAN_ART_LEFT + KitchenLayout.PAN_ART_WIDTH - 0.5f) * panBox.x
         val openT = panC.y + (KitchenLayout.PAN_ART_TOP - 0.5f) * panBox.y
         val openB = panC.y + (KitchenLayout.PAN_ART_TOP + KitchenLayout.PAN_ART_HEIGHT - 0.5f) * panBox.y
         val targetX = (openL + openR) / 2f
@@ -247,3 +247,19 @@ object KitchenHandful {
 
     fun tapSize(propSize: Float): Float = propSize * MIN_TAP_WIDTH_OVER_HEIGHT
 }
+
+/**
+ * test63: "pop the bubbles" -- each bubble is its own tap target, at least 48dp, and leaves a
+ * dimple on the pancake. Positions are fractions of the 1.2H pan box, sitting on the 1.0H pancake.
+ */
+object KitchenBubbles {
+    const val TAP_MIN_DP = 48f
+    val SPOTS = listOf(
+        0.32f to 0.58f,
+        0.45f to 0.70f,
+        0.52f to 0.52f,
+        0.64f to 0.66f,
+        0.70f to 0.54f,
+    )
+}
+

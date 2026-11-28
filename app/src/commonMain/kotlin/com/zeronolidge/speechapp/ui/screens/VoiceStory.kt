@@ -1549,7 +1549,7 @@ fun VoiceStoryScreen(id: String, nav: Nav, firstBeat: Int = 0) {
                         fun fmtReal(r: androidx.compose.ui.geometry.Rect) =
                             "${r.left.roundToInt()},${r.top.roundToInt()},${r.right.roundToInt()},${r.bottom.roundToInt()}"
                         fun propRect(p: Prop) = kitchenPropRects[p]?.let(::fmtReal)
-                            ?: fmt(KitchenLayout.propBox(p, sceneLandscape, kitchenPropSizeFraction(p, sceneLandscape), sw, sh))
+                            ?: fmt(KitchenLayout.propBox(p, sceneLandscape, kitchenPropSizeFraction(p, sceneLandscape, sw, sh), sw, sh))
                         val counterTopPx = (origin.y + KitchenLayout.counterTop(sceneLandscape) * sh).roundToInt()
                         val counterLeftPx = (origin.x + KitchenLayout.bearBox(sceneLandscape).r * sw).roundToInt()
                         println(

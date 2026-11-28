@@ -151,4 +151,74 @@ class KitchenHandfulTest {
         val box = 48f
         assertTrue(KitchenHandful.tapSize(box) >= box * KitchenHandful.MIN_TAP_WIDTH_OVER_HEIGHT)
     }
+
+    @Test
+    fun roryHeadWidthIsSixtyPercentOfFittedCanvas() {
+        val sizes = listOf(390f to 844f, 1180f to 820f, 1024f to 768f, 768f to 1024f)
+        for ((w, h) in sizes) {
+            val landscape = w > h
+            val fitted = KitchenLayout.roryFittedBox(w, h, landscape)
+            val expected = (fitted.r - fitted.l) * (KitchenLayout.RORY_HEAD_DIAMETER_IN_ART / KitchenLayout.CRITTER_ART_WIDTH)
+            assertEquals(expected, KitchenLayout.roryHeadWidth(w, h, landscape), 0.01f, "H at ${w}x$h")
+        }
+    }
+
+    @Test
+    fun cookingFocusPanIs1_2HCenteredWithA1_0HPancakeInside() {
+        val sizes = listOf(390f to 844f, 1180f to 820f, 1024f to 768f, 768f to 1024f)
+        for ((w, h) in sizes) {
+            val landscape = w > h
+            val H = KitchenLayout.roryHeadWidth(w, h, landscape)
+            val panFrac = KitchenLayout.sizeHeadsFraction(KitchenLayout.PAN_HEADS, w, h, landscape)
+            val cakeFrac = KitchenLayout.sizeHeadsFraction(KitchenLayout.PANCAKE_HEADS, w, h, landscape)
+            val slot = KitchenLayout.cookingFocusBox(landscape)
+            val pan = KitchenLayout.boxInSlot(slot, panFrac, w, h)
+            val cake = KitchenLayout.boxInSlot(slot, cakeFrac, w, h)
+            val unit = minOf(w, h)
+            assertEquals(KitchenLayout.PAN_HEADS * H, (pan.r - pan.l) * w, 0.5f, "pan width at ${w}x$h")
+            assertEquals(KitchenLayout.PANCAKE_HEADS * H, (cake.r - cake.l) * w, 0.5f, "pancake width at ${w}x$h")
+            assertEquals((pan.l + pan.r) / 2f, (cake.l + cake.r) / 2f, 0.0001f, "pancake not centred in pan at ${w}x$h")
+            assertTrue(cake.l >= pan.l - 0.0001f && cake.r <= pan.r + 0.0001f, "pancake not inside pan at ${w}x$h")
+            assertTrue(pan.r <= 1.001f, "pan goes off the right edge at ${w}x$h")
+            assertTrue(pan.l >= 0f, "pan goes off the left edge at ${w}x$h")
+            assertEquals(unit * panFrac, unit * KitchenLayout.sizeHeadsFraction(1.2f, w, h, landscape), 0.01f)
+        }
+    }
+
+    @Test
+    fun blueberriesInTheBowlAre0_11H() {
+        val w = 390f
+        val h = 844f
+        val d = KitchenLayout.roryHeadWidth(w, h, false) * KitchenLayout.BERRY_IN_BOWL_HEADS
+        assertEquals(0.11f * KitchenLayout.roryHeadWidth(w, h, false), d, 0.001f)
+    }
+
+    @Test
+    fun fruitSaladBlueberryBoxIs1_0H() {
+        val sizes = listOf(390f to 844f, 1180f to 820f, 1024f to 768f, 768f to 1024f)
+        for ((w, h) in sizes) {
+            val landscape = w > h
+            val H = KitchenLayout.roryHeadWidth(w, h, landscape)
+            val frac = KitchenLayout.sizeHeadsFraction(KitchenLayout.BLUEBERRY_BOX_HEADS, w, h, landscape)
+            val box = KitchenLayout.propBox(Prop.BLUEBERRY_BOX, landscape, frac, w, h)
+            // propBox may clamp into the banana station; the unclamped size must be 1.0H.
+            val natural = KitchenLayout.propNaturalBox(Prop.BLUEBERRY_BOX, landscape, frac, w, h)
+            assertEquals(KitchenLayout.BLUEBERRY_BOX_HEADS * H, (natural.r - natural.l) * w, 0.5f, "box width at ${w}x$h")
+        }
+    }
+
+    @Test
+    fun bubbleTapsAreAtLeast48dpAndLockoutIsUnder300ms() {
+        assertTrue(KitchenBubbles.TAP_MIN_DP >= 48f)
+        assertTrue(KitchenBubbles.SPOTS.size >= 3)
+        assertTrue(KitchenHandful.LOCKOUT_MS < 300L)
+    }
+
+    @Test
+    fun panAndPancakeArtTouchTheBoxBottom() {
+        assertEquals(1f, KitchenLayout.PAN_ART_TOP + KitchenLayout.PAN_ART_HEIGHT, 0.0001f)
+        assertEquals(1f, KitchenLayout.PANCAKE_ART_TOP + KitchenLayout.PANCAKE_ART_HEIGHT, 0.0001f)
+        assertTrue(KitchenLayout.PANCAKE_IN_PAN < 1f)
+        assertEquals(KitchenLayout.PANCAKE_HEADS / KitchenLayout.PAN_HEADS, KitchenLayout.PANCAKE_IN_PAN, 0.0001f)
+    }
 }
