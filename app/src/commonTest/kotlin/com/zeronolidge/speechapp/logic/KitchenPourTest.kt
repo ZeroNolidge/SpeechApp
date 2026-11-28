@@ -164,33 +164,63 @@ class KitchenHandfulTest {
     }
 
     @Test
-    fun cookingFocusPanIs1_2HCenteredWithA1_0HPancakeInside() {
+    fun cookingPanIs1_2HRoundWith1_0HPancakeInsideAnd0_5HHandle() {
         val sizes = listOf(390f to 844f, 1180f to 820f, 1024f to 768f, 768f to 1024f)
         for ((w, h) in sizes) {
             val landscape = w > h
             val H = KitchenLayout.roryHeadWidth(w, h, landscape)
-            val panFrac = KitchenLayout.sizeHeadsFraction(KitchenLayout.PAN_HEADS, w, h, landscape)
-            val cakeFrac = KitchenLayout.sizeHeadsFraction(KitchenLayout.PANCAKE_HEADS, w, h, landscape)
-            val slot = KitchenLayout.cookingFocusBox(landscape)
-            val pan = KitchenLayout.boxInSlot(slot, panFrac, w, h)
-            val cake = KitchenLayout.boxInSlot(slot, cakeFrac, w, h)
-            val unit = minOf(w, h)
+            val pan = KitchenLayout.cookingPanBodyBox(w, h, landscape)
+            val cake = KitchenLayout.cookingPancakeBox(w, h, landscape)
+            val held = KitchenLayout.cookingPanWithHandleBox(w, h, landscape)
             assertEquals(KitchenLayout.PAN_HEADS * H, (pan.r - pan.l) * w, 0.5f, "pan width at ${w}x$h")
+            assertEquals(KitchenLayout.PAN_HEADS * H, (pan.b - pan.t) * h, 0.5f, "pan height at ${w}x$h")
             assertEquals(KitchenLayout.PANCAKE_HEADS * H, (cake.r - cake.l) * w, 0.5f, "pancake width at ${w}x$h")
+            assertEquals(KitchenLayout.PANCAKE_HEADS * H, (cake.b - cake.t) * h, 0.5f, "pancake height at ${w}x$h")
             assertEquals((pan.l + pan.r) / 2f, (cake.l + cake.r) / 2f, 0.0001f, "pancake not centred in pan at ${w}x$h")
-            assertTrue(cake.l >= pan.l - 0.0001f && cake.r <= pan.r + 0.0001f, "pancake not inside pan at ${w}x$h")
-            assertTrue(pan.r <= 1.001f, "pan goes off the right edge at ${w}x$h")
-            assertTrue(pan.l >= 0f, "pan goes off the left edge at ${w}x$h")
-            assertEquals(unit * panFrac, unit * KitchenLayout.sizeHeadsFraction(1.2f, w, h, landscape), 0.01f)
+            assertEquals((pan.t + pan.b) / 2f, (cake.t + cake.b) / 2f, 0.0001f, "pancake not vertically centred at ${w}x$h")
+            assertTrue(cake.l > pan.l && cake.r < pan.r && cake.t > pan.t && cake.b < pan.b, "pancake does not leave a rim at ${w}x$h")
+            assertEquals(KitchenLayout.PAN_HANDLE_HEADS * H, (held.r - pan.r) * w, 0.5f, "handle length at ${w}x$h")
+            val clearOfShelf = pan.r <= KitchenLayout.SHELF_LEFT + 0.0001f || pan.t >= KitchenLayout.shelfY(landscape) + 0.02f
+            assertTrue(clearOfShelf, "pan overlaps the shelf at ${w}x$h: pan=$pan shelfY=${KitchenLayout.shelfY(landscape)}")
+            assertTrue(pan.l >= 0f && held.r <= 1.05f, "pan/handle off screen at ${w}x$h")
         }
     }
 
     @Test
-    fun blueberriesInTheBowlAre0_11H() {
-        val w = 390f
-        val h = 844f
-        val d = KitchenLayout.roryHeadWidth(w, h, false) * KitchenLayout.BERRY_IN_BOWL_HEADS
-        assertEquals(0.11f * KitchenLayout.roryHeadWidth(w, h, false), d, 0.001f)
+    fun berriesAre0_11HBeforeAndAfterCounting() {
+        val sizes = listOf(390f to 844f, 1180f to 820f, 1024f to 768f, 768f to 1024f)
+        for ((w, h) in sizes) {
+            val landscape = w > h
+            val H = KitchenLayout.roryHeadWidth(w, h, landscape)
+            for (i in 0..2) {
+                val box = KitchenLayout.berryBox(i, landscape, w, h)
+                assertEquals(0.11f * H, (box.r - box.l) * w, 0.5f, "waiting berry $i width at ${w}x$h")
+                assertEquals(0.11f * H, (box.b - box.t) * h, 0.5f, "waiting berry $i height at ${w}x$h")
+            }
+            assertEquals(0.11f, KitchenLayout.BERRY_IN_BOWL_HEADS, 0.0001f)
+            assertTrue(KitchenLayout.BERRY_TAP_MIN_DP >= 48f)
+        }
+    }
+
+    @Test
+    fun milkCartonIs0_35HBy0_5HAndStreamStaysVertical() {
+        val sizes = listOf(390f to 844f, 1180f to 820f, 1024f to 768f)
+        for ((w, h) in sizes) {
+            val landscape = w > h
+            val H = KitchenLayout.roryHeadWidth(w, h, landscape)
+            val unit = minOf(w, h)
+            val aim = KitchenPour.milk(landscape, w, h, 0f, if (landscape) 0.2533f else 0.215f)
+            assertEquals(0.35f * H / w, aim.boxW, 0.002f, "carton width at ${w}x$h")
+            assertEquals(0.5f * H / h, aim.boxH, 0.002f, "carton height at ${w}x$h")
+            for (lift in listOf(0.3f, 0.5f, 0.85f, 1f)) {
+                val (start, end) = KitchenPour.stream(aim, lift)
+                assertEquals(start.x, end.x, 0.0001f, "stream not vertical at lift=$lift ${w}x$h")
+                assertTrue(end.y > start.y, "stream must fall downward at lift=$lift")
+            }
+            val spout = KitchenPour.spout(aim, 1f)
+            assertTrue(spout.x in aim.openLeft..aim.openRight, "spout not over the bowl at ${w}x$h")
+            assertTrue(spout.y < aim.openTop, "spout not lifted above the rim at ${w}x$h")
+        }
     }
 
     @Test

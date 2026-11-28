@@ -359,13 +359,26 @@ private fun BoxWithConstraintsScope.Item(
     scale: () -> Float = { 1f },
     onRect: ((androidx.compose.ui.layout.LayoutCoordinates) -> Unit)? = null,
     content: @Composable () -> Unit,
+) = Item(size, size, x, y, alpha, rotation, scale, onRect, content)
+
+@Composable
+private fun BoxWithConstraintsScope.Item(
+    width: Dp,
+    height: Dp,
+    x: () -> Float,
+    y: () -> Float,
+    alpha: () -> Float = { 1f },
+    rotation: () -> Float = { 0f },
+    scale: () -> Float = { 1f },
+    onRect: ((androidx.compose.ui.layout.LayoutCoordinates) -> Unit)? = null,
+    content: @Composable () -> Unit,
 ) {
     val wPx = constraints.maxWidth
     val hPx = constraints.maxHeight
     Box(
         Modifier
-            .offset { IntOffset((x() * wPx - size.toPx() / 2).roundToInt(), (y() * hPx - size.toPx() / 2).roundToInt()) }
-            .size(size)
+            .offset { IntOffset((x() * wPx - width.toPx() / 2).roundToInt(), (y() * hPx - height.toPx() / 2).roundToInt()) }
+            .size(width, height)
             .let { m -> if (onRect == null) m else m.onGloballyPositioned(onRect) }
             .graphicsLayer {
                 this.alpha = alpha().coerceIn(0f, 1f)
@@ -542,12 +555,27 @@ fun VoiceBeatScene(
             val kitchenH = if (isKitchen) KitchenLayout.roryHeadWidth(sw, sh, landscape) else 0f
             val cookingFocus = beat.kitchen == KitchenFlow.BUBBLES || beat.kitchen == KitchenFlow.FLIP
             fun sizeOf(prop: Prop) = kitchenPropSize(prop, landscape, sw, sh, cookingFocus)
+            fun kitchenItemSize(prop: Prop): Pair<Dp, Dp> {
+                val hDp = kitchenH.dp
+                return when {
+                    prop == Prop.MILK -> (hDp * KitchenLayout.MILK_WIDTH_HEADS) to (hDp * KitchenLayout.MILK_HEIGHT_HEADS)
+                    cookingFocus && prop in setOf(Prop.PAN, Prop.BUBBLE, Prop.STEAM) ->
+                        (hDp * (KitchenLayout.PAN_HEADS + KitchenLayout.PAN_HANDLE_HEADS)) to (hDp * KitchenLayout.PAN_HEADS)
+                    cookingFocus && prop == Prop.PANCAKE ->
+                        (hDp * KitchenLayout.PANCAKE_HEADS) to (hDp * KitchenLayout.PANCAKE_HEADS)
+                    else -> {
+                        val s = kitchenUnit * sizeOf(prop)
+                        s to s
+                    }
+                }
+            }
             fun kitchenCenter(prop: Prop): Pair<Float, Float> {
-                val frac = sizeOf(prop)
-                val box = if (cookingFocus && prop in setOf(Prop.PAN, Prop.PANCAKE, Prop.BUBBLE, Prop.STEAM)) {
-                    KitchenLayout.boxInSlot(KitchenLayout.cookingFocusBox(landscape), frac, sw, sh)
-                } else {
-                    KitchenLayout.propBox(prop, landscape, frac, sw, sh)
+                val box = when {
+                    cookingFocus && prop in setOf(Prop.PAN, Prop.BUBBLE, Prop.STEAM) ->
+                        KitchenLayout.cookingPanWithHandleBox(sw, sh, landscape)
+                    cookingFocus && prop == Prop.PANCAKE ->
+                        KitchenLayout.cookingPancakeBox(sw, sh, landscape)
+                    else -> KitchenLayout.propBox(prop, landscape, sizeOf(prop), sw, sh)
                 }
                 return (box.l + box.r) / 2f to (box.t + box.b) / 2f
             }
@@ -575,8 +603,9 @@ fun VoiceBeatScene(
                 else if (portrait && sp == Prop.OWL && beat.prop == Prop.BERRIES) 0.5f to groundY(unit.value * propSize(sp) * 0.8f)
                 else if (cupcakeBeat) 0.5f to balloonCy
                 else stillSpot(beat.move).let { (if (portrait && (sp == Prop.OWL || sp == Prop.SLEEPY_OWL)) 0.86f else it.x) to it.y }
+                val (stillW, stillH) = if (isKitchen) kitchenItemSize(sp) else (unit * propSize(sp) * 0.8f).let { it to it }
                 Item(
-                    if (isKitchen) kitchenUnit * sizeOf(sp) else unit * propSize(sp) * 0.8f, { sx }, { sy },
+                    stillW, stillH, { sx }, { sy },
                     onRect = if (!isKitchen) null else { c -> onKitchenPropRect?.invoke(sp, c) },
                 ) {
                     val stillF: () -> Float = when {
@@ -609,12 +638,13 @@ fun VoiceBeatScene(
             // Kitchen's own choice strip never needs this: its counter position is already clear
             // of it (K3b).
             // The sun is the sky's own (drawn behind the hills by Scenery above), never a prop.
+            val (moveW, moveH) = when {
+                isKitchen -> kitchenItemSize(beat.prop)
+                cupcakeBeat -> (balloonS * CUPCAKE_OF_BALLOON).dp.let { it to it }
+                else -> (unit * propSize(beat.prop) * (if (puzzleSafe) 0.7f else 1f)).let { it to it }
+            }
             if (!suppressed && beat.prop != Prop.SUN && beat.prop != Prop.MOON) Item(
-                if (isKitchen) kitchenUnit * sizeOf(beat.prop)
-                // test58: the cupcake is sized to Bear's balloon (a fixed 40 sp emoji was bigger
-                // than Bear's whole head on a phone).
-                else if (cupcakeBeat) (balloonS * CUPCAKE_OF_BALLOON).dp
-                else unit * propSize(beat.prop) * (if (puzzleSafe) 0.7f else 1f),
+                moveW, moveH,
                 x = {
                     val aim = pourAim
                     if (aim != null) KitchenPour.lerp(aim.restX, aim.pourX, KitchenPour.lift(f()))
@@ -642,13 +672,15 @@ fun VoiceBeatScene(
                 if (liftNow > 0.2f) {
                     Canvas(Modifier.fillMaxSize()) {
                         val a = ((liftNow - 0.2f) / 0.25f).coerceIn(0f, 1f)
-                        val spout = KitchenPour.spout(pour, liftNow)
-                        val start = Offset(size.width * spout.x, size.height * spout.y)
-                        val end = Offset(size.width * pour.streamEndX, size.height * pour.streamEndY)
-                        val col = if (pouringMilk) Color.White else Color(0xFFFFE082)
-                        val thick = size.minDimension * 0.016f
-                        drawLine(col.copy(alpha = 0.9f * a), start, end, thick, cap = StrokeCap.Round)
-                        drawLine(col.copy(alpha = 0.55f * a), start, end, thick * 0.45f, cap = StrokeCap.Round)
+                        val (spout, endV) = KitchenPour.stream(pour, liftNow)
+                        if (spout.x in pour.openLeft..pour.openRight) {
+                            val start = Offset(size.width * spout.x, size.height * spout.y)
+                            val end = Offset(size.width * endV.x, size.height * endV.y)
+                            val col = if (pouringMilk) Color.White else Color(0xFFFFE082)
+                            val thick = maxOf(size.minDimension * 0.028f, 8.dp.toPx())
+                            drawLine(col.copy(alpha = 0.95f * a), start, end, thick, cap = StrokeCap.Round)
+                            drawLine(Color.White.copy(alpha = 0.7f * a), start, end, thick * 0.45f, cap = StrokeCap.Round)
+                        }
                     }
                 }
             }
@@ -683,14 +715,13 @@ fun VoiceBeatScene(
                 PropTapTarget(s, cx, cy, propTapHint, onPropTap) { i, o -> onKitchenTarget?.invoke(i, o) }
             }
             if (isKitchen && onBubbleTap != null) {
-                val frac = sizeOf(Prop.BUBBLE)
-                val box = KitchenLayout.boxInSlot(KitchenLayout.cookingFocusBox(landscape), frac, sw, sh)
-                val boxW = box.r - box.l
-                val boxH = box.b - box.t
+                val cake = KitchenLayout.cookingPancakeBox(sw, sh, landscape)
+                val boxW = cake.r - cake.l
+                val boxH = cake.b - cake.t
                 val tap = KitchenBubbles.TAP_MIN_DP.dp
                 KitchenBubbles.SPOTS.forEach { (lx, ly) ->
-                    val x = maxWidth * (box.l + lx * boxW) - tap / 2f
-                    val y = maxHeight * (box.t + ly * boxH) - tap / 2f
+                    val x = maxWidth * (cake.l + lx * boxW) - tap / 2f
+                    val y = maxHeight * (cake.t + ly * boxH) - tap / 2f
                     Box(Modifier.offset(x, y).size(tap).clickable(onClick = onBubbleTap))
                 }
             }
@@ -2156,19 +2187,23 @@ private fun FruitBowlArt(bananaIn: Boolean, strawberryIn: Boolean, grapeIn: Bool
  * always matches the one its "still" prop drew underneath, then adds the bubbles themselves
  * (small raised paper circles, not the generic open-air bubble's pale rings).
  */
-/** A dark frying pan, slight top-down tilt, handle from the right rim. Bottom of the oval sits
- * on the box's bottom edge ([PAN_ART_TOP] + [PAN_ART_HEIGHT] == 1). */
+/** A clear dark round pan, flat on the counter. When the box includes the 0.5H handle
+ * (width/height ~= 1.7/1.2), the pan is a 1.2H circle on the left and the handle points right.
+ * In a square box (pour-batter still), the pan fills the box and the handle is a short stub. */
 private fun DrawScope.drawKitchenPan(w: Float, h: Float) {
-    val left = w * KitchenLayout.PAN_ART_LEFT
-    val top = h * KitchenLayout.PAN_ART_TOP
-    val pw = w * KitchenLayout.PAN_ART_WIDTH
-    val ph = h * KitchenLayout.PAN_ART_HEIGHT
-    paperOval(Color(0xFF424242), Offset(left, top), Size(pw, ph))
-    // Short handle from the right rim, slightly down so it stays inside the box.
-    val hy = top + ph * 0.42f
-    val hx = left + pw - w * 0.02f
-    paperRoundRect(Color(0xFF5D4037), Offset(hx, hy), Size(w * 0.04f, h * 0.10f), CornerRadius(w * 0.02f))
-    paperOval(Color(0xFF6D4C41), Offset(hx - w * 0.01f, hy + h * 0.07f), Size(w * 0.06f, h * 0.08f))
+    val includeHandle = w > h * 1.25f
+    val panD = if (includeHandle) h else minOf(w, h) * 0.92f
+    val panLeft = if (includeHandle) 0f else (w - panD) / 2f
+    val panTop = h - panD
+    paperOval(Color(0xFF2E2E2E), Offset(panLeft, panTop), Size(panD, panD))
+    paperOval(Color(0xFF424242), Offset(panLeft + panD * 0.06f, panTop + panD * 0.06f), Size(panD * 0.88f, panD * 0.88f))
+    // Handle pointing right, 0.5H in the handle-included box (the remaining width).
+    val handleLeft = panLeft + panD - panD * 0.02f
+    val handleW = if (includeHandle) (w - handleLeft) else w * 0.12f
+    val handleH = panD * 0.16f
+    val handleY = panTop + panD * 0.42f
+    paperRoundRect(Color(0xFF5D4037), Offset(handleLeft, handleY), Size(handleW, handleH), CornerRadius(handleH * 0.5f))
+    paperOval(Color(0xFF4E342E), Offset(handleLeft + handleW - handleH * 0.7f, handleY - handleH * 0.15f), Size(handleH * 0.9f, handleH * 1.3f))
 }
 
 private fun DrawScope.drawKitchenPancake(left: Float, top: Float, width: Float, height: Float) {
@@ -2176,15 +2211,9 @@ private fun DrawScope.drawKitchenPancake(left: Float, top: Float, width: Float, 
     paperOval(Color(0xFFF2C06B), Offset(left + width * 0.12f, top + height * 0.10f), Size(width * 0.76f, height * 0.62f))
 }
 
-/** Cooked bubble marks on the pancake. [left]/[top]/[width]/[height] is the pancake oval;
- * spots in [KitchenBubbles] are fractions of the *pan* box, so when drawing in a pancake-only
- * box we map through the same relative layout as the 1.2H pan / 1.0H pancake pair. */
 private fun DrawScope.drawPancakeDimples(left: Float, top: Float, width: Float, height: Float) {
-    val panScale = 1f / KitchenLayout.PANCAKE_IN_PAN
     KitchenBubbles.SPOTS.forEach { (sx, sy) ->
-        val at = Offset(left + width * ((sx - (1f - KitchenLayout.PANCAKE_IN_PAN) / 2f) * panScale),
-            top + height * ((sy - (1f - KitchenLayout.PANCAKE_IN_PAN) / 2f) * panScale))
-        if (at.x !in left..(left + width) || at.y !in top..(top + height)) return@forEach
+        val at = Offset(left + width * sx, top + height * sy)
         val r = width * 0.055f
         drawCircle(Color(0xFFB8722A).copy(alpha = 0.55f), r, at)
         drawCircle(Color(0xFF8A4E16).copy(alpha = 0.35f), r * 0.65f, Offset(at.x, at.y + r * 0.18f))
@@ -2197,26 +2226,24 @@ private fun KitchenPancakeBubbles(moving: Boolean, beat: VoiceBeat, f: () -> Flo
         val w = size.width
         val h = size.height
         drawKitchenPan(w, h)
-        val pw = w * KitchenLayout.PANCAKE_IN_PAN
-        val ph = h * KitchenLayout.PANCAKE_IN_PAN
-        val pl = (w - pw) / 2f
-        val pt = h * (KitchenLayout.PAN_ART_TOP + KitchenLayout.PAN_ART_HEIGHT) - ph - h * 0.02f
-        drawKitchenPancake(pl, pt, pw, ph)
-        // Dimples stay even as the bubbles swell and pop.
-        KitchenBubbles.SPOTS.forEach { (sx, sy) ->
-            val at = Offset(w * sx, h * sy)
-            val r = w * 0.045f
-            drawCircle(Color(0xFFB8722A).copy(alpha = 0.5f), r, at)
-            drawCircle(Color(0xFF8A4E16).copy(alpha = 0.35f), r * 0.65f, Offset(at.x, at.y + r * 0.15f))
-        }
+        val includeHandle = w > h * 1.25f
+        val panD = if (includeHandle) h else minOf(w, h) * 0.92f
+        val panLeft = if (includeHandle) 0f else (w - panD) / 2f
+        val panTop = h - panD
+        // 1.0H pancake in a 1.2H pan: 1/1.2 of the pan diameter, centred, rim on all sides.
+        val cakeD = panD * KitchenLayout.PANCAKE_IN_PAN
+        val cakeLeft = panLeft + (panD - cakeD) / 2f
+        val cakeTop = panTop + (panD - cakeD) / 2f
+        drawKitchenPancake(cakeLeft, cakeTop, cakeD, cakeD)
+        drawPancakeDimples(cakeLeft, cakeTop, cakeD, cakeD)
         val popping = moving && beat.move == Move.POP
         val along = if (popping) (f() / 0.55f).coerceIn(0f, 1f) else 0f
         val burst = if (popping) ((f() - 0.8f) / 0.2f).coerceIn(0f, 1f) else 0f
         KitchenBubbles.SPOTS.forEachIndexed { i, (sx, sy) ->
             val grow = 0.65f + 0.35f * (along * KitchenBubbles.SPOTS.size - i).coerceIn(0f, 1f)
             if (burst < 1f) {
-                val r = w * 0.068f * grow * (1f - burst)
-                val at = Offset(w * sx, h * sy)
+                val r = cakeD * 0.08f * grow * (1f - burst)
+                val at = Offset(cakeLeft + cakeD * sx, cakeTop + cakeD * sy)
                 drawCircle(Color(0xFFFFF5C0).copy(alpha = 0.98f * (1f - burst)), r, at)
                 drawCircle(Color(0xFFA85E1A).copy(alpha = 0.85f * (1f - burst)), r, at, style = Stroke(2.dp.toPx()))
                 drawCircle(Color.White.copy(alpha = 0.75f * (1f - burst)), r * 0.28f, Offset(at.x - r * 0.3f, at.y - r * 0.3f))
@@ -2444,14 +2471,16 @@ fun HolePunchConfetti(at: Offset, f: () -> Float, modifier: Modifier = Modifier)
  * layout the counting beat's own tap targets already use. */
 @Composable
 private fun BoxWithConstraintsScope.KitchenCountRow(landscape: Boolean, hopped: Set<Int>, onTap: ((Int) -> Unit)?, onTarget: ((Int, Offset) -> Unit)?, showCount: Boolean = true) {
+    val sw = maxWidth.value
+    val sh = maxHeight.value
+    val kitchenH = KitchenLayout.roryHeadWidth(sw, sh, landscape)
+    val berryDp = kitchenH.dp * KitchenLayout.BERRY_IN_BOWL_HEADS
+    val tapDp = maxOf(KitchenLayout.BERRY_TAP_MIN_DP.dp, berryDp)
     val bowl = KitchenLayout.bowlBox(landscape)
     val counter = KitchenLayout.counterTop(landscape) + KitchenLayout.PROPS_MARGIN
-    val size = minOf(maxWidth * 0.085f, maxHeight * 0.11f, 84.dp)
-    val sizeFracY = size / maxHeight
-    val sizeFracX = size / maxWidth
+    val berryFracY = berryDp / maxHeight
+    val berryFracX = berryDp / maxWidth
     val bowlCx = (bowl.l + bowl.r) / 2f
-    // Props stand ON the counter line (their bottoms at the station's top), so the bowl's rim
-    // is about one bowl-height above it.
     val bowlH = (minOf(maxWidth, maxHeight) * kitchenPropSize(Prop.BATTER, landscape)) / maxHeight
     val batterCenterY = KitchenLayout.BOWL_INNER_RIM_TOP + KitchenLayout.BOWL_INNER_RIM_HEIGHT * 0.45f
     val bowlTop = bowl.t - bowlH * (1f - batterCenterY)
@@ -2459,17 +2488,34 @@ private fun BoxWithConstraintsScope.KitchenCountRow(landscape: Boolean, hopped: 
         1f, 1.12f, infiniteRepeatable(tween(600), RepeatMode.Reverse), label = "p",
     )
     val next = (0..2).firstOrNull { it !in hopped }
+    // A small dish under the three waiting berries so the tiny 0.11H fruit still have a
+    // visible home on the counter; each berry keeps its own 48dp+ invisible tap target.
+    if (hopped.size < 3 && onTap != null) {
+        val left = KitchenLayout.berrySlot(0, landscape)
+        val right = KitchenLayout.berrySlot(2, landscape)
+        val dishW = maxWidth * (right.r - left.l) * 0.95f
+        val dishH = maxOf(berryDp * 1.6f, 20.dp)
+        val dishX = (left.l + right.r) / 2f
+        val dishY = counter - (dishH / maxHeight) * 0.35f
+        Item(dishW, dishH, { dishX }, { dishY }) {
+            Canvas(Modifier.fillMaxSize()) {
+                paperOval(Color(0xFFE8D5B5), Offset(size.width * 0.04f, size.height * 0.15f), Size(size.width * 0.92f, size.height * 0.75f))
+                paperOval(Color(0xFFF6EBD8), Offset(size.width * 0.12f, size.height * 0.28f), Size(size.width * 0.76f, size.height * 0.42f))
+            }
+        }
+    }
     for (i in 0..2) {
         val slot = KitchenLayout.berrySlot(i, landscape)
         val restX = (slot.l + slot.r) / 2f
-        val restY = counter - sizeFracY * 0.5f
-        val inX = bowlCx + (i - 1) * sizeFracX * 0.5f
+        val restY = counter - berryFracY * 0.5f
+        val inX = bowlCx + (i - 1) * berryFracX * 1.2f
         val inY = bowlTop
         val t by animateFloatAsState(if (i in hopped) 1f else 0f, tween(550), label = "hop$i")
         val x = restX + (inX - restX) * t
         val y = restY + (inY - restY) * t - 0.18f * kotlin.math.sin(kotlin.math.PI.toFloat() * t)
-        val s = if (i in hopped) 0.8f + 0.2f * (1f - t) else if (i == next) pulse.value else 1f
-        Item(size, { x }, { y }, scale = { s }) {
+        val s = if (i in hopped) 1f else if (i == next) pulse.value else 1f
+        // Invisible 48dp+ tap target, with the visible 0.11H berry centred in it.
+        Item(tapDp, { x }, { y }, scale = { if (i in hopped) s else 1f }) {
             Box(
                 Modifier.fillMaxSize().onGloballyPositioned { c ->
                     val pos = c.positionInWindow()
@@ -2478,7 +2524,8 @@ private fun BoxWithConstraintsScope.KitchenCountRow(landscape: Boolean, hopped: 
                     if (onTap == null || i in hopped) m
                     else m.clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { onTap(i) }
                 },
-            ) { BigBerry(Modifier.fillMaxSize()) }
+                contentAlignment = Alignment.Center,
+            ) { BigBerry(Modifier.size(berryDp), pulse = if (i == next && i !in hopped) s else 1f) }
         }
     }
 
@@ -2492,7 +2539,7 @@ private fun BoxWithConstraintsScope.KitchenCountRow(landscape: Boolean, hopped: 
 private fun BoxWithConstraintsScope.KitchenHandfulLayer(landscape: Boolean, hopped: Set<Int>) {
     val box = KitchenLayout.propBox(Prop.BLUEBERRY_BOX, landscape, kitchenPropSize(Prop.BLUEBERRY_BOX, landscape, maxWidth.value, maxHeight.value), maxWidth.value, maxHeight.value)
     val bowl = KitchenLayout.propBox(Prop.FRUIT_BOWL, landscape, kitchenPropSize(Prop.FRUIT_BOWL, landscape), maxWidth.value, maxHeight.value)
-    val hopSize = minOf(maxWidth, maxHeight) * 0.07f
+    val hopSize = KitchenLayout.roryHeadWidth(maxWidth.value, maxHeight.value, landscape).dp * 0.25f
     val boxCx = (box.l + box.r) / 2f
     val boxCy = (box.t + box.b) / 2f
     val bowlCx = (bowl.l + bowl.r) / 2f
@@ -2516,9 +2563,9 @@ private fun BoxWithConstraintsScope.KitchenHandfulLayer(landscape: Boolean, hopp
 }
 
 @Composable
-private fun BigBerry(modifier: Modifier) = Canvas(modifier) {
-    val r = size.minDimension * 0.42f
-    val c = Offset(size.width / 2f, size.height * 0.55f)
+private fun BigBerry(modifier: Modifier, pulse: Float = 1f) = Canvas(modifier.graphicsLayer { scaleX = pulse; scaleY = pulse }) {
+    val r = size.minDimension * 0.48f
+    val c = Offset(size.width / 2f, size.height * 0.52f)
     drawCircle(Color(0xFF3949AB), r, c)
     drawCircle(Color(0xFF5C6BC0), r * 0.82f, c.copy(y = c.y - r * 0.08f))
     drawCircle(Color.White.copy(alpha = 0.55f), r * 0.2f, Offset(c.x - r * 0.38f, c.y - r * 0.38f))
@@ -2595,7 +2642,7 @@ private fun BoxWithConstraintsScope.FruitCountRow(
         val t by animateFloatAsState(if (i in hopped) 1f else 0f, tween(550), label = "fruitHop$i")
         val x = restX + (inX - restX) * t
         val y = restY + (inY - restY) * t - 0.18f * kotlin.math.sin(kotlin.math.PI.toFloat() * t)
-        val s = if (i in hopped) 0.8f + 0.2f * (1f - t) else if (i == next) pulse.value else 1f
+        val s = if (i in hopped) 1f else if (i == next) pulse.value else 1f
         Item(size, { x }, { y }, scale = { s }) {
             Box(
                 Modifier.fillMaxSize().onGloballyPositioned { c ->

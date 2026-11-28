@@ -644,15 +644,23 @@ object KitchenLayout {
         return Rect(centerX - fittedWidth / 2f, bottom - fittedHeight, centerX + fittedWidth / 2f, bottom)
     }
 
-    /** Ruby's H: Rory's drawn head width, in the same scene units [roryFittedBox] uses.
-     * The skin circle in Critter.kt is `circle(50f, 63f, 30f)` in a 100-wide art canvas. */
+    /** Ruby's H: the width of Rory's tan head frame, in the same scene units [roryFittedBox]
+     * uses. Critter.kt draws that frame as the skin circle `circle(50f, 63f, 30f)` in a 100-wide
+     * art canvas (diameter 60), so H is 60/100 of the fitted canvas width. */
     const val RORY_HEAD_DIAMETER_IN_ART = 60f
     const val CRITTER_ART_WIDTH = 100f
     const val BERRY_IN_BOWL_HEADS = 0.11f
     const val PAN_HEADS = 1.2f
     const val PANCAKE_HEADS = 1.0f
+    const val PAN_HANDLE_HEADS = 0.5f
     const val BLUEBERRY_BOX_HEADS = 1.0f
+    const val MILK_WIDTH_HEADS = 0.35f
+    const val MILK_HEIGHT_HEADS = 0.5f
+    /** Left edge of the kitchen wall shelf/window band (matches VoiceScenes.kt `WALL_LEFT`). */
+    const val SHELF_LEFT = 0.56f
+    const val BERRY_TAP_MIN_DP = 48f
 
+    /** Rory's tan head frame width (Ruby's H). */
     fun roryHeadWidth(sceneW: Float, sceneH: Float, landscape: Boolean): Float {
         val box = roryFittedBox(sceneW, sceneH, landscape)
         return (box.r - box.l) * (RORY_HEAD_DIAMETER_IN_ART / CRITTER_ART_WIDTH)
@@ -665,11 +673,50 @@ object KitchenLayout {
         return heads * roryHeadWidth(sceneW, sceneH, landscape) / unit
     }
 
-    /** Wide free counter right of Rory, used when the pan is the focus (bubbles / flip)
-     * so a 1.2H pan can sit centred instead of being squeezed into the narrow pan station. */
+    /** Wide free counter right of Rory (legacy slot). Prefer [cookingPanBodyBox] for the
+     * frying/flip pan, which is centred where the bowl sits and kept left of the shelf. */
     fun cookingFocusBox(landscape: Boolean): Rect {
         val top = counterTop(landscape) + PROPS_MARGIN
         return Rect(roryRight(landscape) + 0.04f, top, panRight(landscape), BEAR_FLOOR)
+    }
+
+    /** The 1.2H round pan body, flush on the counter, centred where the bowl sits but shifted
+     * left if needed so the body stays left of [SHELF_LEFT] (below the open wall, not under
+     * the shelf/window). */
+    /** Shelf board Y, as a fraction of the scene (matches VoiceScenes.kt: `ct * 0.74f`). */
+    fun shelfY(landscape: Boolean): Float = counterTop(landscape) * 0.74f
+
+    fun cookingPanBodyBox(sceneW: Float, sceneH: Float, landscape: Boolean): Rect {
+        val h = roryHeadWidth(sceneW, sceneH, landscape)
+        val halfW = (PAN_HEADS * h / 2f) / sceneW
+        val height = (PAN_HEADS * h) / sceneH
+        val bowl = bowlBox(landscape)
+        val bowlCx = (bowl.l + bowl.r) / 2f
+        val bottom = counterTop(landscape) + PROPS_MARGIN
+        val top = bottom - height
+        // If the 1.2H disc fits under the shelf, sit it at the bowl. Otherwise shift left of
+        // the shelf so the disc stays on the open wall.
+        val fitsBelowShelf = top >= shelfY(landscape) + 0.02f
+        val cx = if (fitsBelowShelf) bowlCx else minOf(bowlCx, SHELF_LEFT - halfW)
+        return Rect(cx - halfW, top, cx + halfW, bottom)
+    }
+
+    /** [cookingPanBodyBox] plus a 0.5H handle pointing right. */
+    fun cookingPanWithHandleBox(sceneW: Float, sceneH: Float, landscape: Boolean): Rect {
+        val body = cookingPanBodyBox(sceneW, sceneH, landscape)
+        val handle = (PAN_HANDLE_HEADS * roryHeadWidth(sceneW, sceneH, landscape)) / sceneW
+        return Rect(body.l, body.t, body.r + handle, body.b)
+    }
+
+    /** A 1.0H pancake centred inside [cookingPanBodyBox], leaving a dark rim on all sides. */
+    fun cookingPancakeBox(sceneW: Float, sceneH: Float, landscape: Boolean): Rect {
+        val body = cookingPanBodyBox(sceneW, sceneH, landscape)
+        val h = roryHeadWidth(sceneW, sceneH, landscape)
+        val halfW = (PANCAKE_HEADS * h / 2f) / sceneW
+        val halfHt = (PANCAKE_HEADS * h / 2f) / sceneH
+        val cx = (body.l + body.r) / 2f
+        val cy = (body.t + body.b) / 2f
+        return Rect(cx - halfW, cy - halfHt, cx + halfW, cy + halfHt)
     }
 
     /** A prop box centred in [slot], bottom-anchored on the counter, unclamped (so a 1.2H pan
@@ -781,9 +828,9 @@ object KitchenLayout {
      */
     fun berryBox(index: Int, landscape: Boolean, sceneWidth: Float, sceneHeight: Float): Rect {
         val slot = berrySlot(index, landscape)
-        val unit = minOf(sceneWidth, sceneHeight)
-        val halfWidth = (unit * COUNT_BERRY_SIZE / 2f) / sceneWidth
-        val height = (unit * COUNT_BERRY_SIZE) / sceneHeight
+        val d = roryHeadWidth(sceneWidth, sceneHeight, landscape) * BERRY_IN_BOWL_HEADS
+        val halfWidth = (d / 2f) / sceneWidth
+        val height = d / sceneHeight
         val centerX = (slot.l + slot.r) / 2f
         val bottom = slot.t
         return Rect(centerX - halfWidth, bottom - height, centerX + halfWidth, bottom)

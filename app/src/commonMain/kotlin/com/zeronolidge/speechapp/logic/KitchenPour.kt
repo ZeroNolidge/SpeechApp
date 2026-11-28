@@ -75,6 +75,25 @@ object KitchenPour {
         return Vec(unit * sizeFrac / sceneW, unit * sizeFrac / sceneH)
     }
 
+    fun boxSize(widthFrac: Float, heightFrac: Float, sceneW: Float, sceneH: Float): Vec {
+        val unit = minOf(sceneW, sceneH)
+        return Vec(unit * widthFrac / sceneW, unit * heightFrac / sceneH)
+    }
+
+    /** Resting centre of a possibly non-square prop: centred in its station, bottom on the counter. */
+    fun restCenter(prop: Prop, landscape: Boolean, widthFrac: Float, heightFrac: Float, sceneW: Float, sceneH: Float): Vec {
+        val slot = KitchenLayout.propSlot(prop, landscape)
+        val unit = minOf(sceneW, sceneH)
+        val boxH = unit * heightFrac / sceneH
+        return Vec((slot.l + slot.r) / 2f, slot.t - boxH / 2f)
+    }
+
+    /** A gravity stream: always vertical from the current spout down to [aim.streamEndY]. */
+    fun stream(aim: Aim, lift: Float): Pair<Vec, Vec> {
+        val s = spout(aim, lift)
+        return s to Vec(s.x, aim.streamEndY)
+    }
+
     private fun localToScene(lx: Float, ly: Float, cx: Float, cy: Float, boxW: Float, boxH: Float): Vec =
         Vec(cx + (lx - 0.5f) * boxW, cy + (ly - 0.5f) * boxH)
 
@@ -151,14 +170,19 @@ object KitchenPour {
     }
 
     fun milk(landscape: Boolean, sceneW: Float, sceneH: Float, milkFrac: Float, bowlFrac: Float): Aim {
-        val rest = center(Prop.MILK, landscape, milkFrac, sceneW, sceneH)
+        val h = KitchenLayout.roryHeadWidth(sceneW, sceneH, landscape)
+        val unit = minOf(sceneW, sceneH)
+        val milkWFrac = KitchenLayout.MILK_WIDTH_HEADS * h / unit
+        val milkHFrac = KitchenLayout.MILK_HEIGHT_HEADS * h / unit
+        val rest = restCenter(Prop.MILK, landscape, milkWFrac, milkHFrac, sceneW, sceneH)
         val bowlC = center(Prop.BOWL, landscape, bowlFrac, sceneW, sceneH)
-        val milkBox = boxSize(milkFrac, sceneW, sceneH)
+        val milkBox = boxSize(milkWFrac, milkHFrac, sceneW, sceneH)
         val bowlBox = boxSize(bowlFrac, sceneW, sceneH)
         val open = opening(bowlC, bowlBox.x, bowlBox.y, 0.10f, 0.90f, KitchenLayout.BOWL_INNER_RIM_TOP, KitchenLayout.BOWL_INNER_RIM_HEIGHT)
         val targetX = (open[0] + open[1]) / 2f
-        val targetY = open[2] - milkBox.y * 0.18f
-        val endY = open[2] + (open[3] - open[2]) * 0.62f
+        // Lift the spout clearly above the rim so the carton reads as held and pouring.
+        val targetY = open[2] - milkBox.y * 0.35f
+        val endY = open[2] + (open[3] - open[2]) * 0.70f
         return aim(rest, targetX, targetY, milkBox.x, milkBox.y, MILK_SPOUT_LX, MILK_SPOUT_LY, MILK_PIVOT_LX, MILK_PIVOT_LY, MILK_TILT, open[0], open[1], open[2], open[3], endY)
     }
 

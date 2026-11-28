@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -1359,9 +1360,10 @@ fun VoiceStoryScreen(id: String, nav: Nav, firstBeat: Int = 0) {
             // test49: on a phone the kitchen stories' recipe strip takes the whole row (the title
             // used to squeeze it, cutting off the cake's 4th icon); the title shows on wider screens.
             val kitchenNarrow = (isCakeStory || isFruitSaladStory) && LocalScreenWidth.current < 520.dp
+            val showKitchenBackpack = isKitchenStory && !isFruitSaladStory && kitchenEnd != null
             if (kitchenNarrow) Unit
             else if (isFruitSaladStory || isCakeStory) PaperChip("${story.emoji} ${story.title}", modifier = Modifier.weight(1f, fill = false), fontSize = 20.sp, maxLines = 1)
-            else PaperChip("${story.emoji} ${story.title}", fontSize = 20.sp, maxLines = 1)
+            else PaperChip("${story.emoji} ${story.title}", modifier = Modifier.weight(1f, fill = true), fontSize = 20.sp, maxLines = 1)
             // Rory's Fruit Salad's own recipe card (banana, berries, fork), ticked off as each
             // part is done: a steady visual anchor beside Rory's spoken line, same spirit as
             // Rory's Kitchen's own caption (K2l). Clear of 🏠/🔊 and the Continue button (this row
@@ -1376,15 +1378,18 @@ fun VoiceStoryScreen(id: String, nav: Nav, firstBeat: Int = 0) {
             // Salad shares this same ending sequence (and so needs the same backpack target for
             // its own flying sticker), so it sits beside the recipe card above rather than
             // replacing it -- only [isFruitSaladStory] ever shows both at once.
-            if (isKitchenStory && !isFruitSaladStory && kitchenEnd != null) {
-                Spacer(Modifier.width(if (isFruitSaladStory) 10.dp else 0.dp))
-                if (!isFruitSaladStory) Spacer(Modifier.weight(1f))
+            if (showKitchenBackpack) {
+                // Own reserved slot, clear of the title (which yields via weight) and of the
+                // 80dp Hear button (ScreenFrame already leaves 14.dp; this extra gap plus
+                // requiredSize keeps the icon from sliding under the speaker on a phone).
+                Spacer(Modifier.width(10.dp))
                 Box(
-                    Modifier.size(40.dp)
+                    Modifier.requiredSize(44.dp)
                         .graphicsLayer { scaleX = backpackBounce.value; scaleY = backpackBounce.value }
                         .onGloballyPositioned { c -> backpackCenter = c.positionInWindow() + Offset(c.size.width / 2f, c.size.height / 2f) },
                     contentAlignment = Alignment.Center,
-                ) { Text("🎒", fontSize = 30.sp) }
+                ) { Text("🎒", fontSize = 28.sp) }
+                Spacer(Modifier.width(10.dp))
             }
         },
     ) {
