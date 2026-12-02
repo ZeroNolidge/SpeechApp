@@ -125,8 +125,8 @@ object Titan {
 
     /**
      * How long each mouth shape is held on a word card (ms): long enough to read, then the
-     * next shape if the word has one (big pops open; swim/swamp go from the sss teeth to
-     * rounded "w" lips; snake goes from those teeth to a relaxed mouth).
+     * next shape if the word has one (big pops open; swim/swamp go from the slight sss
+     * smile to rounded "w" lips). "snake" keeps the sss smile for the whole word.
      */
     const val MOUTH_HOLD = 1400L
 
@@ -137,9 +137,8 @@ object Titan {
         "big" -> listOf(MouthCue("b"), MouthCue("open"))
         "tail" -> listOf(MouthCue("t", MOUTH_HOLD * 2))
         "fish" -> listOf(MouthCue("f", MOUTH_HOLD * 2))
-        "sss" -> listOf(MouthCue("s", MOUTH_HOLD * 2))
+        "sss", "snake" -> listOf(MouthCue("s", MOUTH_HOLD * 2))
         "swim", "swamp" -> listOf(MouthCue("s"), MouthCue("w"))
-        "snake" -> listOf(MouthCue("s"), MouthCue("relax"))
         else -> listOf(MouthCue(words.first { it.text == text }.mouth, MOUTH_HOLD * 2))
     }
 

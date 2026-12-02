@@ -130,7 +130,7 @@ fun Critter(
      * entirely while true, whatever [talking] is doing. */
     fPose: Boolean = false,
     /** test64 (Titan Slither): a held mouth shape on Rory's screen face while a word card is up
-     * -- "s" (teeth together in a smile), "f" (top teeth on the lower lip), "b" (lips pressed),
+     * -- "s" (a slight smile with the teeth together), "f" (top teeth on the lower lip), "b" (lips pressed),
      * "t" (tongue tip up behind the top teeth). Only the mouth changes: his round cyan eyes stay
      * exactly as they are. Robot/boxy species only; wins over the live lip-sync while set. */
     mouthShape: String? = null,
@@ -1078,7 +1078,7 @@ private fun DrawScope.fMouth(center: Offset, u: Float) {
 /**
  * test64: the held mouth shapes on Rory's screen face (see [Critter]'s `mouthShape`). "f" reuses
  * [fMouth] (top teeth resting on a pink lower lip). The others stay distinct at a glance: pressed
- * lips, a plain slightly open mouth (no tongue), a pop-open, rounded "w" lips, and a wide sss smile.
+ * lips, a plain slightly open mouth (no tongue), a pop-open, rounded "w" lips, and a slight sss smile.
  * Only the mouth changes: his round cyan eyes stay as they are, and there is no blush.
  */
 private fun DrawScope.shapeMouth(center: Offset, u: Float, shape: String) {
@@ -1114,14 +1114,21 @@ private fun DrawScope.shapeMouth(center: Offset, u: Float, shape: String) {
             paperCircle(dark, 3.8f * u, center)
         }
         else -> {
-            // "s" / "sss": lips pulled into a wide smile with the teeth together.
-            val w = 24f * u
-            val h = 9f * u
-            paperRoundRect(lip, Offset(center.x - w / 2f, center.y - h / 2f), Size(w, h), CornerRadius(h / 2f))
-            val tw = w * 0.76f
-            val th = h * 0.56f
-            drawRoundRect(Color.White, Offset(center.x - tw / 2f, center.y - th / 2f), Size(tw, th), CornerRadius(1.6f * u))
-            drawLine(Color(0xFFB0BEC5), Offset(center.x - tw / 2f + 1f * u, center.y), Offset(center.x + tw / 2f - 1f * u, center.y), 0.8f * u)
+            // "s" / "sss": a slight smile with the teeth together -- narrower and gentler than a
+            // wide grin, so it never reads as a grimace, but still clearly not pressed lips,
+            // a relaxed open mouth, or the rounded "w".
+            val w = 15.5f * u
+            val h = 6.4f * u
+            paperOval(lip, Offset(center.x - w / 2f, center.y - h / 2f), Size(w, h))
+            val tw = w * 0.66f
+            val th = h * 0.46f
+            drawRoundRect(Color.White, Offset(center.x - tw / 2f, center.y - th / 2f), Size(tw, th), CornerRadius(th / 2f))
+            // A shallow smile on the bite line: corners a little higher than the middle.
+            val smile = Path().apply {
+                moveTo(center.x - tw / 2f + 0.6f * u, center.y - 0.15f * u)
+                quadraticTo(center.x, center.y + 0.85f * u, center.x + tw / 2f - 0.6f * u, center.y - 0.15f * u)
+            }
+            drawPath(smile, Color(0xFFB0BEC5), style = Stroke(0.7f * u, cap = StrokeCap.Round))
         }
     }
 }

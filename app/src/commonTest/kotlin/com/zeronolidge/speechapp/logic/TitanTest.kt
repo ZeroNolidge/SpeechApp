@@ -252,14 +252,18 @@ class TitanTest {
         assertEquals("s", at("sss", 0))
         assertEquals("s", at("swim", 0)); assertEquals("w", at("swim", 1))
         assertEquals("s", at("swamp", 0)); assertEquals("w", at("swamp", 1))
-        assertEquals("s", at("snake", 0)); assertEquals("relax", at("snake", 1))
+        // "snake" keeps the slight sss smile for the whole word (no second shape).
+        assertEquals(1, Titan.mouthCues("snake").size)
+        assertEquals("s", at("snake", 0))
+        assertEquals("s", at("snake", 1))
+        assertEquals("s", Titan.mouthAt("snake", Titan.MOUTH_HOLD * 4))
         // After the last cue, the last shape is held (it doesn't loop).
         assertEquals("open", Titan.mouthAt("big", Titan.MOUTH_HOLD * 4))
         assertEquals("w", Titan.mouthAt("swim", Titan.MOUTH_HOLD * 4))
         // Each shape is held long enough to read.
         assertTrue(Titan.MOUTH_HOLD >= 1000L)
         // The first and second shapes of a two-shape word are different.
-        listOf("big", "swim", "swamp", "snake").forEach { w ->
+        listOf("big", "swim", "swamp").forEach { w ->
             assertTrue(at(w, 0) != at(w, 1), w)
         }
     }
