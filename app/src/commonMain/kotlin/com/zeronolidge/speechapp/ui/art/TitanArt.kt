@@ -29,23 +29,27 @@ class TitanGeom(val w: Float, val h: Float) {
     /** The snake's middle line in lane [l] (a float between lanes while gliding). */
     fun laneY(l: Float) = band * l + band * 0.70f
     fun laneAt(y: Float): Int = (y / band).toInt().coerceIn(0, Titan.LANES - 1)
+    /** The size unit: a lane's height, but no more than 0.62 of the width (a narrow phone). */
+    val u = min(band, w * 0.62f)
     /** The snake's body radius (its thickest), and its head's. */
-    val r = band * 0.12f
+    val r = u * 0.12f
     val headR = r * 1.42f
     val headX = w * Titan.HEAD_X
     /** Rory riding, his box height (his face is the top 45% of it), and Bear's. */
-    val roryH = band * 0.5f
+    val roryH = u * 0.6f
     val roryW = roryH / 1.4f
     /** Rory's head width ("1.0H" for sizes): his screen-face head is 56% of his box width. */
     val roryHead = roryW * 0.56f
     val bearH = roryH * 0.74f
     val bearW = bearH / 1.4f
     val roryCx = headX - headR * 0.75f - roryW * 0.42f
-    val bearCx = roryCx - roryW * 0.48f - bearW * 0.36f
+    val bearCx = roryCx - roryW * 0.45f - bearW * 0.30f
     /** Word fish: at least 1.0H wide (1.35H). */
     val fishW = roryHead * 1.35f
     /** Where something [ahead] screen widths ahead of the head is. */
     fun xAt(ahead: Float) = headX + ahead * w
+    /** Where a waiting word fish is drawn: its spot ahead of the head, kept whole on screen. */
+    val fishWaitX get() = min(xAt(Titan.FISH_WAIT), w - fishW * 0.75f)
     /** The horizon: the far bank's foot. */
     val horizon = laneY(0f) - band * 0.42f
 
@@ -329,9 +333,12 @@ fun DrawScope.titanBurst(g: TitanGeom, centerY: (Float) -> Float, k: Float, t: F
     for (i in 0 until 6) {
         val x = g.headX - g.w * (0.1f + 0.12f * i) - (t * 900f % (g.w * 0.12f))
         val y = centerY(g.headX) - g.r * 1.6f + i % 3 * g.r * 1.4f
-        drawLine(Color.White.copy(alpha = 0.75f * k), Offset(x, y), Offset(x - g.w * 0.08f, y), 5f, cap = StrokeCap.Round)
+        drawLine(Color.White.copy(alpha = 0.9f * k), Offset(x, y), Offset(x - g.w * 0.1f, y), g.r * 0.22f, cap = StrokeCap.Round)
     }
     val hy = centerY(g.headX)
+    // the bow wave: a white wake fanning back from the snout
+    val nose = Offset(g.headX + g.headR * 1.7f, hy + g.r * 0.5f)
+    for (s in listOf(-1f, 1f)) drawLine(Color.White.copy(alpha = 0.85f * k), nose, nose + Offset(-g.w * 0.22f, s * g.r * 0.9f + g.r * 0.3f), g.r * 0.16f, cap = StrokeCap.Round)
     for (i in 0 until 5) {
         val a = i / 4f
         drawCircle(Color.White.copy(alpha = 0.8f * k), g.r * 0.18f, Offset(g.headX + g.headR * (1.6f + 0.3f * sin(t * 20f + i)), hy + g.r * (0.6f - a * 1.4f)))

@@ -289,7 +289,7 @@ private fun RiverRun(g: TitanGeom, beat: Int, startLane: Int, shot: Moment?, onL
             titanSwamp(g, run.dist, t)
             fun drawItem(it: Titan.Item) {
                 val ahead = it.at - run.dist
-                val x = g.xAt(if (it.kind == Titan.Kind.FISH && run.fish?.id == it.id) Titan.FISH_WAIT else ahead)
+                val x = if (it.kind == Titan.Kind.FISH && (run.fish?.id == it.id || it.id in run.caught)) g.fishWaitX else g.xAt(ahead)
                 if (x < -g.band || x > g.w + g.band) return
                 val y = g.laneY(it.lane.toFloat())
                 when (it.kind) {
@@ -317,7 +317,7 @@ private fun RiverRun(g: TitanGeom, beat: Int, startLane: Int, shot: Moment?, onL
                         if (c == null) titanFish(Offset(x, y), g, t, 0f)
                         else if (c < 1600) {
                             val f = c / 1600f
-                            titanFish(Offset(g.xAt(Titan.FISH_WAIT) + f * g.w * 0.5f, y), g, t, sin(min(1f, f * 2f) * PI.toFloat()))
+                            titanFish(Offset(g.fishWaitX + f * g.w * 0.5f, y), g, t, sin(min(1f, f * 2f) * PI.toFloat()))
                         }
                     }
                 }
@@ -365,7 +365,7 @@ private fun RiverRun(g: TitanGeom, beat: Int, startLane: Int, shot: Moment?, onL
         }
         // The waiting fish: one tap anywhere on or near it catches it (a big target).
         run.fish?.takeIf { run.phase == TitanRun.Phase.FISH }?.let { f ->
-            val cx = g.xAt(Titan.FISH_WAIT)
+            val cx = g.fishWaitX
             val cy = g.laneY(f.lane.toFloat()) - g.fishW * 0.2f
             val box = maxOf(g.fishW * 1.8f, with(density) { 96.dp.toPx() })
             Box(
@@ -540,8 +540,9 @@ private fun HowLongScene(g: TitanGeom, auto: Boolean, done: Boolean, onDone: () 
         app.rememberInstruction(Titan.HOW_LONG_LINE)
         if (auto) onDone() else app.instruct(Titan.HOW_LONG_LINE) { onDone() }
     }
-    val len = min(g.w * 0.84f, g.h * 0.5f / 0.42f)
-    val left = (g.w - len) / 2f
+    val len = min(g.w * 0.74f, g.h * 0.9f)
+    // A little left of the middle: the bottom right corner is the ▶'s.
+    val left = (g.w - len) * 0.35f
     val snakeY = g.h * 0.42f
     val busGround = snakeY + len * 0.08f + len * 0.25f + len * 0.06f
     val busLeft = left + (1f - slide.value) * (g.w - left - len * 0.3f)
@@ -573,7 +574,7 @@ private fun HowLongScene(g: TitanGeom, auto: Boolean, done: Boolean, onDone: () 
             Critter(Species.BEAR, Modifier.size((bearH / 1.4f).dp(), bearH.dp()), mood = if (done) Mood.CHEER else Mood.HAPPY)
         }
         if (slide.value >= 0.99f) {
-            Box(Modifier.fillMaxWidth().offset { IntOffset(0, (snakeY + len * 0.075f).roundToInt()) }, contentAlignment = Alignment.TopCenter) {
+            Box(Modifier.width((len).dp()).offset { IntOffset(left.roundToInt(), (busGround + 12f).roundToInt()) }, contentAlignment = Alignment.TopCenter) {
                 PaperChip("🐍 = 🚌  about 40 feet", Modifier.popIn(Titan.HOW_LONG_LINE.length), fontSize = 20.sp, maxLines = 1)
             }
         }

@@ -27,7 +27,7 @@ object Titan {
 
     const val LANES = 3
     /** Where the snake's head is across the screen (0 to 1). */
-    const val HEAD_X = 0.6f
+    const val HEAD_X = 0.56f
     /** Cruising speed, screen widths per second, and the burst's multiplier and length. */
     const val SPEED = 0.17f
     const val BURST = 2.6f
@@ -42,7 +42,7 @@ object Titan {
     /** Half the length of the stretch of an obstacle the head can touch. */
     const val HIT_HALF = 0.07f
     /** A word fish waits this far ahead of the head for its tap. */
-    const val FISH_WAIT = 0.26f
+    const val FISH_WAIT = 0.3f
     /** Turtles start swimming off when the head is this close. */
     const val TURTLE_FLEE = 0.5f
 

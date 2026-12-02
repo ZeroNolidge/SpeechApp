@@ -303,6 +303,10 @@ if (started) {
             await shot('pip-phone-called');
             await open('#test=cave', 1180, 820, 'cave-ipad-landscape');
             await open('#test=cave', 400, 860, 'cave-phone');
+            // test64: Titan Slither, the swamp river ride (and its word card moment).
+            await open('#test=titan', 1180, 820, 'titan-ipad-landscape');
+            await open('#test=titan', 390, 844, 'titan-phone');
+            await open('#test=titan&shot=card', 1180, 820, 'titan-card-ipad');
             await wait(12000);
             await page.mouse.click(400 - 70, 860 - 60);
             await wait(5000);
