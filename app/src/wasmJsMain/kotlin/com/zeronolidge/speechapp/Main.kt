@@ -127,6 +127,7 @@ private fun testStart(hash: String): Screen? {
             // test64: Titan Slither; "&shot=card|burst|question|howlong" opens it at that moment.
             v == "titan" -> {
                 com.zeronolidge.speechapp.ui.screens.TitanShot.shot = Regex("&shot=([a-z]+)").find(hash)?.groupValues?.get(1)?.let { m -> com.zeronolidge.speechapp.ui.screens.TitanShot.Moment.entries.firstOrNull { it.name.lowercase() == m } }
+                com.zeronolidge.speechapp.ui.screens.TitanShot.word = Regex("&word=(\\d+)").find(hash)?.groupValues?.get(1)?.toIntOrNull()
                 Screen.Titan
             }
             v == "rest" -> Screen.Rest

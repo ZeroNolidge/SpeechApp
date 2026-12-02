@@ -85,6 +85,8 @@ import kotlin.math.sin
 object TitanShot {
     enum class Moment { RUN, CARD, BURST, QUESTION, HOWLONG }
     var shot: Moment? = null
+    /** With CARD or BURST: that word's card (Titan.words index) instead of the first. */
+    var word: Int? = null
 }
 
 private typealias Moment = TitanShot.Moment
@@ -101,7 +103,7 @@ fun TitanScreen(nav: Nav) {
             when (shot) {
                 Moment.QUESTION -> it.jump(TitanFlow.Step.Question(0, false))
                 Moment.HOWLONG -> it.jump(TitanFlow.Step.HowLong, Titan.facts.size)
-                else -> {}
+                else -> TitanShot.word?.let { w -> Titan.beatWords.indexOfFirst { w in it }.takeIf { b -> b >= 0 }?.let { b -> it.jump(TitanFlow.Step.Run(b), b) } }
             }
         }
     }
@@ -244,7 +246,15 @@ private fun RiverRun(g: TitanGeom, beat: Int, startLane: Int, shot: Moment?, onL
         // Screenshot moments: fast-forward to the first fish, then the card (and its tap).
         if (shot == Moment.CARD || shot == Moment.BURST) {
             var guard = 0
-            while (run.phase == TitanRun.Phase.RUN && guard++ < 5000) handle(run.step(16), 0)
+            val want = TitanShot.word
+            while (guard++ < 30000) {
+                handle(run.step(16), 0)
+                if (run.phase == TitanRun.Phase.DONE) break
+                if (run.phase == TitanRun.Phase.FISH) {
+                    if (want == null || run.fish?.word == want) break
+                    run.tapFish(); run.tapCard()
+                }
+            }
             catchFish()
             if (shot == Moment.BURST) { repeat(10) { run.step(16) }; tapCard() } else frozen = true
         }
