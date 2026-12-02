@@ -281,7 +281,7 @@ fun DrawScope.titanVine(c: Offset, g: TitanGeom, t: Float, sway: Float) {
 fun DrawScope.titanFish(c: Offset, g: TitanGeom, t: Float, jump: Float) {
     val fw = g.fishW
     val fh = fw * 0.5f
-    val y = c.y - jump * g.band * 0.5f + sin(t * 4f) * 2f
+    val y = c.y - jump * g.band * 0.22f + sin(t * 4f) * 2f
     val body = Offset(c.x - fw / 2, y - fh / 2)
     // tail (pointing back, toward the snake: it swims ahead of us)
     val tail = Path().apply {
@@ -305,7 +305,7 @@ fun DrawScope.titanFish(c: Offset, g: TitanGeom, t: Float, jump: Float) {
         drawLine(Color(0xCCFFFFFF), Offset(c.x - fw * 0.7f, y + fh * 0.18f), Offset(c.x + fw * 0.6f, y + fh * 0.18f), 3f, cap = StrokeCap.Round)
     } else {
         // splash drops
-        for (k in 0 until 4) drawCircle(Color(0xCCFFFFFF), 4f, Offset(c.x - fw * 0.4f + k * fw * 0.25f, c.y - jump * fh * (0.5f + 0.3f * (k % 2))))
+        for (k in 0 until 4) drawCircle(Color(0xCCFFFFFF), 4f, Offset(c.x - fw * 0.4f + k * fw * 0.25f, c.y - jump * fh * (0.4f + 0.3f * (k % 2))))
     }
 }
 

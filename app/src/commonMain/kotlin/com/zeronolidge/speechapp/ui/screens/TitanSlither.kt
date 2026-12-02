@@ -556,8 +556,8 @@ private fun HowLongScene(g: TitanGeom, auto: Boolean, done: Boolean, onDone: () 
     val snakeY = g.h * 0.42f
     val busGround = snakeY + len * 0.08f + len * 0.25f + len * 0.06f
     val busLeft = left + (1f - slide.value) * (g.w - left - len * 0.3f)
-    val roryH = len * 0.15f
-    val bearH = len * 0.11f
+    val roryH = min(g.u * 0.5f, len * 0.3f)
+    val bearH = roryH * 0.74f
     val standY = snakeY - len * 0.05f
     Box(Modifier.fillMaxSize()) {
         Canvas(Modifier.fillMaxSize()) {
