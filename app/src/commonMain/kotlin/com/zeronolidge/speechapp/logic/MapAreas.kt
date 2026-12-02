@@ -48,6 +48,8 @@ data class MapArea(val land: Land, val labelX: Float, val labelY: Float, val mar
 object MapAreas {
     /** test59: the map's 🌳 (his skill trees), given to [layout] like a story stop. */
     const val TREE_ID = "tree"
+    /** test64: the stop for Titan Slither, on its own little swamp islet in the sea like the 🌳 (after it). */
+    const val TITAN_ID = "titan"
     /** Where the 🌳 tries first, as parts of the map's width and height: bottom left, bottom right, top left, top right. */
     val TREE_CORNERS = listOf(0f to 1f, 1f to 1f, 0f to 0f, 1f to 0f)
 
@@ -305,7 +307,7 @@ object MapAreas {
         // can (bottom left first), clear of every label, picture, stop and star. It goes in last, so
         // nothing on the island moves for it; only when a crowded small phone has no clear spot left
         // does it go in first, and the stories and stars fit round it as usual.
-        val (late, early) = stories.partition { it.first == TREE_ID }
+        val (late, early) = stories.partition { it.first == TREE_ID || it.first == TITAN_ID }
         fun arrange(treeFirst: Boolean, treeCorners: List<Pair<Float, Float>> = TREE_CORNERS): Layout? {
             val placed = mutableListOf(stop)
             cave?.let { placed += it }
@@ -339,14 +341,40 @@ object MapAreas {
                 }
                 fun cornerScore(x: Float, y: Float) = corners.mapIndexed { i, (cx, cy) -> sqrt(sq(x - cx) + sq(y - cy)) * (1f + i * 0.15f) }.min()
                 val ranked = grid.sortedBy { (x, y) -> cornerScore(x, y) }
+                var shrunk = treeR
                 val found = ranked.firstOrNull { (x, y) -> clear(x, y, zones = true) } ?: ranked.firstOrNull { (x, y) -> clear(x, y, zones = false) }
                     // Crowded: its paper edge may just touch a neighbour's (never over it).
                     ?: ranked.firstOrNull { (x, y) -> clear(x, y, zones = false, gap = 0.05f) }
+                    // test64: still nothing (Titan's islet on the most crowded small phone): any spot
+                    // on the map off every label, picture middle and other stop, even if touching a
+                    // neighbour -- drawn a little smaller if it must be (never under 44 dp across).
+                    ?: run {
+                        for (k in listOf(1f, 0.9f, 0.8f, 0.7f)) {
+                            val rr = maxOf(treeR * k, 22f)
+                            ranked.firstOrNull { (x, y) ->
+                                y - rr >= keepTop && x - rr >= 0f && x + rr <= w && y + rr <= h &&
+                                    !touchesLabel(x, y, rr, w, h, labelHalfW, labelH) &&
+                                    marks.none { (mx, my) -> sq(x - mx) + sq(y - my) < sq(tap + 2f) } &&
+                                    placed.all { o -> sqrt(sq(x - o.x) + sq(y - o.y)) >= o.r + rr + (if (o.target == MapTarget.Stop) o.r * (STOP_PULSE - 1f) + tap - rr else 0f) }
+                            }?.let { shrunk = rr; return@run it }
+                        }
+                        // Fuller still: it may overlap a neighbour's paper edge (each middle stays its
+                        // own tap, the ▶'s whole circle stays the ▶'s).
+                        ranked.firstOrNull { (x, y) ->
+                            y - treeR >= keepTop && x - treeR >= 0f && x + treeR <= w && y + treeR <= h &&
+                                !touchesLabel(x, y, treeR, w, h, labelHalfW, labelH) &&
+                                marks.none { (mx, my) -> sq(x - mx) + sq(y - my) < sq(tap + 2f) } &&
+                                placed.all { o ->
+                                    val d = sqrt(sq(x - o.x) + sq(y - o.y))
+                                    if (o.target == MapTarget.Stop) d >= o.r * STOP_PULSE + tap else d >= maxOf(o.r, treeR) * 1.25f
+                                }
+                        }
+                    }
                 if (found == null && mustBeClear) return null
                 val (x, y) = found ?: spotBy(land, w, h, treeR, placed, labelHalfW, labelH, tap = tap, top = keepTop)
-                return MapSpot(MapTarget.Story(id), x, y, treeR, tap).also { placed += it }
+                return MapSpot(MapTarget.Story(id), x, y, if (found != null) shrunk else treeR, tap).also { placed += it }
             }
-            val firstTrees = if (treeFirst) late.map { (id, land) -> placeTree(id, land, placed, mustBeClear = false)!! } else emptyList()
+            val firstTrees = if (treeFirst) late.filter { it.first == TREE_ID }.map { (id, land) -> placeTree(id, land, placed, mustBeClear = false)!! } else emptyList()
             val storySpots = early.map { (id, land) ->
                 val (x, y) = spotBy(land, w, h, storyR, placed, labelHalfW, labelH, tap = maxOf(storyR, tapR), top = keepTop)
                 MapSpot(MapTarget.Story(id), x, y, storyR, maxOf(storyR, tapR)).also { placed += it }
@@ -357,7 +385,9 @@ object MapAreas {
                 .groupBy { Trail.landAt(it) }.values.map { it.max() }.sorted()
             val doneSpots = doneSpots(done, w, h, starR, placed, labelHalfW, labelH, tap = maxOf(starR, tapR), top = keepTop)
             placed += doneSpots
-            val lastTrees = if (treeFirst) emptyList() else late.map { (id, land) -> placeTree(id, land, placed, mustBeClear = true) ?: return null }
+            // (test64: Titan's islet after it never moves the 🌳 or the stars: it takes the clearest spot left.)
+            val lastTrees = if (treeFirst) late.filter { it.first != TREE_ID }.map { (id, land) -> placeTree(id, land, placed, mustBeClear = false)!! }
+            else late.map { (id, land) -> placeTree(id, land, placed, mustBeClear = id == TREE_ID) ?: return null }
             return Layout(stop, cave, firstTrees + lastTrees + storySpots, doneSpots)
         }
         arrange(treeFirst = false)?.let { return it }

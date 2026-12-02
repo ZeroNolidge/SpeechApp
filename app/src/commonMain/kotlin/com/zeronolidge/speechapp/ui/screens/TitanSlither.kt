@@ -1,0 +1,589 @@
+package com.zeronolidge.speechapp.ui.screens
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.zeronolidge.speechapp.logic.Species
+import com.zeronolidge.speechapp.logic.Titan
+import com.zeronolidge.speechapp.logic.TitanFlow
+import com.zeronolidge.speechapp.logic.TitanRun
+import com.zeronolidge.speechapp.ui.Nav
+import com.zeronolidge.speechapp.ui.art.Critter
+import com.zeronolidge.speechapp.ui.art.LocalReduceMotion
+import com.zeronolidge.speechapp.ui.art.Mood
+import com.zeronolidge.speechapp.ui.art.TitanGeom
+import com.zeronolidge.speechapp.ui.art.paperCard
+import com.zeronolidge.speechapp.ui.art.titanBurst
+import com.zeronolidge.speechapp.ui.art.titanBus
+import com.zeronolidge.speechapp.ui.art.titanFish
+import com.zeronolidge.speechapp.ui.art.titanLaidOut
+import com.zeronolidge.speechapp.ui.art.titanLily
+import com.zeronolidge.speechapp.ui.art.titanLog
+import com.zeronolidge.speechapp.ui.art.titanSnake
+import com.zeronolidge.speechapp.ui.art.titanSwamp
+import com.zeronolidge.speechapp.ui.art.titanTurtle
+import com.zeronolidge.speechapp.ui.art.titanVine
+import com.zeronolidge.speechapp.ui.components.AnswerCard
+import com.zeronolidge.speechapp.ui.components.ContinueAction
+import com.zeronolidge.speechapp.ui.components.ContinueHost
+import com.zeronolidge.speechapp.ui.components.CornerButtonSize
+import com.zeronolidge.speechapp.ui.components.LocalApp
+import com.zeronolidge.speechapp.ui.components.PaperButton
+import com.zeronolidge.speechapp.ui.components.PaperChip
+import com.zeronolidge.speechapp.ui.components.ScreenFrame
+import com.zeronolidge.speechapp.ui.components.popIn
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+/**
+ * Test hook only ("#test=titan&shot=card"): opens Titan Slither straight at one moment for the
+ * screenshot sheet -- run, card (a word card up), burst (just after its tap, held), question
+ * (fact 1's question) or howlong (the bus beside the snake).
+ */
+object TitanShot {
+    enum class Moment { RUN, CARD, BURST, QUESTION, HOWLONG }
+    var shot: Moment? = null
+}
+
+private typealias Moment = TitanShot.Moment
+
+private val RoryColor = Color(0xFFFFCC80)
+
+/** test64: Titan Slither (logic/TitanSlither.kt). Its stop is on the map by the Lagoon. */
+@Composable
+fun TitanScreen(nav: Nav) {
+    val app = LocalApp.current
+    val shot = TitanShot.shot
+    val flow = remember {
+        TitanFlow().also {
+            when (shot) {
+                Moment.QUESTION -> it.jump(TitanFlow.Step.Question(0, false))
+                Moment.HOWLONG -> it.jump(TitanFlow.Step.HowLong, Titan.facts.size)
+                else -> {}
+            }
+        }
+    }
+    var step by remember { mutableStateOf(flow.step) }
+    val sync = { step = flow.step; println("TITAN step=$step") }
+    var lane by remember { mutableIntStateOf(if (shot == Moment.CARD || shot == Moment.BURST) 0 else 1) }
+    LaunchedEffect(Unit) {
+        app.rememberInstruction(Titan.INTRO)
+        if (shot == null) app.instruct(Titan.INTRO)
+    }
+    ScreenFrame(
+        onHome = nav.home,
+        onHear = { app.repeatInstruction() },
+        background = {
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val density = LocalDensity.current
+                val g = with(density) { TitanGeom(maxWidth.toPx(), maxHeight.toPx()) }
+                when (val s = step) {
+                    is TitanFlow.Step.Run -> key(s.beat) {
+                        RiverRun(g, s.beat, lane, shot, onLane = { lane = it }) { flow.runDone(); sync() }
+                    }
+                    is TitanFlow.Step.Fact -> RiverPaused(g, lane) {
+                        FactChip(g, Titan.facts[s.beat], lane)
+                        LaunchedEffect(s) {
+                            val f = Titan.facts[s.beat]
+                            app.instruct(f.line) { flow.factDone(); sync() }
+                        }
+                    }
+                    is TitanFlow.Step.Question -> RiverPaused(g, lane) {
+                        TitanQuestion(flow, s, shot) { missed -> flow.answered(missed); sync() }
+                    }
+                    TitanFlow.Step.HowLong, TitanFlow.Step.End -> HowLongScene(g, auto = shot == Moment.HOWLONG, done = step == TitanFlow.Step.End) {
+                        flow.howLongDone(); sync()
+                        app.progress.finishVoiceStory(Titan.ID)
+                        app.rememberInstruction(Titan.END_LINE)
+                        app.celebrate(Titan.END_LINE)
+                    }
+                }
+            }
+        },
+    ) {
+        if (step == TitanFlow.Step.End) {
+            ContinueHost(Modifier.fillMaxSize()) {
+                ContinueAction(delayMs = 1800) { nav.home() }
+            }
+        }
+    }
+}
+
+@Composable
+private fun key(k: Any, content: @Composable () -> Unit) = androidx.compose.runtime.key(k) { content() }
+
+/** The head's lane over the last second, so the body follows the head round each glide. */
+private class LaneTrail {
+    private val ts = LongArray(120)
+    private val ys = FloatArray(120)
+    private var n = 0
+    private var head = 0
+    fun add(t: Long, y: Float) {
+        head = (head + 1) % ts.size
+        ts[head] = t; ys[head] = y
+        if (n < ts.size) n++
+    }
+    fun at(t: Long, fallback: Float): Float {
+        if (n == 0) return fallback
+        var i = head
+        repeat(n) {
+            if (ts[i] <= t) return ys[i]
+            i = (i - 1 + ts.size) % ts.size
+        }
+        return ys[(head - n + 1 + ts.size) % ts.size]
+    }
+}
+
+/**
+ * One beat's run: the river scrolling, the tap-a-lane steering, obstacles, turtles and word
+ * fish; Rory and Bear riding just behind the snake's head; the word card and the grown-ups'
+ * small "got it".
+ */
+@Composable
+private fun RiverRun(g: TitanGeom, beat: Int, startLane: Int, shot: Moment?, onLane: (Int) -> Unit, onDone: () -> Unit) {
+    val app = LocalApp.current
+    val p = app.progress
+    val still = LocalReduceMotion.current
+    val run = remember { TitanRun(Titan.course(beat), Titan.courseEnd(beat), startLane) }
+    val trail = remember { LaneTrail() }
+    var frame by remember { mutableLongStateOf(0L) }
+    var giggleAt by remember { mutableLongStateOf(-10_000L) }
+    var lastWord by remember { mutableStateOf<Int?>(null) }
+    val gotIt = remember { mutableStateListOf<Int>() }
+    var bursts by remember { mutableIntStateOf(0) }
+    var frozen by remember { mutableStateOf(false) }
+    var turtleSaid by remember { mutableStateOf(false) }
+
+    fun handle(ev: List<TitanRun.Event>, now: Long) {
+        ev.forEach { e ->
+            println("TITAN event=$e dist=${(run.dist * 100).roundToInt() / 100f} lane=${run.lane}")
+            when (e) {
+                is TitanRun.Event.Bonk -> {
+                    giggleAt = now
+                    app.sfx.pop()
+                    app.speaker.say(Titan.BONK_LINE)
+                }
+                is TitanRun.Event.Sunk -> app.speaker.say(Titan.SINK_LINE)
+                is TitanRun.Event.TurtleOff -> if (!turtleSaid) { turtleSaid = true; app.speaker.say(Titan.TURTLE_LINE) }
+                is TitanRun.Event.FishWaiting -> if (shot == null) app.instruct(Titan.FISH_LINE) else app.rememberInstruction(Titan.FISH_LINE)
+                else -> {}
+            }
+        }
+    }
+
+    fun catchFish() {
+        val e = run.tapFish() as? TitanRun.Event.Caught ?: return
+        val w = Titan.words[e.item.word]
+        lastWord = e.item.word
+        app.sfx.pop()
+        app.stopAll()
+        app.rememberInstruction(Titan.modelLine(w) + ". " + Titan.CARD_LINE)
+        if (shot == null) {
+            // Rory models the word once, with its mouth shape on his face, then the cue.
+            app.speaker.say(Titan.modelLine(w))
+            app.speaker.say(Titan.CARD_LINE)
+        }
+        println("TITAN card word=${w.text} mouth=${w.mouth}")
+    }
+
+    fun tapCard() {
+        val e = run.tapCard() as? TitanRun.Event.Burst ?: return
+        val w = Titan.words[e.word]
+        p.skillTry(w.node)
+        app.stopAll()
+        if (shot == null) app.speaker.say(Titan.BURST_LINES[bursts % Titan.BURST_LINES.size])
+        bursts++
+        app.confetti()
+        println("TITAN burst word=${w.text}")
+        if (shot == Moment.BURST) frozen = true
+    }
+
+    LaunchedEffect(run) {
+        // Screenshot moments: fast-forward to the first fish, then the card (and its tap).
+        if (shot == Moment.CARD || shot == Moment.BURST) {
+            var guard = 0
+            while (run.phase == TitanRun.Phase.RUN && guard++ < 5000) handle(run.step(16), 0)
+            catchFish()
+            if (shot == Moment.BURST) { repeat(10) { run.step(16) }; tapCard() } else frozen = true
+        }
+        var last = 0L
+        while (run.phase != TitanRun.Phase.DONE) {
+            withFrameMillis { now ->
+                val dt = if (last == 0L) 16L else (now - last).coerceIn(1L, 100L)
+                last = now
+                if (!frozen) handle(run.step(dt), now)
+                trail.add(now, run.laneY)
+                frame = now
+            }
+        }
+        onDone()
+    }
+
+    val now = frame
+    val t = now / 1000f
+    val wobble = if (run.wobbleLeft > 0 && !still) sin(now / 40f) * (run.wobbleLeft / Titan.WOBBLE_MS.toFloat()) else 0f
+    val burstK = if (frozen && shot == Moment.BURST) 1f else (run.burstLeft / 400f).coerceIn(0f, 1f)
+    val lagPxPerMs = g.w * 2.2f / 1000f
+    val centerY: (Float) -> Float = { x ->
+        val d = g.headX - x
+        val ly = trail.at(now - (d / lagPxPerMs).toLong(), run.laneY)
+        val swing = if (still) 0f else sin(x / g.w * 2f * PI.toFloat() * 1.3f + t * 3.2f) * g.r * 0.22f * ((d / (g.w * 0.25f)).coerceIn(0f, 1f))
+        g.laneY(ly) + swing + (if (x > g.headX - g.r * 3f) wobble * g.r * 0.25f else 0f)
+    }
+    val headLane = run.laneY
+    val density = LocalDensity.current
+    fun Float.dp() = with(density) { this@dp.toDp() }
+
+    Box(
+        Modifier.fillMaxSize().pointerInput(Unit) {
+            detectTapGestures { o ->
+                val l = g.laneAt(o.y)
+                if (run.tapLane(l)) { onLane(l); println("TITAN lane=$l") }
+            }
+        },
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            if (frame < 0) return@Canvas
+            titanSwamp(g, run.dist, t)
+            fun drawItem(it: Titan.Item) {
+                val ahead = it.at - run.dist
+                val x = g.xAt(if (it.kind == Titan.Kind.FISH && run.fish?.id == it.id) Titan.FISH_WAIT else ahead)
+                if (x < -g.band || x > g.w + g.band) return
+                val y = g.laneY(it.lane.toFloat())
+                when (it.kind) {
+                    Titan.Kind.LOG, Titan.Kind.LILY, Titan.Kind.VINE -> {
+                        val sank = run.sunk[it.id]
+                        val k = sank?.let { s -> (s / 900f).coerceIn(0f, 1f) } ?: 0f
+                        if (k >= 1f) return
+                        val c = Offset(x + k * g.band * 0.3f, y + k * g.band * 0.22f)
+                        val hit = (run.bonks[it.id] ?: 0) > 0
+                        drawContext.canvas.save()
+                        when (it.kind) {
+                            Titan.Kind.LOG -> titanLog(c, g, t, if (hit) 7f else 0f)
+                            Titan.Kind.LILY -> titanLily(c, g, t)
+                            else -> titanVine(c, g, t, if (hit) 1f else 0f)
+                        }
+                        drawContext.canvas.restore()
+                        if (k > 0f) drawRect(Color(0xFF5EB3C9).copy(alpha = k), Offset(c.x - g.band * 0.5f, c.y - g.band * 0.9f), androidx.compose.ui.geometry.Size(g.band, g.band))
+                    }
+                    Titan.Kind.TURTLE -> {
+                        val off = run.turtlesOff[it.id]?.let { s -> (s / 1500f).coerceIn(0f, 1f) } ?: 0f
+                        titanTurtle(Offset(x + off * g.w * 0.4f, y), g, t, off)
+                    }
+                    Titan.Kind.FISH -> {
+                        val c = run.caught[it.id]
+                        if (c == null) titanFish(Offset(x, y), g, t, 0f)
+                        else if (c < 1600) {
+                            val f = c / 1600f
+                            titanFish(Offset(g.xAt(Titan.FISH_WAIT) + f * g.w * 0.5f, y), g, t, sin(min(1f, f * 2f) * PI.toFloat()))
+                        }
+                    }
+                }
+            }
+            val (far, near) = run.items.partition { it.lane <= headLane.roundToInt() }
+            far.forEach { drawItem(it) }
+            titanBurst(g, centerY, burstK, t)
+            titanSnake(g, centerY, wobble, t)
+            near.forEach { drawItem(it) }
+        }
+        // Rory and Bear, seated on the snake's back just behind its head (their seats follow it).
+        val roryBottom = { centerY(g.roryCx) - g.bodyR(g.headX - g.roryCx) * 0.45f }
+        val bearBottom = { centerY(g.bearCx) - g.bodyR(g.headX - g.bearCx) * 0.45f }
+        val giggling = now - giggleAt < 1400
+        Critter(
+            Species.BEAR,
+            Modifier.size(g.bearW.dp(), g.bearH.dp()).offset { IntOffset((g.bearCx - g.bearW / 2).roundToInt(), (bearBottom() - g.bearH).roundToInt()) }
+                .graphicsLayer { rotationZ = if (giggling && !still) sin(now / 70f) * 6f else 0f },
+            mood = if (giggling) Mood.CHEER else Mood.HAPPY,
+            animate = !still,
+        )
+        val card = run.cardWord
+        Critter(
+            Species.ROBOT,
+            Modifier.size(g.roryW.dp(), g.roryH.dp()).offset { IntOffset((g.roryCx - g.roryW / 2).roundToInt(), (roryBottom() - g.roryH).roundToInt()) },
+            RoryColor,
+            mood = if (burstK > 0f) Mood.CHEER else Mood.HAPPY,
+            talking = true,
+            mouthShape = card?.let { Titan.words[it].mouth },
+        )
+        // The snake's back over their legs, so they sit on it rather than float.
+        Canvas(Modifier.fillMaxSize()) {
+            if (frame < 0) return@Canvas
+            listOf(g.bearCx to g.bearW, g.roryCx to g.roryW).forEach { (cx, w) ->
+                val top = centerY(cx) - g.bodyR(g.headX - cx) * 0.75f
+                clipRect(cx - w * 0.6f, top, cx + w * 0.6f, g.h) { titanSnake(g, centerY, wobble, t, bodyOnlyFrom = cx - w, bodyOnlyTo = cx + w) }
+            }
+        }
+        if (giggling) {
+            PaperChip(
+                "hee hee!",
+                Modifier.offset { IntOffset((g.bearCx - g.bearW).roundToInt().coerceAtLeast(8), (bearBottom() - g.bearH * 1.35f).roundToInt()) },
+                fontSize = 16.sp, maxLines = 1,
+            )
+        }
+        // The waiting fish: one tap anywhere on or near it catches it (a big target).
+        run.fish?.takeIf { run.phase == TitanRun.Phase.FISH }?.let { f ->
+            val cx = g.xAt(Titan.FISH_WAIT)
+            val cy = g.laneY(f.lane.toFloat()) - g.fishW * 0.2f
+            val box = maxOf(g.fishW * 1.8f, with(density) { 96.dp.toPx() })
+            Box(
+                Modifier.offset { IntOffset((cx - box / 2).roundToInt(), (cy - box / 2).roundToInt()) }.size(box.dp())
+                    .pointerInput(f.id) { detectTapGestures { catchFish() } },
+            )
+        }
+        // The word card, above the snake (beside Rory, never on his face, away from the buttons).
+        card?.let { wi ->
+            val w = Titan.words[wi]
+            val cardW = min(g.w * 0.42f, with(density) { 240.dp.toPx() })
+            val cardH = cardW * 0.66f
+            val left = (g.roryCx + g.roryW * 0.55f).coerceAtMost(g.w - cardW - 8f)
+            val headY = g.laneY(run.laneY)
+            var top = headY - g.headR * 1.25f - 10f - cardH
+            val bar = with(density) { (CornerButtonSize + 26.dp).toPx() }
+            if (top < bar) top = headY + g.headR * 1.1f + 10f
+            Box(
+                Modifier.offset { IntOffset(left.roundToInt(), top.roundToInt()) }.size(cardW.dp(), cardH.dp())
+                    .popIn(200 + wi)
+                    .paperCard(Color(0xFFFFF8E1), 20.dp)
+                    .pointerInput(wi) { detectTapGestures { tapCard() } },
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (w.pic.isNotEmpty()) Text(w.pic, fontSize = (cardH * 0.3f).dp().value.sp)
+                    Text(w.text, fontSize = (cardH * (if (w.pic.isEmpty()) 0.42f else 0.26f)).dp().value.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF3E2723))
+                }
+            }
+        }
+        // Grown-ups: a small "got it" in the bottom right corner for the word just shown.
+        lastWord?.let { wi ->
+            val done = wi in gotIt
+            PaperButton(
+                if (done) Color(0xFFDCDCDC) else Color(0xFFFFF3E0),
+                Modifier.align(Alignment.BottomEnd).padding(12.dp).height(48.dp),
+                corner = 14.dp,
+                enabled = !done,
+                onClick = {
+                    gotIt += wi
+                    val w = Titan.words[wi]
+                    p.skillTry(w.node, right = true)
+                    println("TITAN gotit word=${w.text} node=${w.node} level=${w.level}")
+                },
+            ) {
+                Text(
+                    if (done) "${Titan.words[wi].text} ✓" else "${Titan.words[wi].text}: ${Titan.GOT_IT}",
+                    Modifier.padding(horizontal = 12.dp), fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                    color = if (done) Color(0xFF757575) else Color(0xFF5D4037),
+                )
+            }
+        }
+    }
+}
+
+/** The river held still (Rory and Bear on the snake in [lane]) under a fact or a question. */
+@Composable
+private fun RiverPaused(g: TitanGeom, lane: Int, content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    fun Float.dp() = with(density) { this@dp.toDp() }
+    val centerY: (Float) -> Float = { x -> g.laneY(lane.toFloat()) + sin(x / g.w * 2f * PI.toFloat() * 1.3f) * g.r * 0.22f * (((g.headX - x) / (g.w * 0.25f)).coerceIn(0f, 1f)) }
+    Box(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize()) {
+            titanSwamp(g, 0f, 0f)
+            titanSnake(g, centerY, 0f, 0f)
+        }
+        Critter(Species.BEAR, Modifier.size(g.bearW.dp(), g.bearH.dp()).offset { IntOffset((g.bearCx - g.bearW / 2).roundToInt(), (centerY(g.bearCx) - g.bodyR(g.headX - g.bearCx) * 0.45f - g.bearH).roundToInt()) })
+        Critter(Species.ROBOT, Modifier.size(g.roryW.dp(), g.roryH.dp()).offset { IntOffset((g.roryCx - g.roryW / 2).roundToInt(), (centerY(g.roryCx) - g.bodyR(g.headX - g.roryCx) * 0.45f - g.roryH).roundToInt()) }, RoryColor, talking = true)
+        Canvas(Modifier.fillMaxSize()) {
+            listOf(g.bearCx to g.bearW, g.roryCx to g.roryW).forEach { (cx, w) ->
+                val top = centerY(cx) - g.bodyR(g.headX - cx) * 0.75f
+                clipRect(cx - w * 0.6f, top, cx + w * 0.6f, g.h) { titanSnake(g, centerY, 0f, 0f, bodyOnlyFrom = cx - w, bodyOnlyTo = cx + w) }
+            }
+        }
+        content()
+    }
+}
+
+/** The fact's picture chip, in the band farthest from the snake. */
+@Composable
+private fun FactChip(g: TitanGeom, f: Titan.Fact, lane: Int) {
+    val density = LocalDensity.current
+    val bar = with(density) { (CornerButtonSize + 30.dp).toPx() }
+    val y = if (lane == 0) g.band * 2f + g.band * 0.1f else maxOf(bar, g.band * 0.1f)
+    Box(Modifier.fillMaxWidth().offset { IntOffset(0, y.roundToInt()) }, contentAlignment = Alignment.TopCenter) {
+        PaperChip(f.chip, Modifier.popIn(f), fontSize = 26.sp, maxLines = 2)
+    }
+}
+
+/** A two-picture question. A first miss: that card wiggles and folds, "Try again!". */
+@Composable
+private fun TitanQuestion(flow: TitanFlow, q: TitanFlow.Step.Question, shot: Moment?, onAnswered: (Boolean) -> Unit) {
+    val app = LocalApp.current
+    val f = Titan.facts[q.fact]
+    var missed by remember(q) { mutableStateOf(false) }
+    var wrongWiggle by remember(q) { mutableIntStateOf(0) }
+    var done by remember(q) { mutableStateOf(false) }
+    LaunchedEffect(q) {
+        app.rememberInstruction(f.ask)
+        if (shot == null) {
+            app.instruct(f.ask)
+            if (q.retry) app.speaker.say(f.ask)
+        }
+    }
+    val leftRight = flow.rightOnLeft(q.fact, q.retry)
+    val choices = if (leftRight) listOf(f.right to true, f.wrong to false) else listOf(f.wrong to false, f.right to true)
+    BoxWithConstraints(Modifier.fillMaxSize().drawBehind { drawRect(Color(0x33000000)) }, contentAlignment = Alignment.Center) {
+        val cardSide = min(maxWidth.value * 0.4f, min(maxHeight.value * 0.32f, 260f)).dp
+        Column(
+            Modifier.padding(top = CornerButtonSize).paperCard(Color(0xFFFFF8E1), 28.dp).padding(18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(f.ask, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center, color = Color(0xFF3E2723), modifier = Modifier.width(cardSide * 2 + 20.dp))
+            Spacer(Modifier.height(10.dp))
+            Box(Modifier.height(40.dp), contentAlignment = Alignment.Center) {
+                if (missed && !done) PaperChip("🙂 Try again!", Modifier.popIn(100 + q.fact), fontSize = 20.sp, maxLines = 1)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                choices.forEach { (pic, right) ->
+                    AnswerCard(
+                        Modifier.size(cardSide),
+                        faded = !right && missed,
+                        glow = right && done,
+                        wiggle = if (!right) wrongWiggle else 0,
+                        onClick = {
+                            if (done) return@AnswerCard
+                            if (right) {
+                                done = true
+                                app.stopAll()
+                                app.confetti()
+                                val line = if (missed) f.reveal else Titan.RIGHT_LINE
+                                println("TITAN answer fact=${q.fact} retry=${q.retry} missed=$missed")
+                                app.speaker.say(line) { onAnswered(missed) }
+                            } else if (!missed) {
+                                missed = true
+                                wrongWiggle++
+                                app.stopAll()
+                                app.speaker.say(Titan.TRY_AGAIN)
+                            }
+                        },
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(pic.emoji, fontSize = (cardSide.value * 0.42f).sp)
+                            Text(pic.label, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF3E2723), textAlign = TextAlign.Center)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * "How long was I?": the titanoboa laid out straight on the bank, Rory and Bear standing
+ * beside it, and a tap on the school bus drives it in beside the snake -- the same length.
+ */
+@Composable
+private fun HowLongScene(g: TitanGeom, auto: Boolean, done: Boolean, onDone: () -> Unit) {
+    val app = LocalApp.current
+    val density = LocalDensity.current
+    fun Float.dp() = with(density) { this@dp.toDp() }
+    val slide = remember { Animatable(if (done) 1f else 0f) }
+    var tapped by remember { mutableStateOf(done) }
+    LaunchedEffect(Unit) {
+        app.rememberInstruction(Titan.HOW_LONG_ASK)
+        if (!auto && !done) app.instruct(Titan.HOW_LONG_ASK)
+        if (auto && !tapped) { tapped = true; slide.snapTo(1f) }
+    }
+    LaunchedEffect(tapped) {
+        if (!tapped || done) return@LaunchedEffect
+        if (!auto) slide.animateTo(1f, tween(1100))
+        app.rememberInstruction(Titan.HOW_LONG_LINE)
+        if (auto) onDone() else app.instruct(Titan.HOW_LONG_LINE) { onDone() }
+    }
+    val len = min(g.w * 0.84f, g.h * 0.5f / 0.42f)
+    val left = (g.w - len) / 2f
+    val snakeY = g.h * 0.42f
+    val busGround = snakeY + len * 0.08f + len * 0.25f + len * 0.06f
+    val busLeft = left + (1f - slide.value) * (g.w - left - len * 0.3f)
+    val roryH = len * 0.15f
+    val bearH = len * 0.11f
+    val standY = snakeY - len * 0.05f
+    Box(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize()) {
+            drawRect(Color(0xFFCDEBF3))
+            drawRect(Color(0xFF9CCC65), Offset(0f, g.h * 0.24f), androidx.compose.ui.geometry.Size(g.w, g.h))
+            drawRect(Color(0xFF5EB3C9), Offset(0f, g.h * 0.24f), androidx.compose.ui.geometry.Size(g.w, g.h * 0.05f))
+            titanLaidOut(left, snakeY, len)
+            titanBus(busLeft, busGround, len)
+            if (slide.value >= 0.99f) {
+                // The measuring line: tail tip to snout, the same as the bus.
+                val y = snakeY + len * 0.06f
+                drawLine(Color(0xFF5D4037), Offset(left, y), Offset(left + len, y), 4f)
+                drawLine(Color(0xFF5D4037), Offset(left, y - 10f), Offset(left, y + 10f), 4f)
+                drawLine(Color(0xFF5D4037), Offset(left + len, y - 10f), Offset(left + len, y + 10f), 4f)
+                drawLine(Color(0x885D4037), Offset(left, y), Offset(left, busGround), 2f)
+                drawLine(Color(0x885D4037), Offset(left + len, y), Offset(left + len, busGround), 2f)
+            }
+        }
+        Row(
+            Modifier.offset { IntOffset((left + len * 0.02f).roundToInt(), (standY - roryH).roundToInt()) }.height(roryH.dp()),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            Critter(Species.ROBOT, Modifier.size((roryH / 1.4f).dp(), roryH.dp()), RoryColor, mood = if (done) Mood.CHEER else Mood.HAPPY, talking = true)
+            Critter(Species.BEAR, Modifier.size((bearH / 1.4f).dp(), bearH.dp()), mood = if (done) Mood.CHEER else Mood.HAPPY)
+        }
+        if (slide.value >= 0.99f) {
+            Box(Modifier.fillMaxWidth().offset { IntOffset(0, (snakeY + len * 0.075f).roundToInt()) }, contentAlignment = Alignment.TopCenter) {
+                PaperChip("🐍 = 🚌  about 40 feet", Modifier.popIn(Titan.HOW_LONG_LINE.length), fontSize = 20.sp, maxLines = 1)
+            }
+        }
+        if (!tapped) {
+            val busH = len * 0.3f
+            Box(
+                Modifier.offset { IntOffset(busLeft.roundToInt(), (busGround - busH).roundToInt()) }
+                    .size((g.w - busLeft).dp(), busH.dp())
+                    .pointerInput(Unit) { detectTapGestures { tapped = true; app.sfx.pop() } },
+            )
+        }
+    }
+}

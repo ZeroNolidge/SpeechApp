@@ -302,6 +302,7 @@ private fun ShowScreen(s: Screen, nav: Nav) {
         Screen.Pip -> PipStoryScreen(nav)
         is Screen.VoiceStory -> VoiceStoryScreen(s.id, nav, s.startBeat)
         is Screen.EchoCave -> EchoCaveScreen(nav, s.rest)
+        Screen.Titan -> com.zeronolidge.speechapp.ui.screens.TitanScreen(nav)
         Screen.Rest -> RestScreen(nav)
         Screen.SayCheck -> SayStepCheck(nav)
         is Screen.SayBeatCheck -> SayBeatCheck(nav, s.word)

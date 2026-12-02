@@ -32,7 +32,7 @@ class MapLayoutTest {
 
     private fun check(sc: Screen) {
         // test59: the map's 🌳 (his skill trees) is placed like a story stop.
-        val stories = VoiceStories.all.map { it.id to it.land } + ("tree" to SkillTree.MAP_LAND)
+        val stories = VoiceStories.all.map { it.id to it.land } + ("tree" to SkillTree.MAP_LAND) + (Titan.ID to Titan.LAND)
         val problems = mutableListOf<String>()
         val taps = mutableListOf<String>()
         val clippedStars = mutableListOf<String>()

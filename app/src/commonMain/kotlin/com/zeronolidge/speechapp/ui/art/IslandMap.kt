@@ -638,7 +638,7 @@ fun IslandMap(
                 val sd = with(LocalDensity.current) { DpOffset(sp.x.toDp(), sp.y.toDp()) }
                 val phase = stories.indexOf(st) * 0.33f
                 // test59: the 🌳 is drawn the size the layout gave it (a star's size).
-                val nodeSize = if (id == TREE_STOP) with(LocalDensity.current) { (sp.r * 2f).toDp() } else storyNode
+                val nodeSize = if (id == TREE_STOP || id == com.zeronolidge.speechapp.logic.MapAreas.TITAN_ID) with(LocalDensity.current) { (sp.r * 2f).toDp() } else storyNode
                 StoryStop(
                     Modifier.offset(x = sd.x - nodeSize / 2, y = sd.y - nodeSize / 2).size(nodeSize).zIndex(2f).popIn("story-$id"),
                     id, st.emoji, done = st.done, pressed = pressedStory == id,

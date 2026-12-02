@@ -37,6 +37,8 @@ sealed interface Screen {
     data object Rest : Screen
     /** A voice story (logic/VoiceStories.kt), from its stop on the map. */
     data class VoiceStory(val id: String, val startBeat: Int = 0) : Screen
+    /** test64: Titan Slither, the swamp river ride (logic/TitanSlither.kt), from its map stop. */
+    data object Titan : Screen
     /** Test hook only: a story say-a-word step. */
     data object SayCheck : Screen
     /** Test hook only: a chapter step where he says [word] (a story word like "climb"). */
@@ -67,6 +69,7 @@ fun Screen.placeKey(): String? = when (this) {
     Screen.Pip -> "pip"
     is Screen.EchoCave -> "cave:" + rest
     is Screen.VoiceStory -> "story:$id@$startBeat"
+    Screen.Titan -> "titan"
     else -> null
 }
 
@@ -88,6 +91,7 @@ fun screenForPlace(key: String): Screen? = runCatching {
         "numbers" -> Screen.NumberLine
         "pip" -> Screen.Pip
         "cave" -> Screen.EchoCave(arg == "true")
+        "titan" -> Screen.Titan
         "story" -> arg!!.split("@").let { Screen.VoiceStory(it[0], it.getOrNull(1)?.toIntOrNull() ?: 0) }
         else -> null
     }

@@ -181,7 +181,7 @@ object SkillTree {
         game("ROBOT_TURNS", SkillBranch.THINKING, "Robot turns", "↪️", "robot turns", SkillTier.STRETCH),
     ) + VoiceStories.all.map { s ->
         SkillNode("story:${s.id}", SkillBranch.STORIES, s.title, s.emoji, s.title, SkillTier.START, Mastery.FINISHED)
-    }
+    } + SkillNode("story:${Titan.ID}", SkillBranch.STORIES, Titan.TITLE, Titan.EMOJI, Titan.TITLE, SkillTier.START, Mastery.FINISHED)
 
     fun of(branch: SkillBranch): List<SkillNode> = nodes.filter { it.branch == branch }
     fun byId(id: String): SkillNode? = nodes.firstOrNull { it.id == id }

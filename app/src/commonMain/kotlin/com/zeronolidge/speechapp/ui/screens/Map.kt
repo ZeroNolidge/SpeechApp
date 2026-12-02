@@ -301,7 +301,9 @@ fun MapScreen(nav: Nav) {
             // Forest chapter is done (the other stories are there from the start).
             stories = com.zeronolidge.speechapp.logic.VoiceStories.all.filter { it.id != "owl" || owlOpen(p) }.map {
                 com.zeronolidge.speechapp.ui.art.MapStoryStop(it.id, it.emoji, it.land, it.id in p.voiceStoriesDone)
-            } + com.zeronolidge.speechapp.ui.art.MapStoryStop(com.zeronolidge.speechapp.ui.art.TREE_STOP, "🌳", com.zeronolidge.speechapp.logic.SkillTree.MAP_LAND, done = true),
+            } + com.zeronolidge.speechapp.ui.art.MapStoryStop(com.zeronolidge.speechapp.ui.art.TREE_STOP, "🌳", com.zeronolidge.speechapp.logic.SkillTree.MAP_LAND, done = true) +
+                // test64: Titan Slither, on its own swamp islet in the sea (placed after the 🌳).
+                com.zeronolidge.speechapp.ui.art.MapStoryStop(com.zeronolidge.speechapp.logic.Titan.ID, com.zeronolidge.speechapp.logic.Titan.EMOJI, com.zeronolidge.speechapp.logic.Titan.LAND, com.zeronolidge.speechapp.logic.Titan.ID in p.voiceStoriesDone),
             // test59: the 🌳 (SkillTree.MAP_LAND) opens his skill trees.
             // A place's ⭐ (one per place): with one finished stop there, play it again straight
             // away; with more, the replay card beside the place, one picture per stop (test53).
@@ -322,6 +324,10 @@ fun MapScreen(nav: Nav) {
             onStory = { id ->
                 if (id == com.zeronolidge.speechapp.ui.art.TREE_STOP) {
                     nav.go(Screen.Trees)
+                } else if (id == com.zeronolidge.speechapp.logic.Titan.ID) {
+                    // test64: the swamp river ride.
+                    nav.go(Screen.Titan)
+                    app.speaker.say(com.zeronolidge.speechapp.logic.Titan.TITLE + "!")
                 } else {
                     nav.go(Screen.VoiceStory(id))
                     com.zeronolidge.speechapp.logic.VoiceStories.byId(id)?.let { app.speaker.say(it.title + "!") }

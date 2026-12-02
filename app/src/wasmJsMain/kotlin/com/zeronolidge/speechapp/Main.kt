@@ -124,6 +124,11 @@ private fun testStart(hash: String): Screen? {
             v == "pip" -> Screen.Pip
             v == "say" -> Screen.SayCheck
             v == "cave" -> Screen.EchoCave()
+            // test64: Titan Slither; "&shot=card|burst|question|howlong" opens it at that moment.
+            v == "titan" -> {
+                com.zeronolidge.speechapp.ui.screens.TitanShot.shot = Regex("&shot=([a-z]+)").find(hash)?.groupValues?.get(1)?.let { m -> com.zeronolidge.speechapp.ui.screens.TitanShot.Moment.entries.firstOrNull { it.name.lowercase() == m } }
+                Screen.Titan
+            }
             v == "rest" -> Screen.Rest
             // Island story review stills: "island&fixed=4" (the first 4 trail places fixed), "costumes".
             v == "island" -> {

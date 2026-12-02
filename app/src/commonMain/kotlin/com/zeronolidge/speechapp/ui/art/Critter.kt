@@ -129,6 +129,11 @@ fun Critter(
      * [com.zeronolidge.speechapp.logic.VoiceStories.isFWord]). Replaces the live lip-sync mouth
      * entirely while true, whatever [talking] is doing. */
     fPose: Boolean = false,
+    /** test64 (Titan Slither): a held mouth shape on Rory's screen face while a word card is up
+     * -- "s" (teeth together in a smile), "f" (top teeth on the lower lip), "b" (lips pressed),
+     * "t" (tongue tip up behind the top teeth). Only the mouth changes: his round cyan eyes stay
+     * exactly as they are. Robot/boxy species only; wins over the live lip-sync while set. */
+    mouthShape: String? = null,
 ) {
     val still = LocalReduceMotion.current || !animate
     val t = rememberInfiniteTransition(label = "critter")
@@ -189,7 +194,7 @@ fun Critter(
         modifier
             .aspectRatio(W / H)
             .graphicsLayer { scaleX = if (mirrored) -1f else 1f }
-            .then(PuppetElement(PuppetSpec(species, color, outfit, mood, scarf, still, lookX, fPose), motion, lean, leanForward, pointMouth, onHeadBounds)),
+            .then(PuppetElement(PuppetSpec(species, color, outfit, mood, scarf, still, lookX, fPose, mouthShape?.takeIf { species.boxy }), motion, lean, leanForward, pointMouth, onHeadBounds)),
     )
 }
 
@@ -228,6 +233,7 @@ private data class PuppetSpec(
     val still: Boolean,
     val lookX: Float = 0f,
     val fPose: Boolean = false,
+    val mouthShape: String? = null,
 )
 
 private class PuppetMotion(
@@ -300,7 +306,7 @@ private class PuppetNode(
             bakePaper(
                 size.width, size.height, 6.dp.toPx(), 3.dp.toPx(), 1.2.dp.toPx(), 9.dp.toPx(),
                 grain = true, maxPx = 520f, shapeShadows = true,
-            ) { drawPuppetPart(p, u, s.species, s.color, s.outfit, s.mood, s.scarf, s.lookX, s.fPose) }
+            ) { drawPuppetPart(p, u, s.species, s.color, s.outfit, s.mood, s.scarf, s.lookX, s.fPose || s.mouthShape != null) }
         }
     }
 
@@ -350,7 +356,9 @@ private class PuppetNode(
                         // The "f" pose replaces the live lip-synced mouth entirely (its own baked
                         // part leaves the mouth blank, see drawPuppetPart's own `noMouth`), so it
                         // never fights with whatever loudness-driven shape robotMouth would draw.
-                        if (s.fPose && boxy) {
+                        if (s.mouthShape != null && boxy) {
+                            shapeMouth(o(50f, 65f), u, s.mouthShape)
+                        } else if (s.fPose && boxy) {
                             fMouth(o(50f, 65f), u)
                         } else if (mouth != -1f) {
                             robotMouth(o(50f, 65f), u, mouth)
@@ -1065,6 +1073,44 @@ private fun DrawScope.fMouth(center: Offset, u: Float) {
     val gap = 0.6f * u
     paperRoundRect(Color.White, Offset(center.x - toothW - gap / 2f, toothTop), Size(toothW, toothH), CornerRadius(2.4f * u))
     paperRoundRect(Color.White, Offset(center.x + gap / 2f, toothTop), Size(toothW, toothH), CornerRadius(2.4f * u))
+}
+
+/**
+ * test64: the held mouth shapes on Rory's screen face (see [Critter]'s `mouthShape`), in the same
+ * paper pink-lip and white-teeth look as [fMouth], sized to read on a small Rory riding the snake.
+ */
+private fun DrawScope.shapeMouth(center: Offset, u: Float, shape: String) {
+    val lip = Color(0xFFEC7FA0)
+    val dark = Color(0xFF5D1F1F)
+    when (shape) {
+        "f" -> fMouth(center, u)
+        "b", "p", "m" -> {
+            // Lips pressed together: two soft pink lips meeting on a line.
+            val w = 20f * u
+            paperRoundRect(lip, Offset(center.x - w / 2f, center.y - 4.5f * u), Size(w, 5f * u), CornerRadius(2.5f * u))
+            paperRoundRect(lip, Offset(center.x - w / 2f, center.y + 0.2f * u), Size(w, 5f * u), CornerRadius(2.5f * u))
+            drawLine(dark, Offset(center.x - w * 0.42f, center.y), Offset(center.x + w * 0.42f, center.y), 1.2f * u, cap = StrokeCap.Round)
+        }
+        "t", "d", "n", "l" -> {
+            // Open, the tongue tip lifted to just behind the top teeth.
+            val w = 18f * u
+            val h = 13f * u
+            paperOval(lip, Offset(center.x - w / 2f, center.y - h / 2f), Size(w, h))
+            drawOval(dark, Offset(center.x - w * 0.36f, center.y - h * 0.32f), Size(w * 0.72f, h * 0.64f))
+            drawRoundRect(Color.White, Offset(center.x - w * 0.26f, center.y - h * 0.32f), Size(w * 0.52f, h * 0.16f), CornerRadius(1f * u))
+            drawOval(Color(0xFFF48FB1), Offset(center.x - w * 0.18f, center.y - h * 0.18f), Size(w * 0.36f, h * 0.3f))
+        }
+        else -> {
+            // "s": a wide smile with the top and bottom teeth together.
+            val w = 22f * u
+            val h = 9f * u
+            paperRoundRect(lip, Offset(center.x - w / 2f, center.y - h / 2f), Size(w, h), CornerRadius(h / 2f))
+            val tw = w * 0.74f
+            val th = h * 0.56f
+            drawRoundRect(Color.White, Offset(center.x - tw / 2f, center.y - th / 2f), Size(tw, th), CornerRadius(1.6f * u))
+            drawLine(Color(0xFFB0BEC5), Offset(center.x - tw / 2f + 1f * u, center.y), Offset(center.x + tw / 2f - 1f * u, center.y), 0.8f * u)
+        }
+    }
 }
 
 private fun DrawScope.mouth(center: Offset, r: Float, color: Color, mood: Mood) {

@@ -1,0 +1,233 @@
+package com.zeronolidge.speechapp.logic
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** test64: Titan Slither's lanes, bonks, word bursts and missed-question returns. */
+class TitanTest {
+    private fun run(vararg items: Titan.Item, end: Float = 5f, lane: Int = 1) = TitanRun(items.toList(), end, lane)
+
+    private fun TitanRun.go(ms: Long, step: Long = 16): List<TitanRun.Event> {
+        val out = mutableListOf<TitanRun.Event>()
+        var t = 0L
+        while (t < ms) { out += step(step); t += step }
+        return out
+    }
+
+    // ---------------- lanes
+
+    @Test fun threeLanesTapOnly() {
+        val r = run()
+        assertTrue(r.tapLane(0)); assertEquals(0, r.lane)
+        assertTrue(r.tapLane(2)); assertEquals(2, r.lane)
+        assertFalse(r.tapLane(3)); assertFalse(r.tapLane(-1))
+        assertEquals(2, r.lane)
+    }
+
+    @Test fun headGlidesToTheTappedLane() {
+        val r = run()
+        r.tapLane(0)
+        r.step(100)
+        assertTrue(r.laneY < 1f && r.laneY > 0f, "part way after 100 ms: ${r.laneY}")
+        r.go(Titan.GLIDE_MS.toLong() + 50)
+        assertEquals(0f, r.laneY)
+        // Two lanes in one tap: a straight glide, about twice as long.
+        r.tapLane(2)
+        r.go(Titan.GLIDE_MS.toLong())
+        assertTrue(r.laneY in 0.9f..1.1f, "half way: ${r.laneY}")
+        r.go(Titan.GLIDE_MS.toLong() + 50)
+        assertEquals(2f, r.laneY)
+    }
+
+    @Test fun laneCountsOnlyOnceMostlyThere() {
+        val r = run()
+        r.tapLane(2)
+        r.step(85); r.step(85) // half a lane
+        assertNull(r.laneNow())
+        r.go(400)
+        assertEquals(2, r.laneNow())
+    }
+
+    @Test fun lanesAreAThirdOfTheScreenEach() {
+        // The screen's tap bands (TitanArt.laneAt) are exact thirds: each at least 1/3 tall.
+        for (h in listOf(844f, 820f, 740f)) {
+            val band = h / Titan.LANES
+            assertTrue(band >= h / 3f - 0.01f)
+        }
+    }
+
+    // ---------------- obstacles
+
+    @Test fun bonkWobblesAndRestartsFromTheSameSpot() {
+        val log = Titan.Item(1, Titan.Kind.LOG, 1, 1f)
+        val r = run(log)
+        val ev = r.go(8000)
+        val bonk = ev.filterIsInstance<TitanRun.Event.Bonk>().first()
+        assertEquals(1, bonk.bonks)
+        assertTrue(r.dist < 1f, "back before the log: ${r.dist}")
+        assertTrue(r.dist >= 1f - Titan.RESTART_BACK - 0.01f)
+    }
+
+    @Test fun obstacleSinksAsideAfterTwoBonks() {
+        val log = Titan.Item(1, Titan.Kind.VINE, 1, 1f)
+        val r = run(log, end = 2f)
+        val ev = r.go(30000)
+        val bonks = ev.filterIsInstance<TitanRun.Event.Bonk>()
+        assertEquals(2, bonks.size)
+        assertEquals(1, ev.filterIsInstance<TitanRun.Event.Sunk>().size)
+        assertTrue(1 in r.sunk)
+        assertTrue(ev.last() is TitanRun.Event.Done, "the run always gets through")
+    }
+
+    @Test fun otherLaneSlidesPast() {
+        val r = run(Titan.Item(1, Titan.Kind.LILY, 1, 1f), end = 2f)
+        r.tapLane(0)
+        val ev = r.go(15000)
+        assertTrue(ev.none { it is TitanRun.Event.Bonk })
+        assertTrue(ev.last() is TitanRun.Event.Done)
+    }
+
+    @Test fun turtleSwimsOffAndIsNeverHit() {
+        val r = run(Titan.Item(1, Titan.Kind.TURTLE, 1, 1f), end = 2f)
+        val ev = r.go(15000)
+        assertEquals(1, ev.filterIsInstance<TitanRun.Event.TurtleOff>().size)
+        assertTrue(ev.none { it is TitanRun.Event.Bonk })
+    }
+
+    // ---------------- word fish and bursts
+
+    @Test fun fishWaitsForOneTapThenCardThenBurst() {
+        val r = run(Titan.Item(1, Titan.Kind.FISH, 2, 1f, word = 0), end = 3f)
+        val ev = r.go(10000)
+        assertTrue(ev.any { it is TitanRun.Event.FishWaiting })
+        assertEquals(TitanRun.Phase.FISH, r.phase)
+        val d = r.dist
+        r.go(3000)
+        assertEquals(d, r.dist, "the river waits for the tap")
+        assertNull(r.tapCard(), "no card before the fish is caught")
+        assertNotNull(r.tapFish())
+        assertEquals(0, r.cardWord)
+        assertEquals(0f, r.speed)
+        assertNull(r.tapFish(), "one tap catches it")
+        val burst = r.tapCard()
+        assertTrue(burst is TitanRun.Event.Burst && burst.word == 0)
+        assertEquals(Titan.SPEED * Titan.BURST, r.speed)
+        r.go(Titan.BURST_MS + 50)
+        assertEquals(Titan.SPEED, r.speed)
+    }
+
+    @Test fun burstIsNotGradedAndOnlyOncePerCard() {
+        val r = run(Titan.Item(1, Titan.Kind.FISH, 0, 0.5f, word = 3), end = 3f)
+        r.go(5000)
+        r.tapFish()
+        assertNotNull(r.tapCard())
+        assertNull(r.tapCard())
+    }
+
+    @Test fun bonkEndsABurst() {
+        val r = run(Titan.Item(1, Titan.Kind.FISH, 1, 0.5f, word = 0), Titan.Item(2, Titan.Kind.LOG, 1, 1.2f), end = 3f)
+        r.go(5000)
+        r.tapFish(); r.tapCard()
+        val ev = r.go(3000)
+        assertTrue(ev.any { it is TitanRun.Event.Bonk })
+        assertEquals(0L, r.burstLeft)
+    }
+
+    @Test fun wordsInStoryOrderWithMouthShapes() {
+        assertEquals(listOf("big", "tail", "fish", "sss", "swim", "snake", "swamp"), Titan.words.map { it.text })
+        assertEquals(Titan.words.indices.toList(), Titan.beatWords.flatten())
+        val m = Titan.words.associate { it.text to it.mouth }
+        assertEquals("s", m["swim"]); assertEquals("s", m["snake"]); assertEquals("s", m["swamp"]); assertEquals("s", m["sss"])
+        assertEquals("f", m["fish"]); assertEquals("b", m["big"]); assertEquals("t", m["tail"])
+        Titan.words.forEach { assertNotNull(SkillTree.byId(it.node), it.node) }
+        assertEquals(SkillBranch.TALKING, SkillTree.byId("talk:sh")!!.branch)
+        assertEquals(3, Titan.words.first { it.text == "fish" }.level, "fish practises sh at the end")
+        assertNotNull(SkillTree.byId("story:titan"))
+    }
+
+    @Test fun everyCourseCanBeFinishedAndCatchesItsWords() {
+        for (b in Titan.beatWords.indices) {
+            val r = TitanRun(Titan.course(b), Titan.courseEnd(b))
+            val seen = mutableListOf<Int>()
+            var t = 0
+            while (r.phase != TitanRun.Phase.DONE && t < 200000) {
+                r.step(16); t += 16
+                if (r.phase == TitanRun.Phase.FISH) { r.tapFish(); seen += r.cardWord!!; r.tapCard() }
+            }
+            assertEquals(TitanRun.Phase.DONE, r.phase, "beat $b")
+            assertEquals(Titan.beatWords[b], seen)
+        }
+    }
+
+    @Test fun courseObstaclesAreSpacedForRestarts() {
+        for (b in Titan.beatWords.indices) {
+            val obs = Titan.course(b).filter { it.obstacle }.sortedBy { it.at }
+            obs.zipWithNext().forEach { (a, c) -> assertTrue(c.at - a.at > Titan.RESTART_BACK + 2 * Titan.HIT_HALF) }
+        }
+    }
+
+    // ---------------- facts and missed questions
+
+    private fun TitanFlow.throughRun() { runDone(); factDone() }
+
+    @Test fun allRightGoesStraightThrough() {
+        val f = TitanFlow()
+        repeat(4) { b ->
+            assertEquals(TitanFlow.Step.Run(b), f.step)
+            f.throughRun()
+            assertEquals(TitanFlow.Step.Question(b, false), f.step)
+            f.answered(false)
+        }
+        assertEquals(TitanFlow.Step.HowLong, f.step)
+        f.howLongDone()
+        assertEquals(TitanFlow.Step.End, f.step)
+    }
+
+    @Test fun missedQuestionComesBackOneQuestionLater() {
+        val f = TitanFlow()
+        f.throughRun(); f.answered(true) // fact 0 missed
+        assertEquals(TitanFlow.Step.Run(1), f.step, "never the very next thing")
+        f.throughRun(); f.answered(false)
+        assertEquals(TitanFlow.Step.Question(0, true), f.step)
+        f.answered(false)
+        assertEquals(TitanFlow.Step.Run(2), f.step)
+        assertTrue(f.missed.isEmpty())
+    }
+
+    @Test fun missedAgainIsNotAskedAThirdTime() {
+        val f = TitanFlow()
+        f.throughRun(); f.answered(true)
+        f.throughRun(); f.answered(false)
+        assertEquals(TitanFlow.Step.Question(0, true), f.step)
+        f.answered(true)
+        assertEquals(TitanFlow.Step.Run(2), f.step)
+        f.throughRun(); f.answered(false)
+        assertEquals(TitanFlow.Step.Run(3), f.step)
+    }
+
+    @Test fun lastMissedComesBackBeforeHowLong() {
+        val f = TitanFlow()
+        repeat(3) { f.throughRun(); f.answered(false) }
+        f.throughRun(); f.answered(true)
+        assertEquals(TitanFlow.Step.Question(3, true), f.step)
+        f.answered(false)
+        assertEquals(TitanFlow.Step.HowLong, f.step)
+    }
+
+    @Test fun retrySwapsTheRightPicturesSide() {
+        val f = TitanFlow()
+        for (q in 0..3) assertTrue(f.rightOnLeft(q, false) != f.rightOnLeft(q, true))
+        assertTrue(f.rightOnLeft(0, false) != f.rightOnLeft(1, false))
+    }
+
+    @Test fun factsAreFourShortLines() {
+        assertEquals(4, Titan.facts.size)
+        assertTrue(Titan.facts[0].line.contains("40 feet") && Titan.facts[0].line.contains("school bus"))
+        assertEquals("It ate big fish.", Titan.facts[2].line)
+        Titan.facts.forEach { assertTrue(it.right != it.wrong) }
+    }
+}
