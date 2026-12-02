@@ -1114,19 +1114,21 @@ private fun DrawScope.shapeMouth(center: Offset, u: Float, shape: String) {
             paperCircle(dark, 3.8f * u, center)
         }
         else -> {
-            // "s" / "sss": a slight smile with the teeth together -- narrower and gentler than a
-            // wide grin, so it never reads as a grimace, but still clearly not pressed lips,
-            // a relaxed open mouth, or the rounded "w".
-            val w = 15.5f * u
-            val h = 6.4f * u
-            paperOval(lip, Offset(center.x - w / 2f, center.y - h / 2f), Size(w, h))
-            val tw = w * 0.66f
-            val th = h * 0.46f
+            // "s" / "sss": a slight, flat, thin smile with the teeth together. Width is about
+            // 40% of Rory's head (56 units -- the close-up face), so it stays gentler than the
+            // old wide grin and clearly different from the rounder tail oval, pressed lips,
+            // or the rounded "w". Used by sss, snake, and the first shape of swim/swamp.
+            val w = 56f * 0.40f * u
+            val h = 5f * u
+            paperRoundRect(lip, Offset(center.x - w / 2f, center.y - h / 2f), Size(w, h), CornerRadius(h / 2f))
+            val tw = w * 0.80f
+            val th = 2.2f * u
             drawRoundRect(Color.White, Offset(center.x - tw / 2f, center.y - th / 2f), Size(tw, th), CornerRadius(th / 2f))
-            // A shallow smile on the bite line: corners a little higher than the middle.
+            // A nearly-flat bite line with only a hint of a smile, so it reads as a line of
+            // teeth together, not an open oval.
             val smile = Path().apply {
-                moveTo(center.x - tw / 2f + 0.6f * u, center.y - 0.15f * u)
-                quadraticTo(center.x, center.y + 0.85f * u, center.x + tw / 2f - 0.6f * u, center.y - 0.15f * u)
+                moveTo(center.x - tw / 2f + 0.5f * u, center.y - 0.05f * u)
+                quadraticTo(center.x, center.y + 0.45f * u, center.x + tw / 2f - 0.5f * u, center.y - 0.05f * u)
             }
             drawPath(smile, Color(0xFFB0BEC5), style = Stroke(0.7f * u, cap = StrokeCap.Round))
         }
