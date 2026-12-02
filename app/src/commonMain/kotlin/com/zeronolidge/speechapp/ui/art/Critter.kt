@@ -1076,8 +1076,10 @@ private fun DrawScope.fMouth(center: Offset, u: Float) {
 }
 
 /**
- * test64: the held mouth shapes on Rory's screen face (see [Critter]'s `mouthShape`), in the same
- * paper pink-lip and white-teeth look as [fMouth], sized to read on a small Rory riding the snake.
+ * test64: the held mouth shapes on Rory's screen face (see [Critter]'s `mouthShape`). "f" reuses
+ * [fMouth] (top teeth resting on a pink lower lip). The others stay distinct at a glance: pressed
+ * lips, a plain slightly open mouth (no tongue), a pop-open, rounded "w" lips, and a wide sss smile.
+ * Only the mouth changes: his round cyan eyes stay as they are, and there is no blush.
  */
 private fun DrawScope.shapeMouth(center: Offset, u: Float, shape: String) {
     val lip = Color(0xFFEC7FA0)
@@ -1091,21 +1093,32 @@ private fun DrawScope.shapeMouth(center: Offset, u: Float, shape: String) {
             paperRoundRect(lip, Offset(center.x - w / 2f, center.y + 0.2f * u), Size(w, 5f * u), CornerRadius(2.5f * u))
             drawLine(dark, Offset(center.x - w * 0.42f, center.y), Offset(center.x + w * 0.42f, center.y), 1.2f * u, cap = StrokeCap.Round)
         }
-        "t", "d", "n", "l" -> {
-            // Open, the tongue tip lifted to just behind the top teeth.
-            val w = 18f * u
-            val h = 13f * u
+        "t", "d", "n", "l", "relax" -> {
+            // A plain relaxed, slightly open mouth: a dark interior and a thin lip outline.
+            // No tongue (for "t" the tongue tip is behind the top teeth and doesn't show).
+            val w = 16f * u
+            val h = 8f * u
             paperOval(lip, Offset(center.x - w / 2f, center.y - h / 2f), Size(w, h))
-            drawOval(dark, Offset(center.x - w * 0.36f, center.y - h * 0.32f), Size(w * 0.72f, h * 0.64f))
-            drawRoundRect(Color.White, Offset(center.x - w * 0.26f, center.y - h * 0.32f), Size(w * 0.52f, h * 0.16f), CornerRadius(1f * u))
-            drawOval(Color(0xFFF48FB1), Offset(center.x - w * 0.18f, center.y - h * 0.18f), Size(w * 0.36f, h * 0.3f))
+            drawOval(dark, Offset(center.x - w * 0.34f, center.y - h * 0.28f), Size(w * 0.68f, h * 0.56f))
+        }
+        "open" -> {
+            // "big" popping open: the same lip outline, a clearly bigger dark opening.
+            val w = 18f * u
+            val h = 14f * u
+            paperOval(lip, Offset(center.x - w / 2f, center.y - h / 2f), Size(w, h))
+            drawOval(dark, Offset(center.x - w * 0.32f, center.y - h * 0.32f), Size(w * 0.64f, h * 0.64f))
+        }
+        "w" -> {
+            // Rounded, pushed-out lips (the "w" in swim and swamp).
+            paperCircle(lip, 9f * u, center)
+            paperCircle(dark, 3.8f * u, center)
         }
         else -> {
-            // "s": a wide smile with the top and bottom teeth together.
-            val w = 22f * u
+            // "s" / "sss": lips pulled into a wide smile with the teeth together.
+            val w = 24f * u
             val h = 9f * u
             paperRoundRect(lip, Offset(center.x - w / 2f, center.y - h / 2f), Size(w, h), CornerRadius(h / 2f))
-            val tw = w * 0.74f
+            val tw = w * 0.76f
             val th = h * 0.56f
             drawRoundRect(Color.White, Offset(center.x - tw / 2f, center.y - th / 2f), Size(tw, th), CornerRadius(1.6f * u))
             drawLine(Color(0xFFB0BEC5), Offset(center.x - tw / 2f + 1f * u, center.y), Offset(center.x + tw / 2f - 1f * u, center.y), 0.8f * u)

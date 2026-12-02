@@ -123,6 +123,110 @@ object Titan {
     /** Rory says the word once, just the word (its card shows it too). */
     fun modelLine(w: Word): String = w.text
 
+    /**
+     * How long each mouth shape is held on a word card (ms): long enough to read, then the
+     * next shape if the word has one (big pops open; swim/swamp go from the sss teeth to
+     * rounded "w" lips; snake goes from those teeth to a relaxed mouth).
+     */
+    const val MOUTH_HOLD = 1400L
+
+    data class MouthCue(val shape: String, val holdMs: Long = MOUTH_HOLD)
+
+    /** The shapes, in order, for [text] while its card is up. */
+    fun mouthCues(text: String): List<MouthCue> = when (text) {
+        "big" -> listOf(MouthCue("b"), MouthCue("open"))
+        "tail" -> listOf(MouthCue("t", MOUTH_HOLD * 2))
+        "fish" -> listOf(MouthCue("f", MOUTH_HOLD * 2))
+        "sss" -> listOf(MouthCue("s", MOUTH_HOLD * 2))
+        "swim", "swamp" -> listOf(MouthCue("s"), MouthCue("w"))
+        "snake" -> listOf(MouthCue("s"), MouthCue("relax"))
+        else -> listOf(MouthCue(words.first { it.text == text }.mouth, MOUTH_HOLD * 2))
+    }
+
+    /** The shape showing [elapsedMs] after the card appears; the last one is held. */
+    fun mouthAt(text: String, elapsedMs: Long): String {
+        val cues = mouthCues(text)
+        var t = elapsedMs.coerceAtLeast(0L)
+        for (c in cues) {
+            if (t < c.holdMs) return c.shape
+            t -= c.holdMs
+        }
+        return cues.last().shape
+    }
+
+    /** Elapsed time at the middle of cue [index], for a still screenshot of that shape. */
+    fun mouthCueElapsed(text: String, index: Int): Long {
+        val cues = mouthCues(text)
+        val i = index.coerceIn(0, cues.lastIndex)
+        return cues.take(i).sumOf { it.holdMs } + cues[i].holdMs / 2
+    }
+
+    /**
+     * Where the word card, the close-up bubble and the grown-up "got it" go, in screen pixels.
+     * Nothing covers the top-corner buttons, and the three boxes stay off each other and off a
+     * waiting fish's tap (the bubble never sits on the card, so it can't block a tap there).
+     */
+    data class Box(val x: Float, val y: Float, val w: Float, val h: Float) {
+        val right get() = x + w
+        val bottom get() = y + h
+        fun overlaps(o: Box, gap: Float = 0f) =
+            x < o.right + gap && right + gap > o.x && y < o.bottom + gap && bottom + gap > o.y
+        fun shift(dx: Float, dy: Float) = Box(x + dx, y + dy, w, h)
+    }
+
+    data class Hud(val card: Box, val closeup: Box, val gotIt: Box)
+
+    fun hud(
+        sw: Float, sh: Float, bar: Float, corner: Float,
+        cardW: Float, cardH: Float, bubble: Float, gotW: Float, gotH: Float,
+        roryX: Float, headY: Float, headR: Float,
+        fish: Box?,
+    ): Hud {
+        val margin = 8f
+        val pad = 12f
+        fun onScreen(b: Box) = b.x >= margin && b.right <= sw - margin && b.y >= bar && b.bottom <= sh - margin
+        fun inCorner(b: Box, left: Boolean) =
+            b.overlaps(Box(if (left) 0f else sw - corner - pad, 0f, corner + pad, corner + pad), 4f)
+        fun allowed(b: Box, vararg extra: Box) =
+            onScreen(b) && !inCorner(b, true) && !inCorner(b, false) && extra.none { b.overlaps(it, 8f) }
+
+        // The card: beside Rory, under the buttons; below the head if it won't fit above.
+        var cardX = (roryX + 8f).coerceAtMost(sw - cardW - margin)
+        var cardY = headY - headR * 1.25f - 10f - cardH
+        if (cardY < bar) cardY = headY + headR * 1.1f + 10f
+        cardX = cardX.coerceIn(margin, sw - cardW - margin)
+        cardY = cardY.coerceIn(bar, (sh - cardH - gotH - pad * 2).coerceAtLeast(bar))
+        val card = Box(cardX, cardY, cardW, cardH)
+
+        // "got it": small, bottom-right, at least its own box, clear of the fish and the card.
+        var got = Box(sw - gotW - pad, sh - gotH - pad, gotW, gotH)
+        if (fish != null && got.overlaps(fish, 10f) || got.overlaps(card, 10f)) {
+            val up = Box(got.x, (fish?.y ?: card.y) - gotH - pad, gotW, gotH)
+            val left = Box((fish?.x ?: card.x) - gotW - pad, got.y, gotW, gotH)
+            got = listOf(up, left, got.shift(-gotW - pad, 0f), got.shift(0f, -gotH - pad))
+                .firstOrNull { onScreen(it) && !it.overlaps(card, 10f) && (fish == null || !it.overlaps(fish, 10f)) }
+                ?: got.shift(0f, -gotH)
+        }
+
+        // The close-up: beside the card, never on it, never on the buttons or "got it".
+        val cands = listOf(
+            Box(card.x - bubble - 12f, card.y + (cardH - bubble) / 2f, bubble, bubble),
+            Box(card.right + 12f, card.y + (cardH - bubble) / 2f, bubble, bubble),
+            Box(card.x - bubble - 12f, card.y, bubble, bubble),
+            Box(card.right + 12f, card.y, bubble, bubble),
+            Box(card.x, card.bottom + 10f, bubble, bubble),
+            Box(card.right - bubble, card.bottom + 10f, bubble, bubble),
+            Box(card.x, card.y - bubble - 10f, bubble, bubble),
+            Box(card.right - bubble, card.y - bubble - 10f, bubble, bubble),
+            Box(margin + corner + 8f, bar + 8f, bubble, bubble),
+            Box(sw - margin - bubble - corner - 8f, bar + 8f, bubble, bubble),
+            Box(margin + 8f, card.y, bubble, bubble),
+            Box(sw - margin - bubble, (sh - gotH - pad * 2 - bubble).coerceAtLeast(bar), bubble, bubble),
+        )
+        val closeup = cands.firstOrNull { allowed(it, card, got) } ?: cands.first { onScreen(it) && !it.overlaps(card, 4f) }
+        return Hud(card, closeup, got)
+    }
+
     // ---------------------------------------------------------------- the courses
 
     enum class Kind { LOG, LILY, VINE, FISH, TURTLE }

@@ -241,4 +241,53 @@ class TitanTest {
         assertEquals("It ate big fish.", Titan.facts[2].line)
         Titan.facts.forEach { assertTrue(it.right != it.wrong) }
     }
+
+    // ---------------- mouth shapes on the word card
+
+    @Test fun mouthShapesAreDistinctAndHeld() {
+        fun at(word: String, cue: Int) = Titan.mouthAt(word, Titan.mouthCueElapsed(word, cue))
+        assertEquals("b", at("big", 0)); assertEquals("open", at("big", 1))
+        assertEquals("t", at("tail", 0))
+        assertEquals("f", at("fish", 0))
+        assertEquals("s", at("sss", 0))
+        assertEquals("s", at("swim", 0)); assertEquals("w", at("swim", 1))
+        assertEquals("s", at("swamp", 0)); assertEquals("w", at("swamp", 1))
+        assertEquals("s", at("snake", 0)); assertEquals("relax", at("snake", 1))
+        // After the last cue, the last shape is held (it doesn't loop).
+        assertEquals("open", Titan.mouthAt("big", Titan.MOUTH_HOLD * 4))
+        assertEquals("w", Titan.mouthAt("swim", Titan.MOUTH_HOLD * 4))
+        // Each shape is held long enough to read.
+        assertTrue(Titan.MOUTH_HOLD >= 1000L)
+        // The first and second shapes of a two-shape word are different.
+        listOf("big", "swim", "swamp", "snake").forEach { w ->
+            assertTrue(at(w, 0) != at(w, 1), w)
+        }
+    }
+
+    @Test fun hudKeepsTheCloseupOffTheCardAndTheButtons() {
+        // Phone portrait and iPad landscape, as in the screenshot sheet.
+        for ((sw, sh) in listOf(390f to 844f, 1180f to 820f)) {
+            val bar = 80f + 26f
+            val corner = 80f
+            val cardW = minOf(sw * 0.42f, 240f)
+            val cardH = cardW * 0.66f
+            val bubble = minOf(sw, sh) * 0.28f
+            val gotW = 120f
+            val gotH = 48f
+            val fish = Titan.Box(sw * 0.7f, sh * 0.7f, 96f, 96f)
+            val hud = Titan.hud(sw, sh, bar, corner, cardW, cardH, bubble, gotW, gotH, sw * 0.5f, sh * 0.35f, 30f, fish)
+            assertTrue(hud.closeup.y >= bar, "close-up under the buttons $sw")
+            assertTrue(!hud.closeup.overlaps(hud.card, 4f), "close-up on the card $sw")
+            assertTrue(!hud.gotIt.overlaps(hud.card, 4f), "got it on the card $sw")
+            assertTrue(!hud.gotIt.overlaps(fish, 4f), "got it on the fish $sw")
+            assertTrue(!hud.closeup.overlaps(hud.gotIt, 4f), "close-up on got it $sw")
+            assertTrue(hud.gotIt.h >= 48f, "got it at least 48 dp")
+            assertTrue(hud.card.y >= bar && hud.gotIt.bottom <= sh && hud.closeup.right <= sw)
+            // The top-left and top-right corners (home and sound) stay clear.
+            val home = Titan.Box(0f, 0f, corner, corner)
+            val hear = Titan.Box(sw - corner, 0f, corner, corner)
+            assertTrue(!hud.card.overlaps(home) && !hud.closeup.overlaps(home) && !hud.gotIt.overlaps(home))
+            assertTrue(!hud.card.overlaps(hear) && !hud.closeup.overlaps(hear) && !hud.gotIt.overlaps(hear))
+        }
+    }
 }

@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -13,10 +14,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,6 +35,7 @@ import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -87,6 +92,8 @@ object TitanShot {
     var shot: Moment? = null
     /** With CARD or BURST: that word's card (Titan.words index) instead of the first. */
     var word: Int? = null
+    /** With CARD: which mouth cue to freeze (0 = first shape, 1 = the next). */
+    var cue: Int? = null
 }
 
 private typealias Moment = TitanShot.Moment
@@ -197,6 +204,7 @@ private fun RiverRun(g: TitanGeom, beat: Int, startLane: Int, shot: Moment?, onL
     var bursts by remember { mutableIntStateOf(0) }
     var frozen by remember { mutableStateOf(false) }
     var turtleSaid by remember { mutableStateOf(false) }
+    var cardAt by remember { mutableLongStateOf(-1L) }
 
     fun handle(ev: List<TitanRun.Event>, now: Long) {
         ev.forEach { e ->
@@ -219,6 +227,7 @@ private fun RiverRun(g: TitanGeom, beat: Int, startLane: Int, shot: Moment?, onL
         val e = run.tapFish() as? TitanRun.Event.Caught ?: return
         val w = Titan.words[e.item.word]
         lastWord = e.item.word
+        cardAt = 0L
         app.sfx.pop()
         app.stopAll()
         app.rememberInstruction(Titan.modelLine(w) + ". " + Titan.CARD_LINE)
@@ -265,6 +274,7 @@ private fun RiverRun(g: TitanGeom, beat: Int, startLane: Int, shot: Moment?, onL
                 last = now
                 if (!frozen) handle(run.step(dt), now)
                 trail.add(now, run.laneY)
+                if (cardAt == 0L) cardAt = now
                 frame = now
             }
         }
@@ -350,13 +360,19 @@ private fun RiverRun(g: TitanGeom, beat: Int, startLane: Int, shot: Moment?, onL
             animate = !still,
         )
         val card = run.cardWord
+        val mouth = card?.let { wi ->
+            val text = Titan.words[wi].text
+            val elapsed = TitanShot.cue?.let { Titan.mouthCueElapsed(text, it) }
+                ?: if (cardAt > 0L) now - cardAt else 0L
+            Titan.mouthAt(text, elapsed)
+        }
         Critter(
             Species.ROBOT,
             Modifier.size(g.roryW.dp(), g.roryH.dp()).offset { IntOffset((g.roryCx - g.roryW / 2).roundToInt(), (roryBottom() - g.roryH).roundToInt()) },
             RoryColor,
             mood = if (burstK > 0f) Mood.CHEER else Mood.HAPPY,
-            talking = true,
-            mouthShape = card?.let { Titan.words[it].mouth },
+            talking = mouth == null,
+            mouthShape = mouth,
         )
         // The snake's back over their legs, so they sit on it rather than float.
         Canvas(Modifier.fillMaxSize()) {
@@ -383,49 +399,65 @@ private fun RiverRun(g: TitanGeom, beat: Int, startLane: Int, shot: Moment?, onL
                     .pointerInput(f.id) { detectTapGestures { catchFish() } },
             )
         }
-        // The word card, above the snake (beside Rory, never on his face, away from the buttons).
-        card?.let { wi ->
-            val w = Titan.words[wi]
+        // The word card, a close-up of Rory's face (about 3x the riding Rory), and the grown-up
+        // "got it": placed so none of them cover the home or sound buttons, the card stays
+        // tappable, and "got it" stays clear of a fish's tap.
+        if (card != null || lastWord != null) {
+            val bar = with(density) { (CornerButtonSize + 26.dp).toPx() }
+            val corner = with(density) { CornerButtonSize.toPx() }
             val cardW = min(g.w * 0.42f, with(density) { 240.dp.toPx() })
             val cardH = cardW * 0.66f
-            val left = (g.roryCx + g.roryW * 0.55f).coerceAtMost(g.w - cardW - 8f)
-            val headY = g.laneY(run.laneY)
-            var top = headY - g.headR * 1.25f - 10f - cardH
-            val bar = with(density) { (CornerButtonSize + 26.dp).toPx() }
-            if (top < bar) top = headY + g.headR * 1.1f + 10f
-            Box(
-                Modifier.offset { IntOffset(left.roundToInt(), top.roundToInt()) }.size(cardW.dp(), cardH.dp())
-                    .popIn(200 + wi)
-                    .paperCard(Color(0xFFFFF8E1), 20.dp)
-                    .pointerInput(wi) { detectTapGestures { tapCard() } },
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (w.pic.isNotEmpty()) Text(w.pic, fontSize = (cardH * 0.3f).dp().value.sp)
-                    Text(w.text, fontSize = (cardH * (if (w.pic.isEmpty()) 0.42f else 0.26f)).dp().value.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF3E2723))
-                }
+            val bubble = (g.roryHead * 3f * 1.28f).coerceAtMost(min(g.w, g.h) * 0.42f)
+            val gotH = with(density) { 48.dp.toPx() }
+            val gotW = with(density) { 132.dp.toPx() }
+            val fishBox = run.fish?.let { f ->
+                val cx = g.fishWaitX
+                val cy = g.laneY(f.lane.toFloat()) - g.fishW * 0.2f
+                val box = maxOf(g.fishW * 1.8f, with(density) { 96.dp.toPx() })
+                Titan.Box(cx - box / 2, cy - box / 2, box, box)
             }
-        }
-        // Grown-ups: a small "got it" in the bottom right corner for the word just shown.
-        lastWord?.let { wi ->
-            val done = wi in gotIt
-            PaperButton(
-                if (done) Color(0xFFDCDCDC) else Color(0xFFFFF3E0),
-                Modifier.align(Alignment.BottomEnd).padding(12.dp).height(48.dp),
-                corner = 14.dp,
-                enabled = !done,
-                onClick = {
-                    gotIt += wi
-                    val w = Titan.words[wi]
-                    p.skillTry(w.node, right = true)
-                    println("TITAN gotit word=${w.text} node=${w.node} level=${w.level}")
-                },
-            ) {
-                Text(
-                    if (done) "${Titan.words[wi].text} ✓" else "${Titan.words[wi].text}: ${Titan.GOT_IT}",
-                    Modifier.padding(horizontal = 12.dp), fontSize = 15.sp, fontWeight = FontWeight.Bold,
-                    color = if (done) Color(0xFF757575) else Color(0xFF5D4037),
-                )
+            val hud = Titan.hud(
+                g.w, g.h, bar, corner, cardW, cardH, bubble, gotW, gotH,
+                g.roryCx + g.roryW * 0.55f, g.laneY(run.laneY), g.headR, fishBox,
+            )
+            card?.let { wi ->
+                val w = Titan.words[wi]
+                val c = hud.card
+                Box(
+                    Modifier.offset { IntOffset(c.x.roundToInt(), c.y.roundToInt()) }.size(c.w.dp(), c.h.dp())
+                        .popIn(200 + wi)
+                        .paperCard(Color(0xFFFFF8E1), 20.dp)
+                        .pointerInput(wi) { detectTapGestures { tapCard() } },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (w.pic.isNotEmpty()) Text(w.pic, fontSize = (c.h * 0.3f).dp().value.sp)
+                        Text(w.text, fontSize = (c.h * (if (w.pic.isEmpty()) 0.42f else 0.26f)).dp().value.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF3E2723))
+                    }
+                }
+                RoryCloseup(g, mouth, hud.closeup)
+            }
+            lastWord?.let { wi ->
+                val done = wi in gotIt
+                val b = hud.gotIt
+                PaperButton(
+                    if (done) Color(0xFFDCDCDC) else Color(0xFFFFF3E0),
+                    Modifier.offset { IntOffset(b.x.roundToInt(), b.y.roundToInt()) }.size(b.w.dp(), b.h.dp()).heightIn(min = 48.dp),
+                    corner = 14.dp,
+                    enabled = !done,
+                    onClick = {
+                        gotIt += wi
+                        val w = Titan.words[wi]
+                        p.skillTry(w.node, right = true)
+                        println("TITAN gotit word=${w.text} node=${w.node} level=${w.level}")
+                    },
+                ) {
+                    Text(
+                        if (done) "${Titan.words[wi].text} ✓" else "${Titan.words[wi].text}: ${Titan.GOT_IT}",
+                        Modifier.padding(horizontal = 8.dp), fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                        color = if (done) Color(0xFF757575) else Color(0xFF5D4037),
+                    )
+                }
             }
         }
     }
@@ -524,6 +556,45 @@ private fun TitanQuestion(flow: TitanFlow, q: TitanFlow.Step.Question, shot: Mom
                     }
                 }
             }
+        }
+    }
+}
+
+
+/** A paper close-up of Rory's face, about 3× the riding Rory, so the mouth shape is easy to read.
+ * Taps on it do nothing (they must not steer a lane or cover the word card). His eyes stay the
+ * usual round cyan, with no blush. */
+@Composable
+private fun RoryCloseup(g: TitanGeom, mouth: String?, box: Titan.Box) {
+    val density = LocalDensity.current
+    fun Float.dp() = with(density) { this@dp.toDp() }
+    val size = box.w
+    // The baked puppet is 100×155 (art plus ground), the head about 56 of those 100 wide, its
+    // centre near (50, 76) in that space: scale so the head is ~3× the riding face, and shift
+    // it into the middle of the bubble, clipping the body off.
+    val critterW = size * 0.78f / 0.56f
+    val critterH = critterW * 1.4f
+    val headCx = critterW / 2f
+    val headCy = 76f * critterW / 100f
+    val shiftX = with(density) { (size / 2f - headCx).toDp() }
+    val shiftY = with(density) { (size / 2f - headCy).toDp() }
+    Box(
+        Modifier.offset { IntOffset(box.x.roundToInt(), box.y.roundToInt()) }.size(size.dp())
+            .popIn(31)
+            .paperCard(Color(0xFFFFF8E1), circle = true)
+            .clip(CircleShape)
+            .pointerInput(Unit) { detectTapGestures { } },
+    ) {
+        // unbounded: the parent bubble is smaller than the 3× puppet, and must not shrink it.
+        Box(Modifier.matchParentSize().wrapContentSize(unbounded = true, align = Alignment.TopStart)) {
+            Critter(
+                Species.ROBOT,
+                Modifier.size(critterW.dp(), critterH.dp()).offset(x = shiftX, y = shiftY),
+                RoryColor,
+                talking = false,
+                animate = false,
+                mouthShape = mouth,
+            )
         }
     }
 }
