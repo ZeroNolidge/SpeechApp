@@ -145,9 +145,13 @@ object Titan {
         val pattern = listOf(listOf(1, 0, 2), listOf(0, 2, 1), listOf(2, 1, 0), listOf(1, 2, 0))[beat]
         pattern.forEachIndexed { i, lane ->
             out += Item(id++, obs[(i + beat) % 3], lane, x)
-            if (i == 0) out += Item(id++, Kind.TURTLE, (lane + 1) % LANES, x + 0.45f)
+            // A word fish swims in the lane that is neither this obstacle's nor the next one's, so
+            // nothing ever hides it; the turtle takes a lane the fish isn't in.
+            val next = pattern.getOrNull(i + 1) ?: lane
+            val fishLane = (0 until LANES).first { it != lane && it != next }
+            if (i == 0) out += Item(id++, Kind.TURTLE, (0 until LANES).first { it != lane && it != fishLane }, x + 0.45f)
             x += 0.9f
-            ws.getOrNull(i)?.let { w -> out += Item(id++, Kind.FISH, (lane + 2) % LANES, x - 0.2f, w) }
+            ws.getOrNull(i)?.let { w -> out += Item(id++, Kind.FISH, fishLane, x - 0.2f, w) }
         }
         return out
     }

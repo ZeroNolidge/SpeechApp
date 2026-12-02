@@ -163,6 +163,17 @@ class TitanTest {
         }
     }
 
+    @Test fun nothingHidesAWordFish() {
+        for (b in Titan.beatWords.indices) {
+            val c = Titan.course(b)
+            c.filter { it.kind == Titan.Kind.FISH }.forEach { f ->
+                c.filter { it.kind != Titan.Kind.FISH && it.lane == f.lane }.forEach { o ->
+                    assertTrue(kotlin.math.abs(o.at - f.at) > 0.5f, "beat $b: ${o.kind} ${o.at} near fish ${f.at} in lane ${f.lane}")
+                }
+            }
+        }
+    }
+
     @Test fun courseObstaclesAreSpacedForRestarts() {
         for (b in Titan.beatWords.indices) {
             val obs = Titan.course(b).filter { it.obstacle }.sortedBy { it.at }
