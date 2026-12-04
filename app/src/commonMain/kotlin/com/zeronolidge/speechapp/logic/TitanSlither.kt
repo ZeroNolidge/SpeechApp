@@ -1,5 +1,6 @@
 package com.zeronolidge.speechapp.logic
 
+import kotlin.math.max
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -8,10 +9,10 @@ import kotlin.math.roundToInt
  * paper swamp river. Tap-only: the screen is three big lanes, each a full third of its height;
  * a tap anywhere in a lane sends the snake gliding there. Logs, lily pads and vines are in the
  * way (a bonk: the snake wobbles, Bear giggles, the run starts again from just before it; after
- * two bonks the thing sinks aside, so nothing ever blocks him). Turtles swim off before the snake
- * reaches them. Fish carry the word cards: one tap catches a fish (it leaps and swims away, never
- * eaten), its card comes up above the snake, Rory says the word once with its mouth shape, and a
- * tap on the card is a speed burst -- a reward for trying, never pronunciation-gated. A small
+ * two bonks the thing sinks aside, so nothing ever blocks him). Fish carry the word
+ * cards: one tap catches a fish (it leaps and swims away, never eaten), a big picture comes
+ * up, Rory says the word twice, then "Your turn!" and a pause to try. A tap or a sound is a
+ * speed burst -- a reward for trying, never pronunciation-gated. A small
  * grown-up "got it" counts the word on his talking tree. Four story beats, one fact each, each
  * followed by a two-picture question; a missed question comes back once, one question later.
  * The end: "how long was I?" -- the snake laid out beside a school bus of the same length.
@@ -32,19 +33,19 @@ object Titan {
     const val SPEED = 0.17f
     const val BURST = 2.6f
     const val BURST_MS = 1600L
-    /** A lane change: the head glides one lane in this time. */
-    const val GLIDE_MS = 340f
+    /** A lane change: the head glides one lane in this time, ease-in-out. */
+    const val GLIDE_MS = 350f
+    /** Keep obstacles at least this far ahead of the head (screen widths), about one head-width. */
+    const val HEAD_CLEAR = 0.18f
     /** A bonk: how long the wobble lasts, and how far back the run starts again. */
     const val WOBBLE_MS = 900L
-    const val RESTART_BACK = 0.34f
+    const val RESTART_BACK = 0.40f
     /** Bonks before a log, lily pad or vine sinks aside. */
     const val SINK_AFTER = 2
     /** Half the length of the stretch of an obstacle the head can touch. */
     const val HIT_HALF = 0.07f
     /** A word fish waits this far ahead of the head for its tap. */
     const val FISH_WAIT = 0.3f
-    /** Turtles start swimming off when the head is this close. */
-    const val TURTLE_FLEE = 0.5f
 
     /**
      * A word on a fish's card: the talking-tree node a grown-up's "got it" counts it on, the
@@ -72,14 +73,14 @@ object Titan {
 
     val facts = listOf(
         Fact(
-            "Titanoboa was the biggest snake ever found, about 40 feet long, as long as a school bus.",
+            "Titanoboa was the biggest snake ever found. About 40 feet long, as long as a school bus.",
             "🚌 about 40 feet!",
             "Titanoboa was as long as a what?",
             Pic("🚌", "school bus"), Pic("🐈", "cat"),
             "As long as a school bus!",
         ),
         Fact(
-            "It lived in hot, wet swamps, a very long time ago, after the dinosaurs.",
+            "Titanoboa lived in hot, wet swamps. Long, long ago, after the dinosaurs.",
             "🌴 hot, wet swamps",
             "Where did Titanoboa live?",
             Pic("🌴", "hot, wet swamp"), Pic("⛄", "cold snow"),
@@ -108,11 +109,14 @@ object Titan {
 
     const val INTRO = "Hop on, Bear! Tap a lane to steer the snake. Tap a fish to catch a word!"
     const val FISH_LINE = "A fish with a word! Tap the fish."
-    const val CARD_LINE = "Say it, then tap the card!"
+    const val YOUR_TURN = "Your turn!"
+    /** How long he waits after "Your turn!" for a try, then he models the word once more. */
+    const val TURN_WAIT_MS = 4000L
+    /** A breath between the short sentences of a fact. */
+    const val FACT_GAP_MS = 500L
     val BURST_LINES = listOf("You tried it! Zoom!", "Nice trying! Zoom!")
     const val BONK_LINE = "Bonk! Hee hee, Bear giggled. Let's go again!"
     const val SINK_LINE = "It sank out of the way!"
-    const val TURTLE_LINE = "Bye, turtle!"
     const val RIGHT_LINE = "You remembered!"
     const val TRY_AGAIN = "Try again!"
     const val HOW_LONG_ASK = "How long was Titanoboa? Tap the bus!"
@@ -120,8 +124,14 @@ object Titan {
     const val END_LINE = "We rode the whole swamp river! You steered and tried every word."
     const val GOT_IT = "got it"
 
-    /** Rory says the word once, just the word (its card shows it too). */
+    /** Rory says the word itself (the picture is the cue; the letters are decoration). */
     fun modelLine(w: Word): String = w.text
+
+    /** Smoothstep: slow at the start and end of a lane change (t in 0..1). */
+    fun easeInOut(t: Float): Float {
+        val x = t.coerceIn(0f, 1f)
+        return x * x * (3f - 2f * x)
+    }
 
     /**
      * How long each mouth shape is held on a word card (ms): long enough to read, then the
@@ -228,7 +238,7 @@ object Titan {
 
     // ---------------------------------------------------------------- the courses
 
-    enum class Kind { LOG, LILY, VINE, FISH, TURTLE }
+    enum class Kind { LOG, LILY, VINE, FISH }
 
     data class Item(val id: Int, val kind: Kind, val lane: Int, val at: Float, val word: Int = -1) {
         val obstacle get() = kind == Kind.LOG || kind == Kind.LILY || kind == Kind.VINE
@@ -236,23 +246,23 @@ object Titan {
 
     /**
      * Beat [beat]'s stretch of river: obstacles in every lane in turn (never two at once, a
-     * clear lane always beside them), a turtle, and the beat's word fish. Spaced so a restart
-     * (RESTART_BACK) never lands on another obstacle.
+     * clear lane always beside them) and the beat's word fish. Spaced so a restart
+     * (RESTART_BACK) never lands on another obstacle, and the first obstacle starts
+     * well ahead of the head.
      */
     fun course(beat: Int): List<Item> {
         val ws = beatWords[beat]
         val obs = listOf(Kind.LOG, Kind.LILY, Kind.VINE)
         val out = mutableListOf<Item>()
         var id = beat * 100
-        var x = 0.9f
+        var x = max(0.9f, HEAD_CLEAR + HIT_HALF + 0.55f)
         val pattern = listOf(listOf(1, 0, 2), listOf(0, 2, 1), listOf(2, 1, 0), listOf(1, 2, 0))[beat]
         pattern.forEachIndexed { i, lane ->
             out += Item(id++, obs[(i + beat) % 3], lane, x)
             // A word fish swims in the lane that is neither this obstacle's nor the next one's, so
-            // nothing ever hides it; the turtle takes a lane the fish isn't in.
+            // nothing ever hides it.
             val next = pattern.getOrNull(i + 1) ?: lane
             val fishLane = (0 until LANES).first { it != lane && it != next }
-            if (i == 0) out += Item(id++, Kind.TURTLE, (0 until LANES).first { it != lane && it != fishLane }, x + 0.45f)
             x += 0.9f
             ws.getOrNull(i)?.let { w -> out += Item(id++, Kind.FISH, fishLane, x - 0.2f, w) }
         }
@@ -275,7 +285,7 @@ class TitanRun(val items: List<Titan.Item>, val end: Float, startLane: Int = 1) 
         data class FishWaiting(val item: Titan.Item) : Event
         data class Caught(val item: Titan.Item) : Event
         data class Burst(val word: Int) : Event
-        data class TurtleOff(val item: Titan.Item) : Event
+        data class Passed(val word: Int) : Event
         data object Done : Event
     }
 
@@ -297,8 +307,6 @@ class TitanRun(val items: List<Titan.Item>, val end: Float, startLane: Int = 1) 
     val bonks = mutableMapOf<Int, Int>()
     /** Obstacles that sank aside, with the time since (ms) for the sinking. */
     val sunk = mutableMapOf<Int, Long>()
-    /** Turtles swimming off, with the time since. */
-    val turtlesOff = mutableMapOf<Int, Long>()
     /** Fish caught, with the time since (the leap and swim away). */
     val caught = mutableMapOf<Int, Long>()
     /** The fish waiting for its tap, or whose card is up. */
@@ -313,10 +321,19 @@ class TitanRun(val items: List<Titan.Item>, val end: Float, startLane: Int = 1) 
         else -> Titan.SPEED
     }
 
+    private var glideFrom = startLane.toFloat()
+    private var glideFor = 0f
+    private var glideAge = 0f
+
     /** A tap in lane [l] (any lane, any time the run is going: also while a fish waits). */
     fun tapLane(l: Int): Boolean {
         if (phase == Phase.DONE || l !in 0 until Titan.LANES) return false
+        if (l == lane && glideFor <= 0f) return true
+        glideFrom = laneY
         lane = l
+        val span = abs(lane - glideFrom).coerceAtLeast(1f)
+        glideFor = Titan.GLIDE_MS * span
+        glideAge = 0f
         return true
     }
 
@@ -329,7 +346,7 @@ class TitanRun(val items: List<Titan.Item>, val end: Float, startLane: Int = 1) 
         return Event.Caught(f)
     }
 
-    /** A tap on the word card: the burst, whatever he said (it rewards trying). */
+    /** A try (a tap or a sound) on the word card: the ungraded speed burst, a reward for trying. */
     fun tapCard(): Event? {
         if (phase != Phase.CARD) return null
         val w = fish?.word ?: return null
@@ -337,6 +354,15 @@ class TitanRun(val items: List<Titan.Item>, val end: Float, startLane: Int = 1) 
         phase = Phase.RUN
         burstLeft = Titan.BURST_MS
         return Event.Burst(w)
+    }
+
+    /** No try after the wait: he has modelled the word again, and the run goes on with no penalty. */
+    fun passOn(): Event? {
+        if (phase != Phase.CARD) return null
+        val w = fish?.word ?: return null
+        fish = null
+        phase = Phase.RUN
+        return Event.Passed(w)
     }
 
     /** The lane the head counts as being in (for bonks): the nearest, once it is mostly there. */
@@ -350,11 +376,13 @@ class TitanRun(val items: List<Titan.Item>, val end: Float, startLane: Int = 1) 
         if (phase == Phase.DONE) return out
         val dt = dtMs.coerceIn(0L, 100L)
         // The glide between lanes (also while paused, so a tap always visibly does something).
-        val toGo = lane - laneY
-        val move = dt / Titan.GLIDE_MS
-        laneY = if (abs(toGo) <= move) lane.toFloat() else laneY + move * (if (toGo > 0) 1f else -1f)
+        if (glideFor > 0f) {
+            glideAge += dt
+            val t = (glideAge / glideFor).coerceIn(0f, 1f)
+            laneY = glideFrom + (lane - glideFrom) * Titan.easeInOut(t)
+            if (t >= 1f) { laneY = lane.toFloat(); glideFor = 0f }
+        }
         sunk.keys.toList().forEach { sunk[it] = sunk[it]!! + dt }
-        turtlesOff.keys.toList().forEach { turtlesOff[it] = turtlesOff[it]!! + dt }
         caught.keys.toList().forEach { caught[it] = caught[it]!! + dt }
         if (wobbleLeft > 0) {
             wobbleLeft = (wobbleLeft - dt).coerceAtLeast(0)
@@ -370,7 +398,7 @@ class TitanRun(val items: List<Titan.Item>, val end: Float, startLane: Int = 1) 
             when {
                 it.obstacle && it.id !in sunk -> {
                     // The head reached it (it.at is its middle) in its lane.
-                    if (dist >= it.at - Titan.HIT_HALF && before <= it.at + Titan.HIT_HALF) {
+                    if (dist >= it.at - Titan.HIT_HALF - Titan.HEAD_CLEAR && before <= it.at + Titan.HIT_HALF) {
                         if (laneNow() == it.lane) {
                             val n = (bonks[it.id] ?: 0) + 1
                             bonks[it.id] = n
@@ -385,10 +413,6 @@ class TitanRun(val items: List<Titan.Item>, val end: Float, startLane: Int = 1) 
                             return out
                         }
                     }
-                }
-                it.kind == Titan.Kind.TURTLE && it.id !in turtlesOff && ahead < Titan.TURTLE_FLEE -> {
-                    turtlesOff[it.id] = 0L
-                    out += Event.TurtleOff(it)
                 }
                 it.kind == Titan.Kind.FISH && it.id !in caught && ahead <= Titan.FISH_WAIT -> {
                     dist = it.at - Titan.FISH_WAIT

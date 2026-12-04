@@ -43,6 +43,30 @@ class TitanTest {
         assertEquals(2f, r.laneY)
     }
 
+    @Test fun laneGlideEasesInAndOut() {
+        val r = run()
+        r.tapLane(2) // one lane, 350 ms
+        r.step(50)
+        val early = r.laneY
+        val linear = 1f + 50f / Titan.GLIDE_MS
+        assertTrue(early < linear, "eases in: $early vs linear $linear")
+        assertTrue(early > 1f)
+        r.go(Titan.GLIDE_MS.toLong() + 50)
+        assertEquals(2f, r.laneY)
+        assertEquals(1f, Titan.easeInOut(1f))
+        assertEquals(0f, Titan.easeInOut(0f))
+        assertEquals(0.5f, Titan.easeInOut(0.5f), 0.0001f)
+        // Midway in time is halfway in distance (smoothstep is symmetric).
+        assertTrue(Titan.easeInOut(0.2f) < 0.2f)
+        assertTrue(Titan.easeInOut(0.8f) > 0.8f)
+    }
+
+    @Test fun noTurtleItemsOnTheCourse() {
+        for (b in Titan.beatWords.indices) {
+            assertTrue(Titan.course(b).none { it.kind.name == "TURTLE" })
+        }
+    }
+
     @Test fun laneCountsOnlyOnceMostlyThere() {
         val r = run()
         r.tapLane(2)
@@ -91,11 +115,19 @@ class TitanTest {
         assertTrue(ev.last() is TitanRun.Event.Done)
     }
 
-    @Test fun turtleSwimsOffAndIsNeverHit() {
-        val r = run(Titan.Item(1, Titan.Kind.TURTLE, 1, 1f), end = 2f)
-        val ev = r.go(15000)
-        assertEquals(1, ev.filterIsInstance<TitanRun.Event.TurtleOff>().size)
-        assertTrue(ev.none { it is TitanRun.Event.Bonk })
+    @Test fun obstacleStaysAHeadWidthAheadOfTheHead() {
+        val log = Titan.Item(1, Titan.Kind.LOG, 1, 1f)
+        val r = run(log, end = 2f)
+        var closest = 99f
+        var t = 0L
+        while (r.phase != TitanRun.Phase.DONE && t < 20000) {
+            r.step(16); t += 16
+            if (1 !in r.sunk) closest = minOf(closest, log.at - r.dist)
+            if (r.wobbleLeft > 0) break
+        }
+        // At the first bonk, the log's centre is still at least HIT_HALF + HEAD_CLEAR ahead.
+        assertTrue(closest >= Titan.HIT_HALF + Titan.HEAD_CLEAR - 0.02f, "closest $closest")
+        assertTrue(r.dist <= log.at - Titan.HIT_HALF - Titan.HEAD_CLEAR + 0.02f)
     }
 
     // ---------------- word fish and bursts
@@ -117,6 +149,19 @@ class TitanTest {
         assertTrue(burst is TitanRun.Event.Burst && burst.word == 0)
         assertEquals(Titan.SPEED * Titan.BURST, r.speed)
         r.go(Titan.BURST_MS + 50)
+        assertEquals(Titan.SPEED, r.speed)
+    }
+
+    @Test fun noTryMovesOnWithNoPenalty() {
+        val r = run(Titan.Item(1, Titan.Kind.FISH, 2, 1f, word = 0), end = 3f)
+        r.go(10000)
+        r.tapFish()
+        assertEquals(TitanRun.Phase.CARD, r.phase)
+        val d = r.dist
+        assertNotNull(r.passOn())
+        assertEquals(TitanRun.Phase.RUN, r.phase)
+        assertEquals(d, r.dist)
+        assertEquals(0L, r.burstLeft)
         assertEquals(Titan.SPEED, r.speed)
     }
 
@@ -177,6 +222,7 @@ class TitanTest {
     @Test fun courseObstaclesAreSpacedForRestarts() {
         for (b in Titan.beatWords.indices) {
             val obs = Titan.course(b).filter { it.obstacle }.sortedBy { it.at }
+            assertTrue(obs.first().at >= Titan.HEAD_CLEAR + Titan.HIT_HALF, "first obstacle too close on beat $b")
             obs.zipWithNext().forEach { (a, c) -> assertTrue(c.at - a.at > Titan.RESTART_BACK + 2 * Titan.HIT_HALF) }
         }
     }

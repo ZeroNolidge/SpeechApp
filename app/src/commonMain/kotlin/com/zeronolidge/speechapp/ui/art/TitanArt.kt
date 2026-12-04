@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import com.zeronolidge.speechapp.logic.Titan
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -127,21 +128,34 @@ fun DrawScope.titanSnake(g: TitanGeom, centerY: (Float) -> Float, wobble: Float,
     val step = 6f
     val xs = generateSequence(-g.w * 0.12f) { it + step }.takeWhile { it < g.headX }.toList() + g.headX
     fun rAt(x: Float) = g.bodyR(g.headX - x)
-    val top = Path()
-    val bottom = mutableListOf<Offset>()
+    // Offset along the spine's normal so a steep lane-change still has a thick rounded tube
+    // (a vertical Y-only offset collapsed to a thin line on a tight bend).
+    val tops = Array(xs.size) { Offset.Zero }
+    val bottom = Array(xs.size) { Offset.Zero }
     xs.forEachIndexed { i, x ->
         val y = centerY(x)
         val r = rAt(x)
-        if (i == 0) top.moveTo(x, y - r) else top.lineTo(x, y - r)
-        bottom += Offset(x, y + r)
+        val x0 = xs[(i - 1).coerceAtLeast(0)]
+        val x1 = xs[(i + 1).coerceAtMost(xs.lastIndex)]
+        val dx = x1 - x0
+        val dy = centerY(x1) - centerY(x0)
+        val len = hypot(dx, dy).coerceAtLeast(0.001f)
+        // Clockwise normal of the +x spine: (0, -1) on a flat stretch, so "top" is screen-up.
+        val nx = dy / len
+        val ny = -dx / len
+        tops[i] = Offset(x + nx * r, y + ny * r)
+        bottom[i] = Offset(x - nx * r, y - ny * r)
     }
+    val top = Path()
+    tops.forEachIndexed { i, p -> if (i == 0) top.moveTo(p.x, p.y) else top.lineTo(p.x, p.y) }
     val body = Path().apply {
         addPath(top)
-        // Rounded neck into the head.
+        // Rounded neck into the head, using the last normal so the tube meets the oval.
         val hy = centerY(g.headX)
-        lineTo(g.headX + g.r * 0.4f, hy - g.r * 0.92f)
+        val neck = tops.last() - Offset(g.headX, hy)
+        lineTo(g.headX + g.r * 0.4f + neck.x * 0.2f, hy - g.r * 0.92f)
         lineTo(g.headX + g.r * 0.4f, hy + g.r * 0.92f)
-        bottom.asReversed().forEach { lineTo(it.x, it.y) }
+        bottom.reversed().forEach { lineTo(it.x, it.y) }
         close()
     }
     val only = bodyOnlyFrom != null && bodyOnlyTo != null
@@ -153,11 +167,14 @@ fun DrawScope.titanSnake(g: TitanGeom, centerY: (Float) -> Float, wobble: Float,
     drawPath(body, SnakeGreen)
     // Back stripe (darker) and belly (lighter).
     val belly = Path()
-    xs.forEachIndexed { i, x ->
-        val y = centerY(x) + rAt(x) * 0.38f
-        if (i == 0) belly.moveTo(x, y) else belly.lineTo(x, y)
+    xs.forEachIndexed { i, _ ->
+        val midX = (tops[i].x + bottom[i].x) * 0.5f
+        val midY = (tops[i].y + bottom[i].y) * 0.5f
+        val bx = midX + (bottom[i].x - midX) * 0.38f
+        val by = midY + (bottom[i].y - midY) * 0.38f
+        if (i == 0) belly.moveTo(bx, by) else belly.lineTo(bx, by)
     }
-    bottom.asReversed().forEach { belly.lineTo(it.x, it.y) }
+    bottom.reversed().forEach { belly.lineTo(it.x, it.y) }
     belly.close()
     drawPath(belly, SnakeBelly)
     // Light spots, fixed on the body (they ride along with it).
@@ -174,17 +191,23 @@ fun DrawScope.titanSnake(g: TitanGeom, centerY: (Float) -> Float, wobble: Float,
     }
     // The water line: its lower third under the river.
     val sub = Path()
-    xs.forEachIndexed { i, x ->
-        val y = centerY(x) + rAt(x) * 0.42f
-        if (i == 0) sub.moveTo(x, y) else sub.lineTo(x, y)
+    xs.forEachIndexed { i, _ ->
+        val midX = (tops[i].x + bottom[i].x) * 0.5f
+        val midY = (tops[i].y + bottom[i].y) * 0.5f
+        val sx = midX + (bottom[i].x - midX) * 0.42f
+        val sy = midY + (bottom[i].y - midY) * 0.42f
+        if (i == 0) sub.moveTo(sx, sy) else sub.lineTo(sx, sy)
     }
-    bottom.asReversed().forEach { sub.lineTo(it.x, it.y + 3f) }
+    bottom.reversed().forEach { sub.lineTo(it.x, it.y + 3f) }
     sub.close()
     drawPath(sub, Water.copy(alpha = 0.62f))
-    xs.forEachIndexed { i, x ->
+    xs.forEachIndexed { i, _ ->
         if (i % 5 == 0) {
-            val y = centerY(x) + rAt(x) * 0.42f
-            drawLine(Color(0xAAFFFFFF), Offset(x - 5f, y), Offset(x + 5f, y + 1.5f * sin(t * 3f + i)), 2.5f, cap = StrokeCap.Round)
+            val midX = (tops[i].x + bottom[i].x) * 0.5f
+            val midY = (tops[i].y + bottom[i].y) * 0.5f
+            val sx = midX + (bottom[i].x - midX) * 0.42f
+            val sy = midY + (bottom[i].y - midY) * 0.42f
+            drawLine(Color(0xAAFFFFFF), Offset(sx - 5f, sy), Offset(sx + 5f, sy + 1.5f * sin(t * 3f + i)), 2.5f, cap = StrokeCap.Round)
         }
     }
     if (only) return
@@ -309,24 +332,6 @@ fun DrawScope.titanFish(c: Offset, g: TitanGeom, t: Float, jump: Float) {
     }
 }
 
-/** A turtle paddling on the water; [off] 0..1 as it swims away and dives under. */
-fun DrawScope.titanTurtle(c: Offset, g: TitanGeom, t: Float, off: Float) {
-    val sw = g.band * 0.32f
-    val sh = sw * 0.55f
-    val y = c.y + off * g.band * 0.12f
-    val a = (1f - off).coerceIn(0f, 1f)
-    if (a <= 0f) return
-    val paddle = sin(t * (if (off > 0f) 12f else 4f)) * 4f
-    drawOval(Color(0xFF9CCC65).copy(alpha = a), Offset(c.x + sw * 0.38f, y - sh * 0.35f + paddle * 0.3f), Size(sw * 0.3f, sh * 0.42f))
-    drawCircle(Color(0xFF263238).copy(alpha = a), sh * 0.06f, Offset(c.x + sw * 0.58f, y - sh * 0.2f))
-    drawOval(Color(0xFF9CCC65).copy(alpha = a), Offset(c.x - sw * 0.42f + paddle, y), Size(sw * 0.24f, sh * 0.2f))
-    drawOval(Color(0xFF9CCC65).copy(alpha = a), Offset(c.x + sw * 0.2f - paddle, y), Size(sw * 0.24f, sh * 0.2f))
-    drawArc(Color(0xFF558B2F).copy(alpha = a), 180f, 180f, true, Offset(c.x - sw / 2, y - sh), Size(sw, sh * 2f))
-    drawArc(Color(0xFF8BC34A).copy(alpha = a), 180f, 180f, true, Offset(c.x - sw * 0.3f, y - sh * 0.75f), Size(sw * 0.6f, sh * 1.2f))
-    drawRect(Water.copy(alpha = 0.55f * a), Offset(c.x - sw * 0.6f, y + sh * 0.05f), Size(sw * 1.4f, sh * 0.35f))
-    drawLine(Color(0xCCFFFFFF).copy(alpha = a), Offset(c.x - sw * 0.6f, y + sh * 0.05f), Offset(c.x + sw * 0.8f, y + sh * 0.05f), 3f, cap = StrokeCap.Round)
-}
-
 /** Speed lines and spray behind the snake during a burst ([k] 0..1 strength). */
 fun DrawScope.titanBurst(g: TitanGeom, centerY: (Float) -> Float, k: Float, t: Float) {
     if (k <= 0f) return
@@ -391,4 +396,123 @@ fun DrawScope.titanLaidOut(left: Float, y: Float, len: Float) {
     drawCircle(Color.White, r * 0.45f, Offset(hx + r * 0.1f, y - r * 0.4f))
     drawCircle(Color(0xFF263238), r * 0.24f, Offset(hx + r * 0.2f, y - r * 0.38f))
     drawArc(Color(0xFF2E5E28), 20f, 120f, false, Offset(hx - r * 0.1f, y - r * 0.1f), Size(r * 1.1f, r * 0.7f), style = Stroke(r * 0.12f, cap = StrokeCap.Round))
+}
+
+
+/**
+ * The big picture on a word card: each drawing cues exactly one word (the letters are optional
+ * decoration, never the thing a toddler has to read).
+ */
+fun DrawScope.titanWordPic(word: String, box: Offset, w: Float, h: Float) {
+    val c = Offset(box.x + w / 2f, box.y + h / 2f)
+    when (word) {
+        "big" -> {
+            // One big fish next to a tiny fish (the cue is "big", not a snake).
+            fun fish(at: Offset, fw: Float, color: Color) {
+                val fh = fw * 0.5f
+                val tail = Path().apply {
+                    moveTo(at.x - fw * 0.38f, at.y)
+                    lineTo(at.x - fw * 0.66f, at.y - fh * 0.42f)
+                    lineTo(at.x - fw * 0.66f, at.y + fh * 0.42f)
+                    close()
+                }
+                paperPath(tail, color)
+                paperOval(color, Offset(at.x - fw / 2, at.y - fh / 2), Size(fw, fh))
+                drawCircle(Color.White, fh * 0.14f, Offset(at.x + fw * 0.22f, at.y - fh * 0.08f))
+                drawCircle(Color(0xFF263238), fh * 0.08f, Offset(at.x + fw * 0.24f, at.y - fh * 0.08f))
+            }
+            fish(Offset(c.x - w * 0.12f, c.y), w * 0.62f, Color(0xFFFFA65C))
+            fish(Offset(c.x + w * 0.32f, c.y + h * 0.16f), w * 0.22f, Color(0xFFFFCC80))
+        }
+        "tail" -> {
+            // The snake's tail, glowing.
+            val tail = Path().apply {
+                moveTo(box.x + w * 0.12f, c.y + h * 0.08f)
+                quadraticTo(c.x, box.y + h * 0.12f, box.x + w * 0.88f, c.y)
+                quadraticTo(c.x + w * 0.05f, c.y + h * 0.28f, box.x + w * 0.12f, c.y + h * 0.08f)
+                close()
+            }
+            drawPath(tail, Color(0x88FFF59D), style = Stroke(h * 0.28f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            paperPath(tail, Color(0xFF5DAE4B))
+            drawCircle(Color(0x66FFF59D), h * 0.22f, Offset(box.x + w * 0.88f, c.y))
+            drawCircle(Color(0xFFFFF59D), h * 0.12f, Offset(box.x + w * 0.88f, c.y))
+        }
+        "sss" -> {
+            // A hissing snake (the sound, not the whole word "snake").
+            val body = Path().apply {
+                moveTo(box.x + w * 0.12f, c.y + h * 0.18f)
+                quadraticTo(c.x - w * 0.1f, box.y + h * 0.15f, c.x + w * 0.05f, c.y)
+                quadraticTo(c.x + w * 0.22f, c.y + h * 0.22f, box.x + w * 0.7f, c.y - h * 0.05f)
+            }
+            drawPath(body, Color(0xFF5DAE4B), style = Stroke(h * 0.14f, cap = StrokeCap.Round))
+            paperOval(Color(0xFF5DAE4B), Offset(box.x + w * 0.62f, c.y - h * 0.28f), Size(h * 0.42f, h * 0.36f))
+            drawCircle(Color.White, h * 0.06f, Offset(box.x + w * 0.82f, c.y - h * 0.12f))
+            drawCircle(Color(0xFF263238), h * 0.035f, Offset(box.x + w * 0.84f, c.y - h * 0.12f))
+            // hiss lines
+            for (i in 0..2) {
+                val y = c.y - h * 0.28f + i * h * 0.1f
+                drawLine(Color(0xFF8D6E63), Offset(box.x + w * 0.88f, y), Offset(box.x + w * 0.98f, y - h * 0.04f), 3f, cap = StrokeCap.Round)
+            }
+        }
+        "fish" -> {
+            val fw = w * 0.7f
+            val fh = fw * 0.5f
+            val at = c
+            val tail = Path().apply {
+                moveTo(at.x - fw * 0.38f, at.y)
+                lineTo(at.x - fw * 0.66f, at.y - fh * 0.42f)
+                lineTo(at.x - fw * 0.66f, at.y + fh * 0.42f)
+                close()
+            }
+            paperPath(tail, Color(0xFFFF8A3D))
+            paperOval(Color(0xFFFFA65C), Offset(at.x - fw / 2, at.y - fh / 2), Size(fw, fh))
+            drawCircle(Color.White, fh * 0.16f, Offset(at.x + fw * 0.26f, at.y - fh * 0.1f))
+            drawCircle(Color(0xFF263238), fh * 0.09f, Offset(at.x + fw * 0.28f, at.y - fh * 0.1f))
+        }
+        "swim" -> {
+            // A fish mid-stroke, with water motion lines (the cue is the action).
+            val fw = w * 0.55f
+            val fh = fw * 0.5f
+            val at = Offset(c.x + w * 0.06f, c.y)
+            val tail = Path().apply {
+                moveTo(at.x - fw * 0.38f, at.y)
+                lineTo(at.x - fw * 0.66f, at.y - fh * 0.42f)
+                lineTo(at.x - fw * 0.66f, at.y + fh * 0.42f)
+                close()
+            }
+            paperPath(tail, Color(0xFF42A5F5))
+            paperOval(Color(0xFF64B5F6), Offset(at.x - fw / 2, at.y - fh / 2), Size(fw, fh))
+            drawCircle(Color.White, fh * 0.14f, Offset(at.x + fw * 0.22f, at.y - fh * 0.08f))
+            drawCircle(Color(0xFF263238), fh * 0.08f, Offset(at.x + fw * 0.24f, at.y - fh * 0.08f))
+            for (i in 0..3) {
+                val x = box.x + w * 0.08f + i * w * 0.08f
+                val y = c.y - h * 0.18f + (i % 2) * h * 0.1f
+                drawLine(Color(0xFF90CAF9), Offset(x, y), Offset(x + w * 0.12f, y), 4f, cap = StrokeCap.Round)
+            }
+        }
+        "snake" -> {
+            // A whole coiled snake (not just a hiss or a tail).
+            val coil = Path().apply {
+                moveTo(box.x + w * 0.2f, c.y + h * 0.2f)
+                quadraticTo(box.x + w * 0.1f, c.y - h * 0.05f, c.x, c.y - h * 0.05f)
+                quadraticTo(box.x + w * 0.85f, c.y - h * 0.05f, box.x + w * 0.8f, c.y + h * 0.15f)
+                quadraticTo(c.x, c.y + h * 0.32f, box.x + w * 0.28f, c.y + h * 0.12f)
+            }
+            drawPath(coil, Color(0xFF5DAE4B), style = Stroke(h * 0.13f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            paperOval(Color(0xFF5DAE4B), Offset(box.x + w * 0.16f, c.y - h * 0.02f), Size(h * 0.32f, h * 0.28f))
+            drawCircle(Color.White, h * 0.05f, Offset(box.x + w * 0.26f, c.y + h * 0.06f))
+            drawCircle(Color(0xFF263238), h * 0.03f, Offset(box.x + w * 0.27f, c.y + h * 0.06f))
+        }
+        "swamp" -> {
+            // Wet trees and water, no snake.
+            drawRect(Color(0xFF5EB3C9), Offset(box.x + w * 0.06f, c.y + h * 0.08f), Size(w * 0.88f, h * 0.32f))
+            drawLine(Color(0xCCFFFFFF), Offset(box.x + w * 0.08f, c.y + h * 0.08f), Offset(box.x + w * 0.92f, c.y + h * 0.08f), 3f, cap = StrokeCap.Round)
+            for (i in 0..2) {
+                val x = box.x + w * (0.22f + i * 0.26f)
+                drawLine(Color(0xFF6D4C41), Offset(x, c.y + h * 0.12f), Offset(x, box.y + h * 0.18f), 5f, cap = StrokeCap.Round)
+                paperOval(Color(0xFF558B2F), Offset(x - w * 0.1f, box.y + h * 0.12f), Size(w * 0.2f, h * 0.22f))
+            }
+        }
+        else -> {}
+    }
 }
