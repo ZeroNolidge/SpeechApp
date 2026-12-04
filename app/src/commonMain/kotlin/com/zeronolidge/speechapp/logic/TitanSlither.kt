@@ -34,7 +34,7 @@ object Titan {
     const val BURST = 2.6f
     const val BURST_MS = 1600L
     /** A lane change: the head glides one lane in this time, ease-in-out. */
-    const val GLIDE_MS = 350f
+    const val GLIDE_MS = 600f
     /** Keep obstacles at least this far ahead of the head (screen widths), about one head-width. */
     const val HEAD_CLEAR = 0.18f
     /** A bonk: how long the wobble lasts, and how far back the run starts again. */
@@ -107,16 +107,19 @@ object Titan {
 
     // ---------------------------------------------------------------- what Rory says
 
-    const val INTRO = "Hop on, Bear! Tap a lane to steer the snake. Tap a fish to catch a word!"
-    const val FISH_LINE = "A fish with a word! Tap the fish."
+    const val INTRO = "Tap a lane to steer the snake. Tap a fish to catch a word!"
+    const val FISH_LINE = "Tap the fish."
+    /** Intro plays on this many visits; after that the start is silent. */
+    const val INTRO_RUNS = 2
+    /** "Tap the fish." only for this many fish in each visit. */
+    const val FISH_HINTS = 2
     const val YOUR_TURN = "Your turn!"
     /** How long he waits after "Your turn!" for a try, then he models the word once more. */
     const val TURN_WAIT_MS = 4000L
     /** A breath between the short sentences of a fact. */
     const val FACT_GAP_MS = 500L
     val BURST_LINES = listOf("You tried it! Zoom!", "Nice trying! Zoom!")
-    const val BONK_LINE = "Bonk! Hee hee, Bear giggled. Let's go again!"
-    const val SINK_LINE = "It sank out of the way!"
+    const val BONK_LINE = "Bonk!"
     const val RIGHT_LINE = "You remembered!"
     const val TRY_AGAIN = "Try again!"
     const val HOW_LONG_ASK = "How long was Titanoboa? Tap the bus!"
@@ -126,6 +129,9 @@ object Titan {
 
     /** Rory says the word itself (the picture is the cue; the letters are decoration). */
     fun modelLine(w: Word): String = w.text
+
+    /** Null after the first [INTRO_RUNS] visits: the intro stays quiet. */
+    fun introForRun(runNumber: Int): String? = if (runNumber in 1..INTRO_RUNS) INTRO else null
 
     /** Smoothstep: slow at the start and end of a lane change (t in 0..1). */
     fun easeInOut(t: Float): Float {
@@ -190,49 +196,69 @@ object Titan {
         cardW: Float, cardH: Float, bubble: Float, gotW: Float, gotH: Float,
         roryX: Float, headY: Float, headR: Float,
         fish: Box?,
+        /** Bear, Rory and the snake's head: the card and close-up must stay off these. */
+        keepClear: List<Box> = emptyList(),
     ): Hud {
         val margin = 8f
         val pad = 12f
         fun onScreen(b: Box) = b.x >= margin && b.right <= sw - margin && b.y >= bar && b.bottom <= sh - margin
         fun inCorner(b: Box, left: Boolean) =
             b.overlaps(Box(if (left) 0f else sw - corner - pad, 0f, corner + pad, corner + pad), 4f)
+        fun clearOf(b: Box, gap: Float, vararg extra: Box) =
+            extra.none { b.overlaps(it, gap) } && keepClear.none { b.overlaps(it, gap) }
         fun allowed(b: Box, vararg extra: Box) =
-            onScreen(b) && !inCorner(b, true) && !inCorner(b, false) && extra.none { b.overlaps(it, 8f) }
+            onScreen(b) && !inCorner(b, true) && !inCorner(b, false) && clearOf(b, 8f, *extra)
 
-        // The card: beside Rory, under the buttons; below the head if it won't fit above.
+        // Prefer the card under the snake, the same place it sits while Rory says the word,
+        // so the close-up never jumps up over Bear, Rory or the head.
+        val underY = headY + headR * 1.2f + 10f
         var cardX = (roryX + 8f).coerceAtMost(sw - cardW - margin)
-        var cardY = headY - headR * 1.25f - 10f - cardH
-        if (cardY < bar) cardY = headY + headR * 1.1f + 10f
+        var cardY = underY
+        if (cardY + cardH + gotH + pad * 2 > sh - margin) {
+            cardY = headY - headR * 1.25f - 10f - cardH
+        }
         cardX = cardX.coerceIn(margin, sw - cardW - margin)
         cardY = cardY.coerceIn(bar, (sh - cardH - gotH - pad * 2).coerceAtLeast(bar))
         val card = Box(cardX, cardY, cardW, cardH)
 
-        // "got it": small, bottom-right, at least its own box, clear of the fish and the card.
-        var got = Box(sw - gotW - pad, sh - gotH - pad, gotW, gotH)
-        if (fish != null && got.overlaps(fish, 10f) || got.overlaps(card, 10f)) {
-            val up = Box(got.x, (fish?.y ?: card.y) - gotH - pad, gotW, gotH)
-            val left = Box((fish?.x ?: card.x) - gotW - pad, got.y, gotW, gotH)
-            got = listOf(up, left, got.shift(-gotW - pad, 0f), got.shift(0f, -gotH - pad))
-                .firstOrNull { onScreen(it) && !it.overlaps(card, 10f) && (fish == null || !it.overlaps(fish, 10f)) }
-                ?: got.shift(0f, -gotH)
+        // "got it": fixed width, one line, fully inside the margins, at least 48dp, clear of the
+        // fish, the card and the corners.
+        val edge = max(margin, pad)
+        var got = Box(sw - gotW - edge, sh - gotH - edge, gotW, gotH)
+        if (fish != null && got.overlaps(fish, 10f) || got.overlaps(card, 10f) || !onScreen(got) || keepClear.any { got.overlaps(it, 8f) }) {
+            val spots = listOf(
+                Box(sw - gotW - edge, sh - gotH - edge, gotW, gotH),
+                Box(edge, sh - gotH - edge, gotW, gotH),
+                Box(sw - gotW - edge, (fish?.y ?: card.y) - gotH - pad, gotW, gotH),
+                Box((fish?.x ?: card.x) - gotW - pad, sh - gotH - edge, gotW, gotH),
+                Box(card.x, (sh - gotH - edge).coerceAtLeast(card.bottom + pad), gotW, gotH),
+            )
+            got = spots.firstOrNull {
+                onScreen(it) && !it.overlaps(card, 10f) && (fish == null || !it.overlaps(fish, 10f)) &&
+                    !inCorner(it, true) && !inCorner(it, false) && keepClear.none { k -> it.overlaps(k, 8f) }
+            } ?: got
         }
 
-        // The close-up: beside the card, never on it, never on the buttons or "got it".
+        // The close-up: beside the card (below the snake when the card is), never on the riders
+        // or the head, never on the card, the buttons or "got it".
+        val below = headY + headR * 1.15f
         val cands = listOf(
             Box(card.x - bubble - 12f, card.y + (cardH - bubble) / 2f, bubble, bubble),
             Box(card.right + 12f, card.y + (cardH - bubble) / 2f, bubble, bubble),
             Box(card.x - bubble - 12f, card.y, bubble, bubble),
             Box(card.right + 12f, card.y, bubble, bubble),
+            Box(card.x, max(card.bottom + 10f, below), bubble, bubble),
+            Box(card.right - bubble, max(card.bottom + 10f, below), bubble, bubble),
+            Box(margin + 8f, max(card.y, below), bubble, bubble),
+            Box(sw - margin - bubble, max(card.y, below), bubble, bubble),
             Box(card.x, card.bottom + 10f, bubble, bubble),
             Box(card.right - bubble, card.bottom + 10f, bubble, bubble),
-            Box(card.x, card.y - bubble - 10f, bubble, bubble),
-            Box(card.right - bubble, card.y - bubble - 10f, bubble, bubble),
-            Box(margin + corner + 8f, bar + 8f, bubble, bubble),
-            Box(sw - margin - bubble - corner - 8f, bar + 8f, bubble, bubble),
-            Box(margin + 8f, card.y, bubble, bubble),
-            Box(sw - margin - bubble, (sh - gotH - pad * 2 - bubble).coerceAtLeast(bar), bubble, bubble),
+            Box(card.x - bubble - 12f, below, bubble, bubble),
+            Box(card.right + 12f, below, bubble, bubble),
         )
-        val closeup = cands.firstOrNull { allowed(it, card, got) } ?: cands.first { onScreen(it) && !it.overlaps(card, 4f) }
+        val closeup = cands.firstOrNull { allowed(it, card, got) }
+            ?: cands.firstOrNull { onScreen(it) && !it.overlaps(card, 4f) && clearOf(it, 8f) }
+            ?: cands.first { onScreen(it) && !it.overlaps(card, 4f) }
         return Hud(card, closeup, got)
     }
 

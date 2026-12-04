@@ -189,6 +189,17 @@ class Progress(private val prefs: Prefs) {
         prefs.edit().putStringSet("voiceStoriesDone", voiceStoriesDone).apply()
     }
 
+    /** How many times the child has opened Titan Slither (the intro plays on the first two). */
+    var titanRuns by mutableIntStateOf(prefs.getInt("titanRuns", 0))
+        private set
+
+    /** Counts this opening and returns the 1-based visit number. */
+    fun noteTitanRun(): Int {
+        titanRuns++
+        prefs.edit().putInt("titanRuns", titanRuns).apply()
+        return titanRuns
+    }
+
     /** The last chapter whose stop has already been shown unfolding on the map. */
     var unfoldedSeen by mutableIntStateOf(prefs.getInt("unfoldedSeen", 0))
         private set
@@ -412,7 +423,7 @@ class Progress(private val prefs: Prefs) {
 
     // ---------- Backup ----------
 
-    private val intKeys get() = listOf("stars", "chapter", "chaptersDone", "unfoldedSeen", "lastDay", "speechStep", "clearRun", "speechMissRun", "backpack", "pipTags") +
+    private val intKeys get() = listOf("stars", "chapter", "chaptersDone", "unfoldedSeen", "lastDay", "speechStep", "clearRun", "speechMissRun", "backpack", "pipTags", "titanRuns") +
         areas.map { "area_$it" } + listOf("patterns", "story_robot", "robot_easy", "robot_turn").map { "level_$it" }
     private val stringKeys get() = listOf("hero", "childName", "customWords") + Slot.entries.map { "equip_${it.name}" } +
         Ladder.MAX.keys.map { "ladder_$it" } + listOf("skillTree")
@@ -461,6 +472,7 @@ class Progress(private val prefs: Prefs) {
         pipTags = prefs.getInt("pipTags", 0)
         chaptersDone = prefs.getInt("chaptersDone", 0)
         unfoldedSeen = prefs.getInt("unfoldedSeen", 0)
+        titanRuns = prefs.getInt("titanRuns", 0)
         words = WordBook.decode(prefs.getStringSet("words", emptySet())!!)
         speechStep = prefs.getInt("speechStep", 0)
         clearRun = prefs.getInt("clearRun", 0)
@@ -625,6 +637,7 @@ class Progress(private val prefs: Prefs) {
         chaptersDone = 0
         pipTags = 0
         unfoldedSeen = 0
+        titanRuns = 0
         words = WordBook()
         speechStep = 0
         clearRun = 0

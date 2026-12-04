@@ -45,6 +45,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -123,10 +124,12 @@ fun TitanScreen(nav: Nav) {
     }
     var step by remember { mutableStateOf(flow.step) }
     val sync = { step = flow.step; println("TITAN step=$step") }
-    var lane by remember { mutableIntStateOf(if (shot == Moment.CARD || shot == Moment.BURST) 0 else 1) }
+    var lane by remember { mutableIntStateOf(if (shot == Moment.CARD || shot == Moment.BURST || shot == Moment.TURN || shot == Moment.FISH) 0 else 1) }
+    var fishHintsUsed by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
-        app.rememberInstruction(Titan.INTRO)
-        if (shot == null) app.instruct(Titan.INTRO)
+        if (shot != null) return@LaunchedEffect
+        val line = Titan.introForRun(app.progress.noteTitanRun())
+        if (line != null) app.instruct(line)
     }
     ScreenFrame(
         onHome = nav.home,
@@ -137,7 +140,9 @@ fun TitanScreen(nav: Nav) {
                 val g = with(density) { TitanGeom(maxWidth.toPx(), maxHeight.toPx()) }
                 when (val s = step) {
                     is TitanFlow.Step.Run -> key(s.beat) {
-                        RiverRun(g, s.beat, lane, shot, onLane = { lane = it }) { flow.runDone(); sync() }
+                        RiverRun(g, s.beat, lane, shot, onLane = { lane = it }, hintFish = {
+                            if (fishHintsUsed >= Titan.FISH_HINTS) false else { fishHintsUsed++; true }
+                        }) { flow.runDone(); sync() }
                     }
                     is TitanFlow.Step.Fact -> RiverPaused(g, lane) {
                         FactChip(g, Titan.facts[s.beat], lane)
@@ -217,7 +222,7 @@ private class LaneTrail {
  * small "got it".
  */
 @Composable
-private fun RiverRun(g: TitanGeom, beat: Int, startLane: Int, shot: Moment?, onLane: (Int) -> Unit, onDone: () -> Unit) {
+private fun RiverRun(g: TitanGeom, beat: Int, startLane: Int, shot: Moment?, onLane: (Int) -> Unit, hintFish: () -> Boolean = { false }, onDone: () -> Unit) {
     val app = LocalApp.current
     val p = app.progress
     val still = LocalReduceMotion.current
@@ -242,9 +247,9 @@ private fun RiverRun(g: TitanGeom, beat: Int, startLane: Int, shot: Moment?, onL
                     app.sfx.pop()
                     app.speaker.say(Titan.BONK_LINE)
                 }
-                is TitanRun.Event.Sunk -> app.speaker.say(Titan.SINK_LINE)
+                is TitanRun.Event.Sunk -> {}
                 is TitanRun.Event.Passed -> {}
-                is TitanRun.Event.FishWaiting -> if (shot == null) app.instruct(Titan.FISH_LINE) else app.rememberInstruction(Titan.FISH_LINE)
+                is TitanRun.Event.FishWaiting -> if (shot == null && hintFish()) app.instruct(Titan.FISH_LINE)
                 else -> {}
             }
         }
@@ -402,8 +407,8 @@ private fun RiverRun(g: TitanGeom, beat: Int, startLane: Int, shot: Moment?, onL
         val swing = if (still) 0f else sin(x / g.w * 2f * PI.toFloat() * 1.3f + t * 3.2f) * g.r * 0.22f * ((d / (g.w * 0.25f)).coerceIn(0f, 1f))
         g.laneY(ly) + swing + (if (x > g.headX - g.r * 3f) wobble * g.r * 0.25f else 0f)
     }
-    // A tight 0.35s lane change only covers a short stretch of body, which would be a pipe
-    // elbow. Average nearby spine samples so the tube stays a rounded S, and riders can sit on it.
+    // A 0.6s lane change still covers a short stretch of body. Average nearby spine samples
+    // so the tube stays a rounded S, and riders can sit on it.
     val bendR = g.r * 2.6f
     val centerY: (Float) -> Float = { x ->
         if (x >= g.headX - 1f) rawY(x) else {
@@ -435,16 +440,22 @@ private fun RiverRun(g: TitanGeom, beat: Int, startLane: Int, shot: Moment?, onL
     val cardHpx = cardWpx * 0.88f
     val bubblePx = (g.roryHead * 3f * 1.28f).coerceAtMost(min(g.w, g.h) * 0.42f)
     val gotHpx = with(density) { 48.dp.toPx() }
-    val gotWpx = with(density) { 132.dp.toPx() }
+    val gotWpx = with(density) { 160.dp.toPx() }
     val fishBox = run.fish?.let { f ->
         val cx = g.fishWaitX
         val cy = g.laneY(f.lane.toFloat()) - g.fishW * 0.2f
         val box = maxOf(g.fishW * 1.8f, with(density) { 96.dp.toPx() })
         Titan.Box(cx - box / 2, cy - box / 2, box, box)
     }
+    val hy = g.laneY(run.laneY)
+    val keepClear = listOf(
+        Titan.Box(g.headX - g.headR * 0.3f, hy - g.headR * 1.3f, g.headR * 2.8f, g.headR * 2.4f),
+        Titan.Box(g.roryCx - g.roryW / 2f, centerY(g.roryCx) - g.bodyR(g.headX - g.roryCx) * 0.45f - g.roryH, g.roryW, g.roryH),
+        Titan.Box(g.bearCx - g.bearW / 2f, centerY(g.bearCx) - g.bodyR(g.headX - g.bearCx) * 0.45f - g.bearH, g.bearW, g.bearH),
+    )
     val hud = Titan.hud(
         g.w, g.h, barPx, cornerPx, cardWpx, cardHpx, bubblePx, gotWpx, gotHpx,
-        g.roryCx + g.roryW * 0.55f, g.laneY(run.laneY), g.headR, fishBox,
+        g.roryCx + g.roryW * 0.55f, hy, g.headR, fishBox, keepClear,
     )
 
     Box(
@@ -485,13 +496,14 @@ private fun RiverRun(g: TitanGeom, beat: Int, startLane: Int, shot: Moment?, onL
                     }
                     Titan.Kind.FISH -> {
                         val c = run.caught[it.id]
-                        if (c == null) titanFish(Offset(x, y), g, t, 0f)
+                        if (c == null) titanFish(Offset(x, y), g, t, 0f, Titan.words.getOrNull(it.word)?.text)
                         else if (c < 1600) {
                             val f = c / 1600f
                             val dest = Offset(hud.card.x + hud.card.w * 0.5f, hud.card.y + hud.card.h * 0.5f)
                             titanFish(
                                 Offset(g.fishWaitX + f * (dest.x - g.fishWaitX), y + f * (dest.y - y)),
                                 g, t, sin(min(1f, f * 2f) * PI.toFloat()),
+                                Titan.words.getOrNull(it.word)?.text,
                             )
                         }
                     }
@@ -597,9 +609,11 @@ private fun RiverRun(g: TitanGeom, beat: Int, startLane: Int, shot: Moment?, onL
                     },
                 ) {
                     Text(
-                        if (done) "${Titan.words[wi].text} ✓" else "${Titan.words[wi].text}: ${Titan.GOT_IT}",
-                        Modifier.padding(horizontal = 8.dp), fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                        if (done) "Got it ✓" else "Got it",
+                        Modifier.padding(horizontal = 10.dp),
+                        fontSize = 16.sp, fontWeight = FontWeight.Bold,
                         color = if (done) Color(0xFF757575) else Color(0xFF5D4037),
+                        maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
                     )
                 }
             }
@@ -722,10 +736,8 @@ private fun RoryCloseup(g: TitanGeom, mouth: String?, box: Titan.Box, listening:
     val headCy = 76f * critterW / 100f
     val shiftX = with(density) { (size / 2f - headCx).toDp() }
     val shiftY = with(density) { (size / 2f - headCy).toDp() }
-    val lean = if (listening) 1.08f else 1f
     Box(
         Modifier.offset { IntOffset(box.x.roundToInt(), box.y.roundToInt()) }.size(size.dp())
-            .graphicsLayer { scaleX = lean; scaleY = lean }
             .popIn(31)
             .paperCard(Color(0xFFFFF8E1), circle = true)
             .clip(CircleShape)

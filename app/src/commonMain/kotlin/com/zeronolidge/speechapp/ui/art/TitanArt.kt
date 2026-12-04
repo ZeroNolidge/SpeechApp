@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
@@ -300,8 +301,8 @@ fun DrawScope.titanVine(c: Offset, g: TitanGeom, t: Float, sway: Float) {
     }
 }
 
-/** An orange fish (swimming, its back above water) with a little word flag on its fin. */
-fun DrawScope.titanFish(c: Offset, g: TitanGeom, t: Float, jump: Float) {
+/** An orange fish (swimming, its back above water) with a little word-picture flag on its fin. */
+fun DrawScope.titanFish(c: Offset, g: TitanGeom, t: Float, jump: Float, word: String? = null) {
     val fw = g.fishW
     val fh = fw * 0.5f
     val y = c.y - jump * g.band * 0.22f + sin(t * 4f) * 2f
@@ -319,10 +320,17 @@ fun DrawScope.titanFish(c: Offset, g: TitanGeom, t: Float, jump: Float) {
     drawCircle(Color.White, fh * 0.16f, Offset(c.x + fw * 0.26f, y - fh * 0.1f))
     drawCircle(Color(0xFF263238), fh * 0.09f, Offset(c.x + fw * 0.28f, y - fh * 0.1f))
     drawArc(Color(0xFF8D3B0A), 10f, 120f, false, Offset(c.x + fw * 0.3f, y - fh * 0.02f), Size(fw * 0.14f, fh * 0.2f), style = Stroke(2.5f, cap = StrokeCap.Round))
-    // the little word flag on its back fin
-    drawLine(Color(0xFF8D6E63), Offset(c.x - fw * 0.05f, y - fh * 0.45f), Offset(c.x - fw * 0.05f, y - fh * 1.05f), 3f, cap = StrokeCap.Round)
-    paperRoundRect(Color(0xFFFFF8E1), Offset(c.x - fw * 0.05f, y - fh * 1.08f), Size(fw * 0.42f, fh * 0.36f), CornerRadius(5f))
-    drawLine(Color(0xFF8D6E63), Offset(c.x + fw * 0.02f, y - fh * 0.92f), Offset(c.x + fw * 0.3f, y - fh * 0.92f), 2.5f, cap = StrokeCap.Round)
+    // the little word flag on its back fin, with a tiny picture of that fish's word
+    drawLine(Color(0xFF8D6E63), Offset(c.x - fw * 0.05f, y - fh * 0.45f), Offset(c.x - fw * 0.05f, y - fh * 1.15f), 3f, cap = StrokeCap.Round)
+    val flag = Offset(c.x - fw * 0.05f, y - fh * 1.22f)
+    val flagW = fw * 0.55f
+    val flagH = fh * 0.52f
+    paperRoundRect(Color(0xFFFFF8E1), flag, Size(flagW, flagH), CornerRadius(5f))
+    if (word != null) {
+        clipRect(flag.x + 2f, flag.y + 2f, flag.x + flagW - 2f, flag.y + flagH - 2f) {
+            titanWordPic(word, Offset(flag.x + 3f, flag.y + 3f), flagW - 6f, flagH - 6f)
+        }
+    }
     if (jump < 0.05f) {
         drawRect(Water.copy(alpha = 0.55f), Offset(c.x - fw * 0.7f, y + fh * 0.18f), Size(fw * 1.4f, fh * 0.4f))
         drawLine(Color(0xCCFFFFFF), Offset(c.x - fw * 0.7f, y + fh * 0.18f), Offset(c.x + fw * 0.6f, y + fh * 0.18f), 3f, cap = StrokeCap.Round)
@@ -407,9 +415,12 @@ fun DrawScope.titanWordPic(word: String, box: Offset, w: Float, h: Float) {
     val c = Offset(box.x + w / 2f, box.y + h / 2f)
     when (word) {
         "big" -> {
-            // One big fish next to a tiny fish (the cue is "big", not a snake).
-            fun fish(at: Offset, fw: Float, color: Color) {
-                val fh = fw * 0.5f
+            // One big fish (~70% of the card) next to a tiny one (~25%), with contrast so
+            // both read at phone size.
+            fun fish(left: Float, cy: Float, totalW: Float, color: Color, outline: Color) {
+                val fw = totalW / 1.16f
+                val at = Offset(left + fw * 0.66f, cy)
+                val fh = fw * 0.55f
                 val tail = Path().apply {
                     moveTo(at.x - fw * 0.38f, at.y)
                     lineTo(at.x - fw * 0.66f, at.y - fh * 0.42f)
@@ -418,24 +429,38 @@ fun DrawScope.titanWordPic(word: String, box: Offset, w: Float, h: Float) {
                 }
                 paperPath(tail, color)
                 paperOval(color, Offset(at.x - fw / 2, at.y - fh / 2), Size(fw, fh))
-                drawCircle(Color.White, fh * 0.14f, Offset(at.x + fw * 0.22f, at.y - fh * 0.08f))
-                drawCircle(Color(0xFF263238), fh * 0.08f, Offset(at.x + fw * 0.24f, at.y - fh * 0.08f))
+                drawPath(tail, outline, style = Stroke(max(2f, totalW * 0.03f), join = StrokeJoin.Round))
+                drawOval(outline, Offset(at.x - fw / 2, at.y - fh / 2), Size(fw, fh), style = Stroke(max(2f, totalW * 0.03f)))
+                drawCircle(Color.White, fh * 0.16f, Offset(at.x + fw * 0.22f, at.y - fh * 0.08f))
+                drawCircle(Color(0xFF263238), fh * 0.09f, Offset(at.x + fw * 0.24f, at.y - fh * 0.08f))
             }
-            fish(Offset(c.x - w * 0.12f, c.y), w * 0.62f, Color(0xFFFFA65C))
-            fish(Offset(c.x + w * 0.32f, c.y + h * 0.16f), w * 0.22f, Color(0xFFFFCC80))
+            val bigW = w * 0.70f
+            val tinyW = w * 0.25f
+            val gap = (w - bigW - tinyW).coerceAtLeast(w * 0.04f)
+            val left = box.x + (w - bigW - gap - tinyW) / 2f
+            fish(left, c.y - h * 0.04f, bigW, Color(0xFFE65100), Color(0xFF4E1C00))
+            fish(left + bigW + gap, c.y + h * 0.16f, tinyW, Color(0xFFFFF3C4), Color(0xFF5D4037))
         }
         "tail" -> {
-            // The snake's tail, glowing.
-            val tail = Path().apply {
-                moveTo(box.x + w * 0.12f, c.y + h * 0.08f)
-                quadraticTo(c.x, box.y + h * 0.12f, box.x + w * 0.88f, c.y)
-                quadraticTo(c.x + w * 0.05f, c.y + h * 0.28f, box.x + w * 0.12f, c.y + h * 0.08f)
-                close()
+            // The whole small snake, faded; only its tail is bright and glowing.
+            val faded = Color(0xFF5DAE4B).copy(alpha = 0.38f)
+            val body = Path().apply {
+                moveTo(box.x + w * 0.16f, c.y + h * 0.18f)
+                quadraticTo(box.x + w * 0.22f, box.y + h * 0.12f, c.x - w * 0.02f, c.y - h * 0.02f)
+                quadraticTo(box.x + w * 0.72f, c.y + h * 0.18f, box.x + w * 0.78f, c.y + h * 0.22f)
             }
-            drawPath(tail, Color(0x88FFF59D), style = Stroke(h * 0.28f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-            paperPath(tail, Color(0xFF5DAE4B))
-            drawCircle(Color(0x66FFF59D), h * 0.22f, Offset(box.x + w * 0.88f, c.y))
-            drawCircle(Color(0xFFFFF59D), h * 0.12f, Offset(box.x + w * 0.88f, c.y))
+            drawPath(body, faded, style = Stroke(h * 0.11f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            paperOval(faded, Offset(box.x + w * 0.08f, c.y + h * 0.02f), Size(h * 0.28f, h * 0.24f))
+            drawCircle(Color.White.copy(alpha = 0.45f), h * 0.04f, Offset(box.x + w * 0.16f, c.y + h * 0.12f))
+            val tip = Offset(box.x + w * 0.86f, c.y + h * 0.20f)
+            val glow = Path().apply {
+                moveTo(box.x + w * 0.55f, c.y + h * 0.08f)
+                quadraticTo(box.x + w * 0.72f, c.y + h * 0.18f, tip.x, tip.y)
+            }
+            drawPath(glow, Color(0xAAFFF59D), style = Stroke(h * 0.22f, cap = StrokeCap.Round))
+            drawPath(glow, Color(0xFF7CB342), style = Stroke(h * 0.11f, cap = StrokeCap.Round))
+            drawCircle(Color(0xCCFFF59D), h * 0.16f, tip)
+            drawCircle(Color(0xFFFFF176), h * 0.08f, tip)
         }
         "sss" -> {
             // A hissing snake (the sound, not the whole word "snake").
@@ -470,24 +495,40 @@ fun DrawScope.titanWordPic(word: String, box: Offset, w: Float, h: Float) {
             drawCircle(Color(0xFF263238), fh * 0.09f, Offset(at.x + fw * 0.28f, at.y - fh * 0.1f))
         }
         "swim" -> {
-            // A fish mid-stroke, with water motion lines (the cue is the action).
-            val fw = w * 0.55f
+            // The action: a fish half in the water, with a ripple wake, splash and bubble trail.
+            val waterY = c.y + h * 0.06f
+            val fw = w * 0.58f
             val fh = fw * 0.5f
-            val at = Offset(c.x + w * 0.06f, c.y)
+            val at = Offset(c.x + w * 0.08f, waterY - fh * 0.08f)
+            // wake and ripples, drawn first so the fish sits on top
+            for (i in 0..3) {
+                val rw = w * (0.16f - i * 0.025f)
+                drawArc(Color(0xFF4E8EA3), 200f, 140f, false,
+                    Offset(at.x - fw * 0.7f - i * w * 0.07f - rw, waterY - h * 0.04f),
+                    Size(rw * 2f, h * 0.10f), style = Stroke(2.5f, cap = StrokeCap.Round))
+            }
+            for (i in 0..4) {
+                val bx = box.x + w * 0.08f + i * w * 0.07f
+                val by = waterY - h * 0.16f - (i % 3) * h * 0.06f
+                drawCircle(Color(0xAAFFFFFF), h * (0.035f - i * 0.003f), Offset(bx, by))
+                drawCircle(Color(0xFF90CAF9).copy(alpha = 0.5f), h * (0.035f - i * 0.003f), Offset(bx, by), style = Stroke(1.2f))
+            }
             val tail = Path().apply {
                 moveTo(at.x - fw * 0.38f, at.y)
                 lineTo(at.x - fw * 0.66f, at.y - fh * 0.42f)
                 lineTo(at.x - fw * 0.66f, at.y + fh * 0.42f)
                 close()
             }
-            paperPath(tail, Color(0xFF42A5F5))
-            paperOval(Color(0xFF64B5F6), Offset(at.x - fw / 2, at.y - fh / 2), Size(fw, fh))
-            drawCircle(Color.White, fh * 0.14f, Offset(at.x + fw * 0.22f, at.y - fh * 0.08f))
-            drawCircle(Color(0xFF263238), fh * 0.08f, Offset(at.x + fw * 0.24f, at.y - fh * 0.08f))
-            for (i in 0..3) {
-                val x = box.x + w * 0.08f + i * w * 0.08f
-                val y = c.y - h * 0.18f + (i % 2) * h * 0.1f
-                drawLine(Color(0xFF90CAF9), Offset(x, y), Offset(x + w * 0.12f, y), 4f, cap = StrokeCap.Round)
+            paperPath(tail, Color(0xFF1E88E5))
+            paperOval(Color(0xFF42A5F5), Offset(at.x - fw / 2, at.y - fh / 2), Size(fw, fh))
+            drawCircle(Color.White, fh * 0.14f, Offset(at.x + fw * 0.22f, at.y - fh * 0.1f))
+            drawCircle(Color(0xFF263238), fh * 0.08f, Offset(at.x + fw * 0.24f, at.y - fh * 0.1f))
+            // waterline cuts across the fish (the lower half is in the water)
+            drawRect(Color(0xAA5A9E6A), Offset(box.x, waterY), Size(w, box.y + h - waterY))
+            drawLine(Color(0xCCE0F2F1), Offset(box.x + w * 0.04f, waterY), Offset(box.x + w * 0.96f, waterY), 3f, cap = StrokeCap.Round)
+            // splash drops at the nose
+            for (k in 0..3) {
+                drawCircle(Color(0xEEFFFFFF), h * 0.03f, Offset(at.x + fw * 0.45f + k * w * 0.03f, waterY - h * 0.08f - (k % 2) * h * 0.05f))
             }
         }
         "snake" -> {
@@ -504,14 +545,37 @@ fun DrawScope.titanWordPic(word: String, box: Offset, w: Float, h: Float) {
             drawCircle(Color(0xFF263238), h * 0.03f, Offset(box.x + w * 0.27f, c.y + h * 0.06f))
         }
         "swamp" -> {
-            // Wet trees and water, no snake.
-            drawRect(Color(0xFF5EB3C9), Offset(box.x + w * 0.06f, c.y + h * 0.08f), Size(w * 0.88f, h * 0.32f))
-            drawLine(Color(0xCCFFFFFF), Offset(box.x + w * 0.08f, c.y + h * 0.08f), Offset(box.x + w * 0.92f, c.y + h * 0.08f), 3f, cap = StrokeCap.Round)
-            for (i in 0..2) {
-                val x = box.x + w * (0.22f + i * 0.26f)
-                drawLine(Color(0xFF6D4C41), Offset(x, c.y + h * 0.12f), Offset(x, box.y + h * 0.18f), 5f, cap = StrokeCap.Round)
-                paperOval(Color(0xFF558B2F), Offset(x - w * 0.1f, box.y + h * 0.12f), Size(w * 0.2f, h * 0.22f))
+            // Murky green water, reeds, cattails and a lily pad — no blue pool, no lollipop trees.
+            val waterTop = c.y + h * 0.06f
+            drawRect(Color(0xFF3E6B3C), Offset(box.x, waterTop), Size(w, box.y + h - waterTop))
+            drawRect(Color(0x88324F2C), Offset(box.x, waterTop + h * 0.18f), Size(w, box.y + h - waterTop - h * 0.18f))
+            drawLine(Color(0xAA8FBC6E), Offset(box.x, waterTop), Offset(box.x + w, waterTop), 3f, cap = StrokeCap.Round)
+            // reeds
+            for (i in 0..4) {
+                val x = box.x + w * (0.08f + i * 0.08f)
+                val top = box.y + h * (0.10f + (i % 3) * 0.06f)
+                drawLine(Color(0xFF2E7D32), Offset(x, waterTop + h * 0.08f), Offset(x - w * 0.01f, top), max(2.5f, w * 0.018f), cap = StrokeCap.Round)
+                drawLine(Color(0xFF66BB6A), Offset(x + w * 0.02f, waterTop + h * 0.06f), Offset(x + w * 0.04f, top + h * 0.08f), max(2f, w * 0.014f), cap = StrokeCap.Round)
             }
+            // cattails
+            for (i in 0..1) {
+                val x = box.x + w * (0.62f + i * 0.16f)
+                val top = box.y + h * (0.12f + i * 0.04f)
+                drawLine(Color(0xFF6D4C41), Offset(x, waterTop + h * 0.1f), Offset(x, top), max(3f, w * 0.02f), cap = StrokeCap.Round)
+                paperRoundRect(Color(0xFF8D4E2A), Offset(x - w * 0.035f, top), Size(w * 0.07f, h * 0.18f), CornerRadius(w * 0.03f))
+            }
+            // lily pad with a notch
+            val lx = box.x + w * 0.38f
+            val ly = waterTop + h * 0.10f
+            val lr = w * 0.16f
+            paperOval(Color(0xFF7CB342), Offset(lx - lr, ly - lr * 0.45f), Size(lr * 2f, lr * 1.15f))
+            val notch = Path().apply {
+                moveTo(lx + lr * 0.15f, ly)
+                lineTo(lx + lr * 1.05f, ly - lr * 0.2f)
+                lineTo(lx + lr * 0.15f, ly + lr * 0.15f)
+                close()
+            }
+            drawPath(notch, Color(0xFF3E6B3C))
         }
         else -> {}
     }

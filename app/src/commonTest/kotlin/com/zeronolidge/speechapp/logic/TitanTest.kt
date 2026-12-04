@@ -45,7 +45,7 @@ class TitanTest {
 
     @Test fun laneGlideEasesInAndOut() {
         val r = run()
-        r.tapLane(2) // one lane, 350 ms
+        r.tapLane(2) // one lane, 600 ms
         r.step(50)
         val early = r.laneY
         val linear = 1f + 50f / Titan.GLIDE_MS
@@ -70,9 +70,9 @@ class TitanTest {
     @Test fun laneCountsOnlyOnceMostlyThere() {
         val r = run()
         r.tapLane(2)
-        r.step(85); r.step(85) // half a lane
+        r.go((Titan.GLIDE_MS / 2f).toLong())
         assertNull(r.laneNow())
-        r.go(400)
+        r.go(Titan.GLIDE_MS.toLong() + 50)
         assertEquals(2, r.laneNow())
     }
 
@@ -325,19 +325,40 @@ class TitanTest {
             val gotW = 120f
             val gotH = 48f
             val fish = Titan.Box(sw * 0.7f, sh * 0.7f, 96f, 96f)
-            val hud = Titan.hud(sw, sh, bar, corner, cardW, cardH, bubble, gotW, gotH, sw * 0.5f, sh * 0.35f, 30f, fish)
+            val headY = sh * 0.35f
+            val headR = 30f
+            val head = Titan.Box(sw * 0.5f - headR, headY - headR * 1.2f, headR * 2.6f, headR * 2.4f)
+            val rory = Titan.Box(sw * 0.42f, headY - 80f, 70f, 90f)
+            val bear = Titan.Box(sw * 0.32f, headY - 70f, 55f, 80f)
+            val hud = Titan.hud(sw, sh, bar, corner, cardW, cardH, bubble, gotW, gotH, sw * 0.5f, headY, headR, fish, listOf(head, rory, bear))
             assertTrue(hud.closeup.y >= bar, "close-up under the buttons $sw")
             assertTrue(!hud.closeup.overlaps(hud.card, 4f), "close-up on the card $sw")
             assertTrue(!hud.gotIt.overlaps(hud.card, 4f), "got it on the card $sw")
             assertTrue(!hud.gotIt.overlaps(fish, 4f), "got it on the fish $sw")
             assertTrue(!hud.closeup.overlaps(hud.gotIt, 4f), "close-up on got it $sw")
             assertTrue(hud.gotIt.h >= 48f, "got it at least 48 dp")
+            assertTrue(hud.gotIt.x >= 8f && hud.gotIt.right <= sw - 8f && hud.gotIt.bottom <= sh - 8f, "got it inside the safe area $sw")
             assertTrue(hud.card.y >= bar && hud.gotIt.bottom <= sh && hud.closeup.right <= sw)
+            // The close-up stays below the snake and off the riders.
+            assertTrue(hud.closeup.y + 4f >= head.bottom || !hud.closeup.overlaps(head, 8f), "close-up over the head $sw")
+            assertTrue(!hud.closeup.overlaps(head, 8f), "close-up overlaps the head $sw")
+            assertTrue(!hud.closeup.overlaps(rory, 8f), "close-up overlaps Rory $sw")
+            assertTrue(!hud.closeup.overlaps(bear, 8f), "close-up overlaps Bear $sw")
             // The top-left and top-right corners (home and sound) stay clear.
             val home = Titan.Box(0f, 0f, corner, corner)
             val hear = Titan.Box(sw - corner, 0f, corner, corner)
             assertTrue(!hud.card.overlaps(home) && !hud.closeup.overlaps(home) && !hud.gotIt.overlaps(home))
             assertTrue(!hud.card.overlaps(hear) && !hud.closeup.overlaps(hear) && !hud.gotIt.overlaps(hear))
         }
+    }
+
+    @Test fun introOnlyOnTheFirstTwoRuns() {
+        assertEquals(Titan.INTRO, Titan.introForRun(1))
+        assertEquals(Titan.INTRO, Titan.introForRun(2))
+        assertNull(Titan.introForRun(3))
+        assertNull(Titan.introForRun(0))
+        assertFalse("Hop on" in Titan.INTRO)
+        assertEquals("Tap the fish.", Titan.FISH_LINE)
+        assertEquals("Bonk!", Titan.BONK_LINE)
     }
 }
