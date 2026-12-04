@@ -415,12 +415,12 @@ fun DrawScope.titanWordPic(word: String, box: Offset, w: Float, h: Float) {
     val c = Offset(box.x + w / 2f, box.y + h / 2f)
     when (word) {
         "big" -> {
-            // One big fish (~70% of the card) next to a tiny one (~25%), with contrast so
-            // both read at phone size.
-            fun fish(left: Float, cy: Float, totalW: Float, color: Color, outline: Color) {
+            // One big fish next to a tiny one: same orange fill and dark outline, the tiny
+            // fish about a third as wide, both sitting on the same baseline.
+            fun fish(left: Float, baseline: Float, totalW: Float, color: Color, outline: Color) {
                 val fw = totalW / 1.16f
-                val at = Offset(left + fw * 0.66f, cy)
                 val fh = fw * 0.55f
+                val at = Offset(left + fw * 0.66f, baseline - fh / 2f)
                 val tail = Path().apply {
                     moveTo(at.x - fw * 0.38f, at.y)
                     lineTo(at.x - fw * 0.66f, at.y - fh * 0.42f)
@@ -429,17 +429,21 @@ fun DrawScope.titanWordPic(word: String, box: Offset, w: Float, h: Float) {
                 }
                 paperPath(tail, color)
                 paperOval(color, Offset(at.x - fw / 2, at.y - fh / 2), Size(fw, fh))
-                drawPath(tail, outline, style = Stroke(max(2f, totalW * 0.03f), join = StrokeJoin.Round))
-                drawOval(outline, Offset(at.x - fw / 2, at.y - fh / 2), Size(fw, fh), style = Stroke(max(2f, totalW * 0.03f)))
+                val stroke = max(1.5f, totalW * 0.03f)
+                drawPath(tail, outline, style = Stroke(stroke, join = StrokeJoin.Round))
+                drawOval(outline, Offset(at.x - fw / 2, at.y - fh / 2), Size(fw, fh), style = Stroke(stroke))
                 drawCircle(Color.White, fh * 0.16f, Offset(at.x + fw * 0.22f, at.y - fh * 0.08f))
                 drawCircle(Color(0xFF263238), fh * 0.09f, Offset(at.x + fw * 0.24f, at.y - fh * 0.08f))
             }
+            val fill = Color(0xFFE65100)
+            val outline = Color(0xFF4E1C00)
             val bigW = w * 0.70f
-            val tinyW = w * 0.25f
-            val gap = (w - bigW - tinyW).coerceAtLeast(w * 0.04f)
+            val tinyW = bigW / 3f
+            val gap = (w - bigW - tinyW).coerceAtLeast(w * 0.05f) * 0.35f + w * 0.04f
             val left = box.x + (w - bigW - gap - tinyW) / 2f
-            fish(left, c.y - h * 0.04f, bigW, Color(0xFFE65100), Color(0xFF4E1C00))
-            fish(left + bigW + gap, c.y + h * 0.16f, tinyW, Color(0xFFFFF3C4), Color(0xFF5D4037))
+            val baseline = c.y + h * 0.12f
+            fish(left, baseline, bigW, fill, outline)
+            fish(left + bigW + gap, baseline, tinyW, fill, outline)
         }
         "tail" -> {
             // The whole small snake, faded; only its tail is bright and glowing.
