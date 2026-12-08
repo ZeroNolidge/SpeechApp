@@ -39,7 +39,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -85,7 +86,9 @@ import kotlin.coroutines.resume
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -96,12 +99,21 @@ import kotlin.math.sin
  * lane (mid lane-change), burst, question or howlong.
  */
 object TitanShot {
-    enum class Moment { RUN, FISH, CARD, TURN, LANE, BURST, QUESTION, HOWLONG }
+    enum class Moment { RUN, FISH, CARD, TURN, LANE, BURST, QUESTION, HOWLONG, WIGGLE, MOVING, MODEL }
     var shot: Moment? = null
     /** With CARD or BURST: that word's card (Titan.words index) instead of the first. */
     var word: Int? = null
     /** With CARD: which mouth cue to freeze (0 = first shape, 1 = the next). */
     var cue: Int? = null
+    /** With LANE: "down" starts in lane 1 and glides to lane 2; otherwise up to lane 0. */
+    var dir: String? = null
+    /** Force the starting lane (0 top .. 2 bottom), for the bottom-lane Got it frame. */
+    var lane: Int? = null
+}
+
+/** Latest word-loop stage, so the corner speaker can refuse to replay mid-line. */
+object TitanWordGate {
+    var stage: TitanRun.WordStage = TitanRun.WordStage.NONE
 }
 
 private typealias Moment = TitanShot.Moment
@@ -124,7 +136,11 @@ fun TitanScreen(nav: Nav) {
     }
     var step by remember { mutableStateOf(flow.step) }
     val sync = { step = flow.step; println("TITAN step=$step") }
-    var lane by remember { mutableIntStateOf(if (shot == Moment.CARD || shot == Moment.BURST || shot == Moment.TURN || shot == Moment.FISH) 0 else 1) }
+    var lane by remember {
+        mutableIntStateOf(
+            TitanShot.lane ?: if (shot == Moment.CARD || shot == Moment.BURST || shot == Moment.TURN || shot == Moment.FISH || shot == Moment.WIGGLE || shot == Moment.MOVING || shot == Moment.MODEL) 0 else 1
+        )
+    }
     var fishHintsUsed by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
         if (shot != null) return@LaunchedEffect
@@ -133,7 +149,10 @@ fun TitanScreen(nav: Nav) {
     }
     ScreenFrame(
         onHome = nav.home,
-        onHear = { app.repeatInstruction() },
+        onHear = {
+            val stage = TitanWordGate.stage
+            if (stage == TitanRun.WordStage.NONE || stage == TitanRun.WordStage.TURN) app.repeatInstruction()
+        },
         background = {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val density = LocalDensity.current
@@ -236,6 +255,7 @@ private fun RiverRun(g: TitanGeom, beat: Int, startLane: Int, shot: Moment?, onL
     var frozen by remember { mutableStateOf(false) }
     var cardAt by remember { mutableLongStateOf(-1L) }
     var listening by remember { mutableStateOf(false) }
+    var happyWiggleAt by remember { mutableLongStateOf(-10_000L) }
     val scope = rememberCoroutineScope()
 
     fun handle(ev: List<TitanRun.Event>, now: Long) {
@@ -256,11 +276,10 @@ private fun RiverRun(g: TitanGeom, beat: Int, startLane: Int, shot: Moment?, onL
     }
 
     fun replayWord() {
+        if (run.phase == TitanRun.Phase.CARD && !run.canReplayWord()) return
         val wi = run.cardWord ?: lastWord ?: return
         val text = Titan.modelLine(Titan.words[wi])
         cardAt = 0L
-        listening = false
-        app.voice.cancel()
         app.rememberInstruction(text)
         app.stopAll()
         app.speaker.say(text)
@@ -281,21 +300,48 @@ private fun RiverRun(g: TitanGeom, beat: Int, startLane: Int, shot: Moment?, onL
     }
 
     fun catchFish() {
+        if (run.phase == TitanRun.Phase.CARD) {
+            // Already in the word loop: ignore the tap, never cancel or restart Rory.
+            happyWiggleAt = frame
+            return
+        }
         val e = run.tapFish() as? TitanRun.Event.Caught ?: return
         val w = Titan.words[e.item.word]
         lastWord = e.item.word
         cardAt = 0L
         listening = false
+        TitanWordGate.stage = run.wordStage
         app.sfx.pop()
         app.stopAll()
         // Remember just the word for the speaker button (it replays the model, not a cue).
         app.rememberInstruction(Titan.modelLine(w))
         println("TITAN card word=${w.text} mouth=${w.mouth}")
         if (shot == Moment.BURST) {
+            run.setWordStage(TitanRun.WordStage.TURN)
             tryWord(); return
         }
         if (shot == Moment.TURN) {
+            run.setWordStage(TitanRun.WordStage.TURN)
+            TitanWordGate.stage = run.wordStage
+            run.caught[e.item.id] = Titan.FISH_ARRIVE_MS + 400L
             listening = true
+            frozen = true
+            return
+        }
+        if (shot == Moment.WIGGLE) {
+            run.caught[e.item.id] = 44L
+            frozen = true
+            return
+        }
+        if (shot == Moment.MOVING) {
+            run.caught[e.item.id] = Titan.FISH_WIGGLE_MS + Titan.FISH_SWIM_MS / 2
+            frozen = true
+            return
+        }
+        if (shot == Moment.MODEL) {
+            run.caught[e.item.id] = Titan.FISH_ARRIVE_MS + 50L
+            run.setWordStage(TitanRun.WordStage.MODEL)
+            TitanWordGate.stage = run.wordStage
             frozen = true
             return
         }
@@ -305,7 +351,12 @@ private fun RiverRun(g: TitanGeom, beat: Int, startLane: Int, shot: Moment?, onL
         }
         // Model, model, "Your turn!", then a 4s pause. Must use then() after the first say:
         // a second say() would drop the still-queued word (that was why Rory never said it).
+        // Rory starts about 0.3s after the fish arrives at the card, with no silent gap after that.
         scope.launch {
+            delay(Titan.FISH_ARRIVE_MS + Titan.WORD_AFTER_ARRIVAL_MS)
+            if (run.phase != TitanRun.Phase.CARD) return@launch
+            run.setWordStage(TitanRun.WordStage.MODEL)
+            TitanWordGate.stage = run.wordStage
             val text = Titan.modelLine(w)
             suspend fun sayWord() {
                 cardAt = 0L
@@ -322,6 +373,8 @@ private fun RiverRun(g: TitanGeom, beat: Int, startLane: Int, shot: Moment?, onL
             kotlinx.coroutines.suspendCancellableCoroutine { cont ->
                 app.speaker.then(Titan.YOUR_TURN) { if (cont.isActive) cont.resume(Unit) }
             }
+            run.setWordStage(TitanRun.WordStage.TURN)
+            TitanWordGate.stage = run.wordStage
             // Any sound in the 4s window is an ungraded try, same as a tap.
             if (p.useMic && app.voice.available) {
                 try {
@@ -345,6 +398,8 @@ private fun RiverRun(g: TitanGeom, beat: Int, startLane: Int, shot: Moment?, onL
             }
             if (run.phase != TitanRun.Phase.CARD) return@launch
             listening = false
+            run.setWordStage(TitanRun.WordStage.MODEL)
+            TitanWordGate.stage = run.wordStage
             sayWord()
             if (run.phase == TitanRun.Phase.CARD) {
                 val ev = run.passOn()
@@ -355,7 +410,9 @@ private fun RiverRun(g: TitanGeom, beat: Int, startLane: Int, shot: Moment?, onL
 
     LaunchedEffect(run) {
         // Screenshot moments: fast-forward to the first fish, then the card (and its tap).
-        if (shot == Moment.FISH || shot == Moment.CARD || shot == Moment.BURST || shot == Moment.TURN) {
+        if (shot == Moment.FISH || shot == Moment.CARD || shot == Moment.BURST || shot == Moment.TURN ||
+            shot == Moment.WIGGLE || shot == Moment.MOVING || shot == Moment.MODEL
+        ) {
             var guard = 0
             val want = TitanShot.word
             while (guard++ < 30000) {
@@ -364,7 +421,9 @@ private fun RiverRun(g: TitanGeom, beat: Int, startLane: Int, shot: Moment?, onL
                 if (run.phase == TitanRun.Phase.FISH) {
                     if (want == null || run.fish?.word == want) break
                     if (shot == Moment.FISH) break
-                    run.tapFish(); run.tapCard()
+                    run.tapFish()
+                    run.setWordStage(TitanRun.WordStage.TURN)
+                    run.tapCard()
                 }
             }
             if (shot == Moment.FISH) frozen = true
@@ -382,7 +441,11 @@ private fun RiverRun(g: TitanGeom, beat: Int, startLane: Int, shot: Moment?, onL
                 if (shot == Moment.LANE && !frozen) {
                     if (!laneTapped) {
                         laneSteps++
-                        if (laneSteps >= 30) { run.tapLane(0); laneTapped = true; laneSteps = 0 }
+                        if (laneSteps >= 30) {
+                            run.tapLane(if (TitanShot.dir == "down") 2 else 0)
+                            laneTapped = true
+                            laneSteps = 0
+                        }
                     } else {
                         laneSteps++
                         if (laneSteps >= (TitanShot.cue ?: 11)) frozen = true
@@ -429,7 +492,7 @@ private fun RiverRun(g: TitanGeom, beat: Int, startLane: Int, shot: Moment?, onL
     fun tiltAt(x: Float): Float {
         val dx = 10f
         val ang = atan2(centerY(x + dx) - centerY(x - dx), dx * 2f) * (180f / PI.toFloat())
-        return ang.coerceIn(-18f, 18f)
+        return ang.coerceIn(-15f, 15f)
     }
     val headLane = run.laneY
     val density = LocalDensity.current
@@ -453,16 +516,28 @@ private fun RiverRun(g: TitanGeom, beat: Int, startLane: Int, shot: Moment?, onL
         Titan.Box(g.roryCx - g.roryW / 2f, centerY(g.roryCx) - g.bodyR(g.headX - g.roryCx) * 0.45f - g.roryH, g.roryW, g.roryH),
         Titan.Box(g.bearCx - g.bearW / 2f, centerY(g.bearCx) - g.bodyR(g.headX - g.bearCx) * 0.45f - g.bearH, g.bearW, g.bearH),
     )
+    var snakeTop = Float.POSITIVE_INFINITY
+    var snakeBot = Float.NEGATIVE_INFINITY
+    var sx = -g.w * 0.05f
+    while (sx <= g.headX + g.headR * 1.8f) {
+        val yy = centerY(sx.coerceAtMost(g.headX))
+        val rr = if (sx < g.headX) g.bodyR(g.headX - sx) else g.headR
+        snakeTop = min(snakeTop, yy - rr * 1.15f)
+        snakeBot = max(snakeBot, yy + rr * 1.35f)
+        sx += 14f
+    }
+    val snakeBox = Titan.Box(0f, snakeTop, g.headX + g.headR * 2.4f, (snakeBot - snakeTop).coerceAtLeast(1f))
     val hud = Titan.hud(
         g.w, g.h, barPx, cornerPx, cardWpx, cardHpx, bubblePx, gotWpx, gotHpx,
-        g.roryCx + g.roryW * 0.55f, hy, g.headR, fishBox, keepClear,
+        g.roryCx + g.roryW * 0.55f, hy, g.headR, fishBox, keepClear, snakeBox,
     )
 
     Box(
         Modifier.fillMaxSize().pointerInput(Unit) {
             detectTapGestures { o ->
                 if (run.phase == TitanRun.Phase.CARD) {
-                    tryWord()
+                    if (run.canTryWord()) tryWord()
+                    else happyWiggleAt = frame
                 } else {
                     val l = g.laneAt(o.y)
                     if (run.tapLane(l)) { onLane(l); println("TITAN lane=$l") }
@@ -496,15 +571,32 @@ private fun RiverRun(g: TitanGeom, beat: Int, startLane: Int, shot: Moment?, onL
                     }
                     Titan.Kind.FISH -> {
                         val c = run.caught[it.id]
-                        if (c == null) titanFish(Offset(x, y), g, t, 0f, Titan.words.getOrNull(it.word)?.text)
-                        else if (c < 1600) {
-                            val f = c / 1600f
+                        val word = Titan.words.getOrNull(it.word)?.text
+                        if (c == null) titanFish(Offset(x, y), g, t, 0f, word)
+                        else if (c < Titan.FISH_ARRIVE_MS + 250L) {
                             val dest = Offset(hud.card.x + hud.card.w * 0.5f, hud.card.y + hud.card.h * 0.5f)
-                            titanFish(
-                                Offset(g.fishWaitX + f * (dest.x - g.fishWaitX), y + f * (dest.y - y)),
-                                g, t, sin(min(1f, f * 2f) * PI.toFloat()),
-                                Titan.words.getOrNull(it.word)?.text,
+                            val swim = if (c <= Titan.FISH_WIGGLE_MS) 0f
+                            else ((c - Titan.FISH_WIGGLE_MS).toFloat() / Titan.FISH_SWIM_MS).coerceIn(0f, 1f)
+                            val pos = Offset(
+                                g.fishWaitX + swim * (dest.x - g.fishWaitX),
+                                y + swim * (dest.y - y),
                             )
+                            val tapWiggle = if (c < Titan.FISH_WIGGLE_MS + 80L) sin(c / 28f) * 22f else 0f
+                            val happy = if (now - happyWiggleAt in 0L..280L) sin((now - happyWiggleAt) / 35f) * 10f else 0f
+                            rotate(tapWiggle + happy, pos) {
+                                titanFish(pos, g, t, sin(min(1f, swim * 2f) * PI.toFloat()) * 0.6f, word)
+                            }
+                            if (c < 320L) {
+                                val k = 1f - c / 320f
+                                for (i in 0..6) {
+                                    val a = i * 0.9f - 0.4f
+                                    drawCircle(
+                                        Color.White.copy(alpha = 0.9f * k),
+                                        7f + i * 1.6f,
+                                        Offset(pos.x + cos(a) * (22f + c * 0.12f), pos.y - 18f - sin(a) * 16f - c * 0.05f),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -522,7 +614,10 @@ private fun RiverRun(g: TitanGeom, beat: Int, startLane: Int, shot: Moment?, onL
         Critter(
             Species.BEAR,
             Modifier.size(g.bearW.dp(), g.bearH.dp()).offset { IntOffset((g.bearCx - g.bearW / 2).roundToInt(), (bearBottom() - g.bearH).roundToInt()) }
-                .graphicsLayer { rotationZ = tiltAt(g.bearCx) + (if (giggling && !still) sin(now / 70f) * 6f else 0f) },
+                .graphicsLayer {
+                    transformOrigin = TransformOrigin(0.5f, 1f)
+                    rotationZ = (tiltAt(g.bearCx) + (if (giggling && !still) sin(now / 70f) * 4f else 0f)).coerceIn(-15f, 15f)
+                },
             mood = if (giggling) Mood.CHEER else Mood.HAPPY,
             animate = !still,
         )
@@ -536,20 +631,16 @@ private fun RiverRun(g: TitanGeom, beat: Int, startLane: Int, shot: Moment?, onL
         Critter(
             Species.ROBOT,
             Modifier.size(g.roryW.dp(), g.roryH.dp()).offset { IntOffset((g.roryCx - g.roryW / 2).roundToInt(), (roryBottom() - g.roryH).roundToInt()) }
-                .graphicsLayer { rotationZ = tiltAt(g.roryCx) },
+                .graphicsLayer {
+                    transformOrigin = TransformOrigin(0.5f, 1f)
+                    rotationZ = tiltAt(g.roryCx).coerceIn(-15f, 15f)
+                },
             RoryColor,
             mood = if (burstK > 0f) Mood.CHEER else Mood.HAPPY,
             talking = mouth == null,
             mouthShape = mouth,
         )
-        // The snake's back over their legs, so they sit on it rather than float.
-        Canvas(Modifier.fillMaxSize()) {
-            if (frame < 0) return@Canvas
-            listOf(g.bearCx to g.bearW, g.roryCx to g.roryW).forEach { (cx, w) ->
-                val top = centerY(cx) - g.bodyR(g.headX - cx) * 0.75f
-                clipRect(cx - w * 0.6f, top, cx + w * 0.6f, g.h) { titanSnake(g, centerY, wobble, t, bodyOnlyFrom = cx - w, bodyOnlyTo = cx + w) }
-            }
-        }
+        // Riders are drawn after the whole snake, so Bear and Rory stay on top (their faces never covered).
         if (giggling) {
             PaperChip(
                 "hee hee!",
@@ -582,7 +673,7 @@ private fun RiverRun(g: TitanGeom, beat: Int, startLane: Int, shot: Moment?, onL
                     contentAlignment = Alignment.Center,
                 ) {
                     Canvas(Modifier.fillMaxSize().padding(8.dp)) {
-                        titanWordPic(w.text, Offset.Zero, size.width, size.height * 0.88f)
+                        titanWordPic(w.text, Offset.Zero, size.width, size.height * 0.88f, t)
                     }
                     // Tiny optional letters, never the cue.
                     Text(
@@ -634,12 +725,6 @@ private fun RiverPaused(g: TitanGeom, lane: Int, content: @Composable () -> Unit
         }
         Critter(Species.BEAR, Modifier.size(g.bearW.dp(), g.bearH.dp()).offset { IntOffset((g.bearCx - g.bearW / 2).roundToInt(), (centerY(g.bearCx) - g.bodyR(g.headX - g.bearCx) * 0.45f - g.bearH).roundToInt()) })
         Critter(Species.ROBOT, Modifier.size(g.roryW.dp(), g.roryH.dp()).offset { IntOffset((g.roryCx - g.roryW / 2).roundToInt(), (centerY(g.roryCx) - g.bodyR(g.headX - g.roryCx) * 0.45f - g.roryH).roundToInt()) }, RoryColor, talking = true)
-        Canvas(Modifier.fillMaxSize()) {
-            listOf(g.bearCx to g.bearW, g.roryCx to g.roryW).forEach { (cx, w) ->
-                val top = centerY(cx) - g.bodyR(g.headX - cx) * 0.75f
-                clipRect(cx - w * 0.6f, top, cx + w * 0.6f, g.h) { titanSnake(g, centerY, 0f, 0f, bodyOnlyFrom = cx - w, bodyOnlyTo = cx + w) }
-            }
-        }
         content()
     }
 }

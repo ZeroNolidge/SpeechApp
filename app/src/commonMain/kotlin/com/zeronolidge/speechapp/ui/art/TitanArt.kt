@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import com.zeronolidge.speechapp.logic.Titan
 import kotlin.math.PI
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
@@ -328,7 +329,7 @@ fun DrawScope.titanFish(c: Offset, g: TitanGeom, t: Float, jump: Float, word: St
     paperRoundRect(Color(0xFFFFF8E1), flag, Size(flagW, flagH), CornerRadius(5f))
     if (word != null) {
         clipRect(flag.x + 2f, flag.y + 2f, flag.x + flagW - 2f, flag.y + flagH - 2f) {
-            titanWordPic(word, Offset(flag.x + 3f, flag.y + 3f), flagW - 6f, flagH - 6f)
+            titanWordPic(word, Offset(flag.x + 3f, flag.y + 3f), flagW - 6f, flagH - 6f, t)
         }
     }
     if (jump < 0.05f) {
@@ -411,7 +412,7 @@ fun DrawScope.titanLaidOut(left: Float, y: Float, len: Float) {
  * The big picture on a word card: each drawing cues exactly one word (the letters are optional
  * decoration, never the thing a toddler has to read).
  */
-fun DrawScope.titanWordPic(word: String, box: Offset, w: Float, h: Float) {
+fun DrawScope.titanWordPic(word: String, box: Offset, w: Float, h: Float, time: Float = 0f) {
     val c = Offset(box.x + w / 2f, box.y + h / 2f)
     when (word) {
         "big" -> {
@@ -445,44 +446,8 @@ fun DrawScope.titanWordPic(word: String, box: Offset, w: Float, h: Float) {
             fish(left, baseline, bigW, fill, outline)
             fish(left + bigW + gap, baseline, tinyW, fill, outline)
         }
-        "tail" -> {
-            // The whole small snake, faded; only its tail is bright and glowing.
-            val faded = Color(0xFF5DAE4B).copy(alpha = 0.38f)
-            val body = Path().apply {
-                moveTo(box.x + w * 0.16f, c.y + h * 0.18f)
-                quadraticTo(box.x + w * 0.22f, box.y + h * 0.12f, c.x - w * 0.02f, c.y - h * 0.02f)
-                quadraticTo(box.x + w * 0.72f, c.y + h * 0.18f, box.x + w * 0.78f, c.y + h * 0.22f)
-            }
-            drawPath(body, faded, style = Stroke(h * 0.11f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-            paperOval(faded, Offset(box.x + w * 0.08f, c.y + h * 0.02f), Size(h * 0.28f, h * 0.24f))
-            drawCircle(Color.White.copy(alpha = 0.45f), h * 0.04f, Offset(box.x + w * 0.16f, c.y + h * 0.12f))
-            val tip = Offset(box.x + w * 0.86f, c.y + h * 0.20f)
-            val glow = Path().apply {
-                moveTo(box.x + w * 0.55f, c.y + h * 0.08f)
-                quadraticTo(box.x + w * 0.72f, c.y + h * 0.18f, tip.x, tip.y)
-            }
-            drawPath(glow, Color(0xAAFFF59D), style = Stroke(h * 0.22f, cap = StrokeCap.Round))
-            drawPath(glow, Color(0xFF7CB342), style = Stroke(h * 0.11f, cap = StrokeCap.Round))
-            drawCircle(Color(0xCCFFF59D), h * 0.16f, tip)
-            drawCircle(Color(0xFFFFF176), h * 0.08f, tip)
-        }
-        "sss" -> {
-            // A hissing snake (the sound, not the whole word "snake").
-            val body = Path().apply {
-                moveTo(box.x + w * 0.12f, c.y + h * 0.18f)
-                quadraticTo(c.x - w * 0.1f, box.y + h * 0.15f, c.x + w * 0.05f, c.y)
-                quadraticTo(c.x + w * 0.22f, c.y + h * 0.22f, box.x + w * 0.7f, c.y - h * 0.05f)
-            }
-            drawPath(body, Color(0xFF5DAE4B), style = Stroke(h * 0.14f, cap = StrokeCap.Round))
-            paperOval(Color(0xFF5DAE4B), Offset(box.x + w * 0.62f, c.y - h * 0.28f), Size(h * 0.42f, h * 0.36f))
-            drawCircle(Color.White, h * 0.06f, Offset(box.x + w * 0.82f, c.y - h * 0.12f))
-            drawCircle(Color(0xFF263238), h * 0.035f, Offset(box.x + w * 0.84f, c.y - h * 0.12f))
-            // hiss lines
-            for (i in 0..2) {
-                val y = c.y - h * 0.28f + i * h * 0.1f
-                drawLine(Color(0xFF8D6E63), Offset(box.x + w * 0.88f, y), Offset(box.x + w * 0.98f, y - h * 0.04f), 3f, cap = StrokeCap.Round)
-            }
-        }
+        "tail" -> drawSideSnake(box, w, h, time, SideSnake.TAIL)
+        "sss" -> drawSideSnake(box, w, h, time, SideSnake.SSS)
         "fish" -> {
             val fw = w * 0.7f
             val fh = fw * 0.5f
@@ -535,19 +500,7 @@ fun DrawScope.titanWordPic(word: String, box: Offset, w: Float, h: Float) {
                 drawCircle(Color(0xEEFFFFFF), h * 0.03f, Offset(at.x + fw * 0.45f + k * w * 0.03f, waterY - h * 0.08f - (k % 2) * h * 0.05f))
             }
         }
-        "snake" -> {
-            // A whole coiled snake (not just a hiss or a tail).
-            val coil = Path().apply {
-                moveTo(box.x + w * 0.2f, c.y + h * 0.2f)
-                quadraticTo(box.x + w * 0.1f, c.y - h * 0.05f, c.x, c.y - h * 0.05f)
-                quadraticTo(box.x + w * 0.85f, c.y - h * 0.05f, box.x + w * 0.8f, c.y + h * 0.15f)
-                quadraticTo(c.x, c.y + h * 0.32f, box.x + w * 0.28f, c.y + h * 0.12f)
-            }
-            drawPath(coil, Color(0xFF5DAE4B), style = Stroke(h * 0.13f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-            paperOval(Color(0xFF5DAE4B), Offset(box.x + w * 0.16f, c.y - h * 0.02f), Size(h * 0.32f, h * 0.28f))
-            drawCircle(Color.White, h * 0.05f, Offset(box.x + w * 0.26f, c.y + h * 0.06f))
-            drawCircle(Color(0xFF263238), h * 0.03f, Offset(box.x + w * 0.27f, c.y + h * 0.06f))
-        }
+        "snake" -> drawSideSnake(box, w, h, time, SideSnake.SNAKE)
         "swamp" -> {
             // Murky green water, reeds, cattails and a lily pad — no blue pool, no lollipop trees.
             val waterTop = c.y + h * 0.06f
@@ -582,5 +535,238 @@ fun DrawScope.titanWordPic(word: String, box: Offset, w: Float, h: Float) {
             drawPath(notch, Color(0xFF3E6B3C))
         }
         else -> {}
+    }
+}
+
+
+private enum class SideSnake { SNAKE, TAIL, SSS }
+
+/**
+ * One side-view S-snake for the snake, tail and sss cards (and their fish-flag mini pictures):
+ * game green, light spots, pale belly, the same big googly eyes. [SideSnake.SNAKE] has a closed
+ * smile and a small forked tongue; [SideSnake.TAIL] is the same bright snake with its tail tip
+ * wagging, two motion lines and one arrow at the tip; [SideSnake.SSS] has an open mouth and
+ * three air puffs, no tongue.
+ */
+private fun DrawScope.drawSideSnake(box: Offset, w: Float, h: Float, time: Float, kind: SideSnake) {
+    val n = 90
+    val freq = 1.4f
+    val phase = 2.3f
+    val wag = if (kind == SideSnake.TAIL) sin(time * 6.5f) * 0.040f else 0f
+    val basePts = Array(n + 1) { i ->
+        val t = i / n.toFloat()
+        val x = 0.02f + t * 0.62f
+        val y = 0.52f + 0.185f * sin(2f * PI.toFloat() * freq * t + phase)
+        Offset(x, y)
+    }
+    fun tangent(pts: Array<Offset>, i: Int): Offset {
+        val i0 = (i - 1).coerceAtLeast(0)
+        val i1 = (i + 1).coerceAtMost(pts.lastIndex)
+        val dx = pts[i1].x - pts[i0].x
+        val dy = pts[i1].y - pts[i0].y
+        val len = hypot(dx, dy).coerceAtLeast(0.0001f)
+        return Offset(dx / len, dy / len)
+    }
+    val pts = Array(n + 1) { i ->
+        val t = i / n.toFloat()
+        val u = tangent(basePts, i)
+        val px = -u.y
+        val py = u.x
+        val infl = (1f - t / 0.20f).coerceIn(0f, 1f).pow(1.3f)
+        Offset(basePts[i].x + px * wag * infl, basePts[i].y + py * wag * infl)
+    }
+    fun rad(t: Float) = 0.055f * t.pow(0.7f)
+
+    val tops = Array(n + 1) { Offset.Zero }
+    val bots = Array(n + 1) { Offset.Zero }
+    val norms = Array(n + 1) { Offset.Zero }
+    val tans = Array(n + 1) { Offset.Zero }
+    for (i in 0..n) {
+        val t = i / n.toFloat()
+        val u = tangent(pts, i)
+        val nx = u.y
+        val ny = -u.x
+        val r = rad(t)
+        tops[i] = Offset(pts[i].x + nx * r, pts[i].y + ny * r)
+        bots[i] = Offset(pts[i].x - nx * r, pts[i].y - ny * r)
+        norms[i] = Offset(nx, ny)
+        tans[i] = u
+    }
+    val neck = pts[n]
+    val uEnd = tans[n]
+    val nEnd = norms[n]
+    val hc = Offset(neck.x + uEnd.x * 0.09f, neck.y + uEnd.y * 0.09f)
+    val hw = 0.26f
+    val hh = 0.20f
+    val rn = rad(1f) * 0.7f
+    val extTop = Offset(hc.x + nEnd.x * rn, hc.y + nEnd.y * rn)
+    val extBot = Offset(hc.x - nEnd.x * rn, hc.y - nEnd.y * rn)
+    val tip = pts[0]
+
+    // Bounds hug the drawn snake (eyes, tongue, arrow, puffs) so it can fill ~75% of the card.
+    val extras = mutableListOf<Offset>()
+    extras += Offset(hc.x - 0.02f, hc.y - 0.15f) // googly eyes sit on top of the head
+    extras += Offset(hc.x + hw * 0.50f + 0.08f, hc.y + hh * 0.16f) // tongue tip
+    if (kind == SideSnake.TAIL) {
+        extras += Offset(tip.x - 0.12f, tip.y + 0.17f) // arrow from below-left
+        extras += Offset(tip.x - 0.08f, tip.y - 0.06f)
+    }
+    if (kind == SideSnake.SSS) {
+        extras += Offset(hc.x + hw * 0.48f + 0.14f, hc.y - 0.08f)
+        extras += Offset(hc.x + hw * 0.48f + 0.14f, hc.y + 0.06f)
+    }
+    var minX = Float.POSITIVE_INFINITY
+    var maxX = Float.NEGATIVE_INFINITY
+    var minY = Float.POSITIVE_INFINITY
+    var maxY = Float.NEGATIVE_INFINITY
+    fun include(p: Offset) {
+        minX = min(minX, p.x); maxX = max(maxX, p.x)
+        minY = min(minY, p.y); maxY = max(maxY, p.y)
+    }
+    tops.forEach(::include)
+    bots.forEach(::include)
+    extras.forEach(::include)
+    val dw = (maxX - minX).coerceAtLeast(0.01f)
+    val dh = (maxY - minY).coerceAtLeast(0.01f)
+    // About 75% of the card: the picture box is the top 88% of the card.
+    val fill = 0.94f
+    val scale = min(w * fill / dw, h * fill / dh)
+    val ox = box.x + (w - dw * scale) / 2f - minX * scale
+    val oy = box.y + (h - dh * scale) / 2f - minY * scale
+    fun P(p: Offset) = Offset(ox + p.x * scale, oy + p.y * scale)
+
+    val body = Path()
+    val bodyTop = tops.toList() + extTop
+    val bodyBot = bots.toList() + extBot
+    bodyTop.forEachIndexed { i, p ->
+        val q = P(p)
+        if (i == 0) body.moveTo(q.x, q.y) else body.lineTo(q.x, q.y)
+    }
+    bodyBot.asReversed().forEach { p ->
+        val q = P(p)
+        body.lineTo(q.x, q.y)
+    }
+    body.close()
+
+    val headC = P(hc)
+    val headW = hw * scale
+    val headH = hh * scale
+    val ow = max(2.2f, 0.012f * scale)
+    // White cut edge of body and head, then green on top so the neck joins cleanly.
+    drawPath(body, Color.White, style = Stroke(ow * 2f, join = StrokeJoin.Round, cap = StrokeCap.Round))
+    drawOval(Color.White, Offset(headC.x - headW / 2f - ow, headC.y - headH / 2f - ow), Size(headW + ow * 2f, headH + ow * 2f))
+    drawPath(body, SnakeGreen)
+    drawOval(SnakeGreen, Offset(headC.x - headW / 2f, headC.y - headH / 2f), Size(headW, headH))
+
+    val belly = Path()
+    for (i in 0..n) {
+        val mx = (tops[i].x + bots[i].x) * 0.5f
+        val my = (tops[i].y + bots[i].y) * 0.5f
+        val bx = mx + (bots[i].x - mx) * 0.34f
+        val by = my + (bots[i].y - my) * 0.34f
+        val q = P(Offset(bx, by))
+        if (i == 0) belly.moveTo(q.x, q.y) else belly.lineTo(q.x, q.y)
+    }
+    for (i in n downTo 0) {
+        val q = P(bots[i])
+        belly.lineTo(q.x, q.y)
+    }
+    belly.close()
+    drawPath(belly, SnakeBelly)
+
+    for (t in listOf(0.18f, 0.33f, 0.48f, 0.63f, 0.76f)) {
+        val i = (t * n).toInt()
+        val r = rad(t)
+        if (r < 0.012f) continue
+        val sc = P(pts[i])
+        val sw = r * 0.42f * scale
+        val sh = r * 0.24f * scale
+        drawOval(SnakeSpot, Offset(sc.x - sw, sc.y - sh), Size(sw * 2f, sh * 2f))
+    }
+
+    // Chin and a spot on the back of the head, same as the titanoboa.
+    drawOval(
+        SnakeBelly,
+        Offset(headC.x + 0.01f * scale, headC.y + 0.01f * scale),
+        Size(hw * 0.46f * scale, hh * 0.42f * scale),
+    )
+    drawOval(
+        SnakeSpot,
+        Offset(headC.x - hw * 0.40f * scale, headC.y - hh * 0.16f * scale),
+        Size(hw * 0.30f * scale, hh * 0.24f * scale),
+    )
+
+    fun eye(ex: Float, ey: Float, s: Float) {
+        val er = 0.060f * s * scale
+        val e = P(Offset(hc.x + ex, hc.y + ey))
+        val ring = max(1.4f, 0.0055f * scale)
+        drawCircle(SnakeDark, er + ring, e)
+        drawCircle(Color.White, er, e)
+        val pupil = e + Offset(er * 0.14f, er * 0.05f)
+        drawCircle(Color(0xFF1E1E1E), er * 0.50f, pupil)
+        drawCircle(Color.White, er * 0.20f, e + Offset(-er * 0.20f, -er * 0.32f))
+    }
+    eye(-0.01f, -0.075f, 0.86f)
+    eye(0.055f, -0.058f, 1.05f)
+
+    if (kind == SideSnake.SSS) {
+        val m = P(Offset(hc.x + hw * 0.26f, hc.y + hh * 0.08f))
+        drawOval(Color(0xFF60302A), m, Size(0.085f * scale, 0.065f * scale))
+        drawOval(Color(0xFFBC4E4E), Offset(m.x + 0.018f * scale, m.y + 0.02f * scale), Size(0.050f * scale, 0.035f * scale))
+        val puffs = listOf(
+            Triple(0.06f, -0.02f, 1.0f),
+            Triple(0.12f, -0.07f, 0.85f),
+            Triple(0.12f, 0.045f, 0.8f),
+        )
+        for ((px, py, s) in puffs) {
+            val q = P(Offset(hc.x + hw * 0.48f + px, hc.y + py))
+            val rr = 0.028f * s * scale
+            drawArc(
+                Color(0xFF468CA0), 210f, 220f, false,
+                Offset(q.x - rr, q.y - rr * 0.75f), Size(rr * 2f, rr * 1.5f),
+                style = Stroke(max(1.6f, 0.007f * scale), cap = StrokeCap.Round),
+            )
+        }
+    } else {
+        val sm = P(Offset(hc.x + 0.02f, hc.y + 0.005f))
+        drawArc(
+            Color(0xFF2E5E28), 20f, 125f, false,
+            Offset(sm.x, sm.y), Size(0.10f * scale, 0.06f * scale),
+            style = Stroke(max(1.6f, 0.008f * scale), cap = StrokeCap.Round),
+        )
+        val mouth = P(Offset(hc.x + hw * 0.50f, hc.y + hh * 0.04f))
+        val mid = P(Offset(hc.x + hw * 0.50f + 0.035f, hc.y + hh * 0.06f))
+        val tip1 = P(Offset(hc.x + hw * 0.50f + 0.07f, hc.y - hh * 0.05f))
+        val tip2 = P(Offset(hc.x + hw * 0.50f + 0.075f, hc.y + hh * 0.16f))
+        val tw = max(1.5f, 0.0065f * scale)
+        val tongue = Color(0xFFC62828)
+        drawLine(tongue, mouth, mid, tw, cap = StrokeCap.Round)
+        drawLine(tongue, mid, tip1, tw, cap = StrokeCap.Round)
+        drawLine(tongue, mid, tip2, tw, cap = StrokeCap.Round)
+    }
+
+    if (kind == SideSnake.TAIL) {
+        // From below-left, pointing up at the pointed tail tip.
+        val start = P(Offset(tip.x - 0.11f, tip.y + 0.16f))
+        val end = P(Offset(tip.x - 0.012f, tip.y + 0.018f))
+        val orange = Color(0xFFEF6C00)
+        drawLine(orange, start, end, max(4f, 0.024f * scale), cap = StrokeCap.Round)
+        val ang = atan2(end.y - start.y, end.x - start.x)
+        val ah = 0.055f * scale
+        val left = Offset(end.x - ah * cos(ang - 0.5f), end.y - ah * sin(ang - 0.5f))
+        val right = Offset(end.x - ah * cos(ang + 0.5f), end.y - ah * sin(ang + 0.5f))
+        val arrow = Path().apply {
+            moveTo(end.x, end.y)
+            lineTo(left.x, left.y)
+            lineTo(right.x, right.y)
+            close()
+        }
+        drawPath(arrow, orange)
+        val motion = Color(0xFF2E6E37)
+        for (off in listOf(-0.055f, 0.06f)) {
+            val a = P(Offset(tip.x - 0.07f, tip.y + off))
+            val b = P(Offset(tip.x - 0.018f, tip.y + off * 0.35f))
+            drawLine(motion, a, b, max(1.6f, 0.008f * scale), cap = StrokeCap.Round)
+        }
     }
 }

@@ -116,6 +116,13 @@ object Titan {
     const val YOUR_TURN = "Your turn!"
     /** How long he waits after "Your turn!" for a try, then he models the word once more. */
     const val TURN_WAIT_MS = 4000L
+    /** Quick wiggle + splash right after the fish is tapped (visible within ~0.1s). */
+    const val FISH_WIGGLE_MS = 140L
+    /** Then the fish swims to the card. */
+    const val FISH_SWIM_MS = 900L
+    /** Rory starts the word this long after the fish arrives. */
+    const val WORD_AFTER_ARRIVAL_MS = 300L
+    val FISH_ARRIVE_MS = FISH_WIGGLE_MS + FISH_SWIM_MS
     /** A breath between the short sentences of a fact. */
     const val FACT_GAP_MS = 500L
     val BURST_LINES = listOf("You tried it! Zoom!", "Nice trying! Zoom!")
@@ -198,6 +205,8 @@ object Titan {
         fish: Box?,
         /** Bear, Rory and the snake's head: the card and close-up must stay off these. */
         keepClear: List<Box> = emptyList(),
+        /** The snake's body, so "got it" never sits on it (any lane, including the bottom). */
+        snake: Box? = null,
     ): Hud {
         val margin = 8f
         val pad = 12f
@@ -224,25 +233,34 @@ object Titan {
         // "got it": fixed width, one line, fully inside the margins, at least 48dp, clear of the
         // fish, the card and the corners.
         val edge = max(margin, pad)
+        fun hitsSnake(b: Box) = snake != null && b.overlaps(snake, 8f)
+        val underSpeaker = Box(sw - gotW - edge, bar + 8f, gotW, gotH)
         var got = Box(sw - gotW - edge, sh - gotH - edge, gotW, gotH)
-        if (fish != null && got.overlaps(fish, 10f) || got.overlaps(card, 10f) || !onScreen(got) || keepClear.any { got.overlaps(it, 8f) }) {
+        if ((fish != null && got.overlaps(fish, 10f)) || got.overlaps(card, 10f) || !onScreen(got) ||
+            keepClear.any { got.overlaps(it, 8f) } || hitsSnake(got)
+        ) {
             val spots = listOf(
+                underSpeaker,
                 Box(sw - gotW - edge, sh - gotH - edge, gotW, gotH),
                 Box(edge, sh - gotH - edge, gotW, gotH),
                 Box(sw - gotW - edge, (fish?.y ?: card.y) - gotH - pad, gotW, gotH),
                 Box((fish?.x ?: card.x) - gotW - pad, sh - gotH - edge, gotW, gotH),
                 Box(card.x, (sh - gotH - edge).coerceAtLeast(card.bottom + pad), gotW, gotH),
+                Box(edge, bar + 8f, gotW, gotH),
             )
             got = spots.firstOrNull {
                 onScreen(it) && !it.overlaps(card, 10f) && (fish == null || !it.overlaps(fish, 10f)) &&
-                    !inCorner(it, true) && !inCorner(it, false) && keepClear.none { k -> it.overlaps(k, 8f) }
-            } ?: got
+                    !inCorner(it, true) && !inCorner(it, false) && keepClear.none { k -> it.overlaps(k, 8f) } &&
+                    !hitsSnake(it)
+            } ?: underSpeaker
         }
 
         // The close-up: beside the card (below the snake when the card is), never on the riders
         // or the head, never on the card, the buttons or "got it".
         val below = headY + headR * 1.15f
         val cands = listOf(
+            Box(card.x, (card.y - bubble - 12f).coerceAtLeast(bar), bubble, bubble),
+            Box(card.right - bubble, (card.y - bubble - 12f).coerceAtLeast(bar), bubble, bubble),
             Box(card.x - bubble - 12f, card.y + (cardH - bubble) / 2f, bubble, bubble),
             Box(card.right + 12f, card.y + (cardH - bubble) / 2f, bubble, bubble),
             Box(card.x - bubble - 12f, card.y, bubble, bubble),
@@ -305,6 +323,15 @@ object Titan {
 class TitanRun(val items: List<Titan.Item>, val end: Float, startLane: Int = 1) {
     enum class Phase { RUN, FISH, CARD, DONE }
 
+    /**
+     * Where the word loop is, once a fish is caught.
+     * APPROACH: wiggle, swim to the card, and the short pause before Rory speaks.
+     * MODEL: Rory is saying the word (the two models, and the model after the wait).
+     * TURN: the 4s "Your turn!" wait — the only time a tap or sound is a try, and the only
+     * time the card, Rory or the speaker replays the word.
+     */
+    enum class WordStage { NONE, APPROACH, MODEL, TURN }
+
     sealed interface Event {
         data class Bonk(val item: Titan.Item, val bonks: Int) : Event
         data class Sunk(val item: Titan.Item) : Event
@@ -341,6 +368,19 @@ class TitanRun(val items: List<Titan.Item>, val end: Float, startLane: Int = 1) 
     /** The word whose card is up. */
     val cardWord: Int? get() = if (phase == Phase.CARD) fish?.word else null
 
+    var wordStage = WordStage.NONE
+        private set
+
+    fun setWordStage(stage: WordStage) {
+        wordStage = if (phase == Phase.CARD) stage else WordStage.NONE
+    }
+
+    /** A replay (card, Rory close-up, speaker) is allowed only during the Your-turn wait. */
+    fun canReplayWord(): Boolean = phase == Phase.CARD && wordStage == WordStage.TURN
+
+    /** A tap or sound counts as a try only during the Your-turn wait. */
+    fun canTryWord(): Boolean = phase == Phase.CARD && wordStage == WordStage.TURN
+
     val speed: Float get() = when {
         phase != Phase.RUN || wobbleLeft > 0 -> 0f
         burstLeft > 0 -> Titan.SPEED * Titan.BURST
@@ -366,18 +406,21 @@ class TitanRun(val items: List<Titan.Item>, val end: Float, startLane: Int = 1) 
     /** A tap on the waiting fish. */
     fun tapFish(): Event? {
         val f = fish ?: return null
+        if (phase == Phase.CARD) return null // word loop already started: ignore, never restart Rory
         if (phase != Phase.FISH) return null
         phase = Phase.CARD
+        wordStage = WordStage.APPROACH
         caught[f.id] = 0L
         return Event.Caught(f)
     }
 
     /** A try (a tap or a sound) on the word card: the ungraded speed burst, a reward for trying. */
     fun tapCard(): Event? {
-        if (phase != Phase.CARD) return null
+        if (!canTryWord()) return null
         val w = fish?.word ?: return null
         fish = null
         phase = Phase.RUN
+        wordStage = WordStage.NONE
         burstLeft = Titan.BURST_MS
         return Event.Burst(w)
     }
@@ -388,6 +431,7 @@ class TitanRun(val items: List<Titan.Item>, val end: Float, startLane: Int = 1) 
         val w = fish?.word ?: return null
         fish = null
         phase = Phase.RUN
+        wordStage = WordStage.NONE
         return Event.Passed(w)
     }
 

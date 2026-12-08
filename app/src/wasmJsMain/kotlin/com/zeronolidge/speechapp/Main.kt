@@ -129,6 +129,8 @@ private fun testStart(hash: String): Screen? {
                 com.zeronolidge.speechapp.ui.screens.TitanShot.shot = Regex("&shot=([a-z]+)").find(hash)?.groupValues?.get(1)?.let { m -> com.zeronolidge.speechapp.ui.screens.TitanShot.Moment.entries.firstOrNull { it.name.lowercase() == m } }
                 com.zeronolidge.speechapp.ui.screens.TitanShot.word = Regex("&word=(\\d+)").find(hash)?.groupValues?.get(1)?.toIntOrNull()
                 com.zeronolidge.speechapp.ui.screens.TitanShot.cue = Regex("&cue=(\\d+)").find(hash)?.groupValues?.get(1)?.toIntOrNull()
+                com.zeronolidge.speechapp.ui.screens.TitanShot.dir = Regex("&dir=([a-z]+)").find(hash)?.groupValues?.get(1)
+                com.zeronolidge.speechapp.ui.screens.TitanShot.lane = Regex("&lane=(\\d+)").find(hash)?.groupValues?.get(1)?.toIntOrNull()
                 Screen.Titan
             }
             v == "rest" -> Screen.Rest

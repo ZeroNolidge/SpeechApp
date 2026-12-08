@@ -145,6 +145,9 @@ class TitanTest {
         assertEquals(0, r.cardWord)
         assertEquals(0f, r.speed)
         assertNull(r.tapFish(), "one tap catches it")
+        assertEquals(TitanRun.WordStage.APPROACH, r.wordStage)
+        assertNull(r.tapCard(), "a tap before Your turn is not a try")
+        r.setWordStage(TitanRun.WordStage.TURN)
         val burst = r.tapCard()
         assertTrue(burst is TitanRun.Event.Burst && burst.word == 0)
         assertEquals(Titan.SPEED * Titan.BURST, r.speed)
@@ -169,6 +172,7 @@ class TitanTest {
         val r = run(Titan.Item(1, Titan.Kind.FISH, 0, 0.5f, word = 3), end = 3f)
         r.go(5000)
         r.tapFish()
+        r.setWordStage(TitanRun.WordStage.TURN)
         assertNotNull(r.tapCard())
         assertNull(r.tapCard())
     }
@@ -176,7 +180,7 @@ class TitanTest {
     @Test fun bonkEndsABurst() {
         val r = run(Titan.Item(1, Titan.Kind.FISH, 1, 0.5f, word = 0), Titan.Item(2, Titan.Kind.LOG, 1, 1.2f), end = 3f)
         r.go(5000)
-        r.tapFish(); r.tapCard()
+        r.tapFish(); r.setWordStage(TitanRun.WordStage.TURN); r.tapCard()
         val ev = r.go(3000)
         assertTrue(ev.any { it is TitanRun.Event.Bonk })
         assertEquals(0L, r.burstLeft)
@@ -201,7 +205,11 @@ class TitanTest {
             var t = 0
             while (r.phase != TitanRun.Phase.DONE && t < 200000) {
                 r.step(16); t += 16
-                if (r.phase == TitanRun.Phase.FISH) { r.tapFish(); seen += r.cardWord!!; r.tapCard() }
+                if (r.phase == TitanRun.Phase.FISH) {
+                    r.tapFish(); seen += r.cardWord!!
+                    r.setWordStage(TitanRun.WordStage.TURN)
+                    r.tapCard()
+                }
             }
             assertEquals(TitanRun.Phase.DONE, r.phase, "beat $b")
             assertEquals(Titan.beatWords[b], seen)
@@ -360,5 +368,49 @@ class TitanTest {
         assertFalse("Hop on" in Titan.INTRO)
         assertEquals("Tap the fish.", Titan.FISH_LINE)
         assertEquals("Bonk!", Titan.BONK_LINE)
+    }
+
+    @Test fun wordLoopIgnoresTapsUntilYourTurn() {
+        val r = run(Titan.Item(1, Titan.Kind.FISH, 1, 1f, word = 5), end = 3f)
+        r.go(10000)
+        assertNotNull(r.tapFish())
+        assertEquals(TitanRun.Phase.CARD, r.phase)
+        assertEquals(TitanRun.WordStage.APPROACH, r.wordStage)
+        assertNull(r.tapFish(), "a second fish tap during the approach is ignored")
+        assertEquals(TitanRun.Phase.CARD, r.phase)
+        assertFalse(r.canReplayWord())
+        assertFalse(r.canTryWord())
+
+        r.setWordStage(TitanRun.WordStage.MODEL)
+        assertNull(r.tapCard(), "taps during the two models are not a try")
+        assertNull(r.tapFish())
+        assertFalse(r.canReplayWord())
+        assertEquals(TitanRun.Phase.CARD, r.phase)
+
+        r.setWordStage(TitanRun.WordStage.TURN)
+        assertTrue(r.canReplayWord())
+        assertTrue(r.canTryWord())
+        val burst = r.tapCard()
+        assertTrue(burst is TitanRun.Event.Burst)
+        assertEquals(TitanRun.Phase.RUN, r.phase)
+    }
+
+    @Test fun gotItStaysOffTheBottomLaneSnake() {
+        for ((sw, sh) in listOf(390f to 844f, 1180f to 820f)) {
+            val bar = 80f + 26f
+            val corner = 80f
+            val cardW = minOf(sw * 0.42f, 240f)
+            val cardH = cardW * 0.88f
+            val bubble = minOf(sw, sh) * 0.28f
+            val gotW = 160f
+            val gotH = 48f
+            // Bottom lane: the snake runs along the bottom of the screen.
+            val snake = Titan.Box(0f, sh * 0.78f, sw * 0.7f, sh * 0.20f)
+            val headY = sh * 0.86f
+            val hud = Titan.hud(sw, sh, bar, corner, cardW, cardH, bubble, gotW, gotH, sw * 0.4f, headY, 36f, null, emptyList(), snake)
+            assertTrue(!hud.gotIt.overlaps(snake, 4f), "got it on the bottom-lane snake $sw")
+            assertTrue(hud.gotIt.y >= bar, "got it under the top buttons $sw")
+            assertTrue(hud.gotIt.x >= 8f && hud.gotIt.right <= sw - 8f && hud.gotIt.bottom <= sh - 8f, "got it inside safe area $sw")
+        }
     }
 }
