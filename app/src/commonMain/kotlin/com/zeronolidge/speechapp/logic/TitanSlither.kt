@@ -53,7 +53,11 @@ object Titan {
      */
     data class Word(val text: String, val pic: String, val node: String, val level: Int, val mouth: String)
 
-    /** Story order (the 'sss' card is the sound on its own, before the s-blends). */
+    /**
+     * test67: the whole word catalogue (indexes are what the fish carry). "sss" is the sound on
+     * its own: the warm-up card at the start of every visit, before the five words
+     * ([TitanVariety] picks those: 3 target words, 1 review word, 1 easy win).
+     */
     val words = listOf(
         Word("big", "🐘", "talk:b", 1, "b"),
         Word("tail", "🦎", "talk:t", 1, "t"),
@@ -63,46 +67,92 @@ object Titan {
         Word("swim", "🏊", "talk:blends", 1, "s"),
         Word("snake", "🐍", "talk:blends", 1, "s"),
         Word("swamp", "🌿", "talk:blends", 1, "s"),
+        Word("sun", "☀️", "talk:s", 1, "s"),
+        Word("sand", "🏖️", "talk:s", 1, "s"),
+        Word("seal", "🦭", "talk:s", 1, "s"),
+        Word("sock", "🧦", "talk:s", 1, "s"),
+        Word("bus", "🚌", "talk:s", 3, "b"),
+        Word("grass", "🌱", "talk:s", 3, "s"),
+        Word("snail", "🐌", "talk:blends", 1, "s"),
+        Word("swing", "🛝", "talk:blends", 1, "s"),
+        Word("sleep", "😴", "talk:blends", 1, "s"),
+        Word("slide", "🛝", "talk:blends", 1, "s"),
+        Word("spin", "🌀", "talk:blends", 1, "s"),
+        Word("stick", "🪵", "talk:blends", 1, "s"),
+        Word("star", "⭐", "talk:blends", 1, "s"),
+        Word("smile", "😁", "talk:blends", 1, "s"),
+        Word("spoon", "🥄", "talk:blends", 1, "s"),
+        Word("soap", "🧼", "talk:s", 1, "s"),
+        Word("stop", "🛑", "talk:blends", 1, "s"),
+        Word("saw", "🪚", "talk:s", 1, "s"),
+        Word("egg", "🥚", "talk:g", 3, "open"),
+        Word("leaf", "🍃", "talk:l", 1, "l"),
     )
 
-    /** One picture choice. */
-    data class Pic(val emoji: String, val label: String)
+    /** Aida's pools: s and s-blend target words, and the easy wins. */
+    val targetWords = listOf(
+        "sun", "sand", "seal", "sock", "bus", "grass", "snake", "snail", "swim", "swamp", "swing",
+        "sleep", "slide", "spin", "stick", "star", "smile", "spoon", "soap", "stop", "saw",
+    )
+    val easyWords = listOf("big", "fish", "tail", "egg", "leaf")
+    const val WARMUP = "sss"
 
-    /** A fact Rory says (one short sentence or two), and its question. */
-    data class Fact(val line: String, val chip: String, val ask: String, val right: Pic, val wrong: Pic, val reveal: String)
+    fun wordIndex(text: String): Int = words.indexOfFirst { it.text == text }
 
+    /** One picture choice: [pic] names its paper picture (a drawable, titan_<pic>). */
+    data class Pic(val pic: String, val label: String)
+
+    /**
+     * A fact Rory says (one short sentence), its picture, and its two-picture question.
+     * [known]: shown by the fossils or true of snakes today; false = "scientists think".
+     */
+    data class Fact(val line: String, val chip: String, val ask: String, val right: Pic, val wrong: Pic, val reveal: String, val known: Boolean = true)
+
+    /** The 20 checked facts (titan-variety/facts.md), each 8 words or fewer. */
     val facts = listOf(
-        Fact(
-            "Titanoboa was the biggest snake ever found. About 40 feet long, as long as a school bus.",
-            "🚌 about 40 feet!",
-            "Titanoboa was as long as a what?",
-            Pic("🚌", "school bus"), Pic("🐈", "cat"),
-            "As long as a school bus!",
-        ),
-        Fact(
-            "Titanoboa lived in hot, wet swamps. Long, long ago, after the dinosaurs.",
-            "🌴 hot, wet swamps",
-            "Where did Titanoboa live?",
-            Pic("🌴", "hot, wet swamp"), Pic("⛄", "cold snow"),
-            "In hot, wet swamps!",
-        ),
-        Fact(
-            "It ate big fish.",
-            "🐟 big fish",
-            "What did Titanoboa eat?",
-            Pic("🐟", "big fish"), Pic("🍎", "apples"),
-            "Big fish!",
-        ),
-        Fact(
-            "It squeezed its food. It didn't use venom, as far as scientists can tell.",
-            "🤗 a big squeeze",
-            "How did Titanoboa hold its food?",
-            Pic("🤗", "a squeeze"), Pic("🧪", "venom"),
-            "With a big squeeze!",
-        ),
+        Fact("Titanoboa was one of the biggest snakes ever.", "fact_01", "Which snake was one of the biggest ever?",
+            Pic("fact_01", "giant snake"), Pic("q_tiny", "tiny snake"), "The giant snake!"),
+        Fact("It was as long as a school bus.", "fact_02", "Titanoboa was as long as a what?",
+            Pic("fact_02", "school bus"), Pic("q_cat", "cat"), "As long as a school bus!", known = false),
+        Fact("Scientists think it was heavy like a car.", "fact_03", "How heavy was Titanoboa?",
+            Pic("fact_03", "heavy like a car"), Pic("q_feather", "light like a feather"), "Heavy like a car!", known = false),
+        Fact("It lived long, long ago, after the dinosaurs.", "fact_04", "When did Titanoboa live?",
+            Pic("q_fossil", "long ago"), Pic("q_city", "today"), "Long, long ago!"),
+        Fact("It lived in hot, wet swamps.", "fact_05", "Where did Titanoboa live?",
+            Pic("fact_05", "hot, wet swamp"), Pic("q_snow", "cold snow"), "In hot, wet swamps!"),
+        Fact("Its home was a rainforest in Colombia.", "fact_06", "Where was Titanoboa's home?",
+            Pic("fact_06", "rainforest"), Pic("q_desert", "desert"), "A rainforest in Colombia!"),
+        Fact("Scientists think the Earth was much hotter then.", "fact_07", "What was the Earth like back then?",
+            Pic("fact_07", "hot"), Pic("q_snow", "cold and snowy"), "Much hotter!", known = false),
+        Fact("Scientists think it ate big fish.", "fact_08", "What did Titanoboa eat?",
+            Pic("fact_08", "big fish"), Pic("q_apple", "apples"), "Big fish!", known = false),
+        Fact("Scientists think it squeezed its food.", "fact_09", "How did Titanoboa hold its food?",
+            Pic("fact_09", "a big squeeze"), Pic("q_venom", "venom"), "With a big squeeze!", known = false),
+        Fact("Scientists think it had no venom.", "fact_10", "Did Titanoboa have venom?",
+            Pic("fact_10", "no venom"), Pic("q_venom", "venom"), "No venom!", known = false),
+        Fact("It swallowed its food whole.", "fact_11", "How did Titanoboa eat its food?",
+            Pic("fact_11", "whole"), Pic("q_pieces", "little pieces"), "It swallowed it whole!"),
+        Fact("Scientists think it lived mostly in water.", "fact_12", "Where did Titanoboa spend most of its time?",
+            Pic("fact_12", "in the water"), Pic("q_tree", "up a tree"), "In the water!", known = false),
+        Fact("Its cousins today are boas and anacondas.", "fact_13", "Who are Titanoboa's cousins today?",
+            Pic("fact_13", "boas and anacondas"), Pic("q_lizard", "lizard"), "Boas and anacondas!"),
+        Fact("Scientists found its backbones in a coal mine.", "fact_14", "Where were its backbones found?",
+            Pic("fact_14", "coal mine"), Pic("q_snow", "somewhere cold"), "In a coal mine!"),
+        Fact("Its name means giant boa.", "fact_15", "What does the name Titanoboa mean?",
+            Pic("fact_15", "giant boa"), Pic("q_tiny", "tiny snake"), "Giant boa!"),
+        Fact("Crocodile cousins lived nearby.", "fact_16", "Who lived near Titanoboa?",
+            Pic("fact_16", "crocodile cousin"), Pic("q_penguin", "penguin"), "Crocodile cousins!"),
+        Fact("Snakes smell with their tongues.", "fact_17", "How do snakes smell?",
+            Pic("fact_17", "tongue"), Pic("q_nose", "nose"), "With their tongues!"),
+        Fact("Snakes shed their skin as they grow.", "fact_18", "What do snakes do as they grow?",
+            Pic("fact_18", "shed their skin"), Pic("q_egg", "lay an egg"), "They shed their skin!"),
+        Fact("Snakes have no legs, so they slither.", "fact_19", "Why do snakes slither?",
+            Pic("fact_19", "no legs"), Pic("q_lizard", "legs"), "They have no legs!"),
+        Fact("Snakes can't blink.", "fact_20", "Can snakes blink?",
+            Pic("fact_20", "eyes always open"), Pic("q_closed", "eyes shut"), "No, snakes can't blink!"),
     )
 
-    /** The words each beat's fish carry, in story order. */
+    /** The old fixed story order, kept for the screenshot hooks and tests: 4 beats of words. */
     val beatWords: List<List<Int>> = listOf(listOf(0, 1), listOf(2, 3), listOf(4, 5), listOf(6))
 
     // ---------------------------------------------------------------- what Rory says
@@ -282,10 +332,11 @@ object Titan {
 
     // ---------------------------------------------------------------- the courses
 
-    enum class Kind { LOG, LILY, VINE, FISH }
+    /** test67: ROCK (mossy rocks, rainy look) and ROOT (a mangrove root arch, jungle look) join the old three. */
+    enum class Kind { LOG, LILY, VINE, ROCK, ROOT, FISH }
 
     data class Item(val id: Int, val kind: Kind, val lane: Int, val at: Float, val word: Int = -1) {
-        val obstacle get() = kind == Kind.LOG || kind == Kind.LILY || kind == Kind.VINE
+        val obstacle get() = kind != Kind.FISH
     }
 
     /**
@@ -294,13 +345,12 @@ object Titan {
      * (RESTART_BACK) never lands on another obstacle, and the first obstacle starts
      * well ahead of the head.
      */
-    fun course(beat: Int): List<Item> {
-        val ws = beatWords[beat]
-        val obs = listOf(Kind.LOG, Kind.LILY, Kind.VINE)
+    fun course(beat: Int, ws: List<Int> = beatWords[beat], look: TitanLook? = null): List<Item> {
+        val obs = look?.let { listOf(it.obstacle, it.obstacle, it.obstacle) } ?: listOf(Kind.LOG, Kind.LILY, Kind.VINE)
         val out = mutableListOf<Item>()
         var id = beat * 100
         var x = max(0.9f, HEAD_CLEAR + HIT_HALF + 0.55f)
-        val pattern = listOf(listOf(1, 0, 2), listOf(0, 2, 1), listOf(2, 1, 0), listOf(1, 2, 0))[beat]
+        val pattern = listOf(listOf(1, 0, 2), listOf(0, 2, 1), listOf(2, 1, 0), listOf(1, 2, 0))[beat % 4]
         pattern.forEachIndexed { i, lane ->
             out += Item(id++, obs[(i + beat) % 3], lane, x)
             // A word fish swims in the lane that is neither this obstacle's nor the next one's, so
@@ -313,7 +363,7 @@ object Titan {
         return out
     }
 
-    fun courseEnd(beat: Int): Float = (course(beat).maxOf { it.at } + 0.7f)
+    fun courseEnd(beat: Int, ws: List<Int> = beatWords[beat], look: TitanLook? = null): Float = (course(beat, ws, look).maxOf { it.at } + 0.7f)
 }
 
 /**
@@ -506,7 +556,10 @@ class TitanRun(val items: List<Titan.Item>, val end: Float, startLane: Int = 1) 
  * The whole visit: beat runs, facts, questions (each missed one back once, one question later,
  * the right answer on the other side), then "how long was I?" and the end.
  */
-class TitanFlow {
+class TitanFlow(
+    /** test67: this visit's facts (Titan.facts indexes), one per beat: 2 or 3 from the deck. */
+    val runFacts: List<Int> = listOf(0, 1, 2, 3),
+) {
     sealed interface Step {
         data class Run(val beat: Int) : Step
         data class Fact(val beat: Int) : Step
@@ -529,9 +582,12 @@ class TitanFlow {
         step = Step.Fact(s.beat)
     }
 
+    /** The fact (Titan.facts index) beat [beat] tells. */
+    fun factOf(beat: Int): Int = runFacts[beat.coerceIn(0, runFacts.lastIndex)]
+
     fun factDone() {
         val s = step as? Step.Fact ?: return
-        step = Step.Question(s.beat, retry = false)
+        step = Step.Question(factOf(s.beat), retry = false)
     }
 
     /** The question was answered; [missedIt]: any wrong tap first. */
@@ -542,7 +598,7 @@ class TitanFlow {
             round++
         }
         // (Missed again on its retry: Rory has shown the answer; it isn't asked a third time.)
-        val ending = round >= Titan.facts.size
+        val ending = round >= runFacts.size
         val due = waiting.firstOrNull { it.second <= round || ending }
         step = when {
             due != null -> { waiting.remove(due); Step.Question(due.first, retry = true) }

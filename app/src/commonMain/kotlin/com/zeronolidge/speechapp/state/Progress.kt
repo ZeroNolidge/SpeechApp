@@ -200,6 +200,21 @@ class Progress(private val prefs: Prefs) {
         return titanRuns
     }
 
+    /**
+     * test67: the next Titan Slither visit's plan (look, facts, words), from the saved decks and
+     * word history; the decks move on and are saved straight away, so a reload keeps them.
+     */
+    fun nextTitanPlan(rnd: kotlin.random.Random = kotlin.random.Random.Default): com.zeronolidge.speechapp.logic.TitanPlan {
+        val v = com.zeronolidge.speechapp.logic.TitanVariety.load(prefs.getString(com.zeronolidge.speechapp.logic.TitanVariety.KEY, null))
+        val plan = v.nextPlan(rnd)
+        prefs.edit().putString(com.zeronolidge.speechapp.logic.TitanVariety.KEY, v.save()).apply()
+        return plan
+    }
+
+    /** test67: Rory's Car opens once this many Rory's Path puzzles are solved. */
+    val pathSolved: Int get() = level("robot_easy")
+    val carSolved: Int get() = level("robot_turn")
+
     /** The last chapter whose stop has already been shown unfolding on the map. */
     var unfoldedSeen by mutableIntStateOf(prefs.getInt("unfoldedSeen", 0))
         private set

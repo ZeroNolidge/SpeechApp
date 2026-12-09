@@ -71,6 +71,15 @@ import com.zeronolidge.speechapp.ui.art.titanSnake
 import com.zeronolidge.speechapp.ui.art.titanSwamp
 import com.zeronolidge.speechapp.ui.art.titanVine
 import com.zeronolidge.speechapp.ui.art.titanWordPic
+import com.zeronolidge.speechapp.ui.art.titanRocks
+import com.zeronolidge.speechapp.ui.art.titanRoot
+import com.zeronolidge.speechapp.ui.art.TitanPics
+import com.zeronolidge.speechapp.ui.art.drawPicFit
+import com.zeronolidge.speechapp.logic.TitanLook
+import com.zeronolidge.speechapp.logic.TitanPlan
+import com.zeronolidge.speechapp.res.Res
+import com.zeronolidge.speechapp.res.allDrawableResources
+import org.jetbrains.compose.resources.imageResource
 import com.zeronolidge.speechapp.ui.components.AnswerCard
 import com.zeronolidge.speechapp.ui.components.ContinueAction
 import com.zeronolidge.speechapp.ui.components.ContinueHost
@@ -99,7 +108,7 @@ import kotlin.math.sin
  * lane (mid lane-change), burst, question or howlong.
  */
 object TitanShot {
-    enum class Moment { RUN, FISH, CARD, TURN, LANE, BURST, QUESTION, HOWLONG, WIGGLE, MOVING, MODEL }
+    enum class Moment { RUN, FISH, CARD, TURN, LANE, BURST, QUESTION, HOWLONG, WIGGLE, MOVING, MODEL, FACT }
     var shot: Moment? = null
     /** With CARD or BURST: that word's card (Titan.words index) instead of the first. */
     var word: Int? = null
@@ -109,6 +118,9 @@ object TitanShot {
     var dir: String? = null
     /** Force the starting lane (0 top .. 2 bottom), for the bottom-lane Got it frame. */
     var lane: Int? = null
+    /** test67: the scene look ("rainy", ...), and with QUESTION or FACT which fact (Titan.facts index). */
+    var look: String? = null
+    var fact: Int? = null
 }
 
 /** Latest word-loop stage, so the corner speaker can refuse to replay mid-line. */
@@ -125,15 +137,34 @@ private val RoryColor = Color(0xFFFFCC80)
 fun TitanScreen(nav: Nav) {
     val app = LocalApp.current
     val shot = TitanShot.shot
+    // test67: this visit's look, facts and words from the saved decks (screenshots: fixed ones).
+    val setup = remember {
+        if (shot == null) {
+            val pl = app.progress.nextTitanPlan()
+            println("TITAN plan look=${pl.look.id} facts=${pl.facts} words=${pl.words.map { w -> Titan.words[w].text }}")
+            pl to pl.beatWords
+        } else {
+            val f = TitanShot.fact ?: 0
+            val beats = Titan.beatWords.toMutableList()
+            TitanShot.word?.let { w -> if (beats.none { w in it }) beats[0] = listOf(w) }
+            TitanPlan(TitanLook.byId(TitanShot.look) ?: TitanLook.SUNNY, List(4) { (f + it) % Titan.facts.size }, beats.flatten()) to beats.toList()
+        }
+    }
+    val plan = setup.first
+    val beats = setup.second
     val flow = remember {
-        TitanFlow().also {
+        TitanFlow(plan.facts).also {
             when (shot) {
-                Moment.QUESTION -> it.jump(TitanFlow.Step.Question(0, false))
-                Moment.HOWLONG -> it.jump(TitanFlow.Step.HowLong, Titan.facts.size)
-                else -> TitanShot.word?.let { w -> Titan.beatWords.indexOfFirst { w in it }.takeIf { b -> b >= 0 }?.let { b -> it.jump(TitanFlow.Step.Run(b), b) } }
+                Moment.QUESTION -> it.jump(TitanFlow.Step.Question(plan.facts[0], false))
+                Moment.FACT -> it.jump(TitanFlow.Step.Fact(0))
+                Moment.HOWLONG -> it.jump(TitanFlow.Step.HowLong, plan.facts.size)
+                else -> TitanShot.word?.let { w -> beats.indexOfFirst { w in it }.takeIf { b -> b >= 0 }?.let { b -> it.jump(TitanFlow.Step.Run(b), b) } }
             }
         }
     }
+    // The paper pictures (titan_*.png), for the word cards, facts and questions.
+    val pics = Res.allDrawableResources.filterKeys { it.startsWith("titan_") }.mapValues { (_, r) -> imageResource(r) }
+    androidx.compose.runtime.SideEffect { TitanPics.map = pics.mapKeys { it.key.removePrefix("titan_") } }
     var step by remember { mutableStateOf(flow.step) }
     val sync = { step = flow.step; println("TITAN step=$step") }
     var lane by remember {
@@ -159,14 +190,15 @@ fun TitanScreen(nav: Nav) {
                 val g = with(density) { TitanGeom(maxWidth.toPx(), maxHeight.toPx()) }
                 when (val s = step) {
                     is TitanFlow.Step.Run -> key(s.beat) {
-                        RiverRun(g, s.beat, lane, shot, onLane = { lane = it }, hintFish = {
+                        RiverRun(g, s.beat, beats.getOrElse(s.beat) { emptyList() }, plan.look, lane, shot, onLane = { lane = it }, hintFish = {
                             if (fishHintsUsed >= Titan.FISH_HINTS) false else { fishHintsUsed++; true }
                         }) { flow.runDone(); sync() }
                     }
-                    is TitanFlow.Step.Fact -> RiverPaused(g, lane) {
-                        FactChip(g, Titan.facts[s.beat], lane)
+                    is TitanFlow.Step.Fact -> RiverPaused(g, lane, plan.look) {
+                        FactChip(g, Titan.facts[flow.factOf(s.beat)], lane)
                         LaunchedEffect(s) {
-                            val f = Titan.facts[s.beat]
+                            if (shot == Moment.FACT) return@LaunchedEffect
+                            val f = Titan.facts[flow.factOf(s.beat)]
                             app.rememberInstruction(f.line)
                             val parts = ClipText.phrases(f.line)
                             for ((i, part) in parts.withIndex()) {
@@ -179,7 +211,7 @@ fun TitanScreen(nav: Nav) {
                             flow.factDone(); sync()
                         }
                     }
-                    is TitanFlow.Step.Question -> RiverPaused(g, lane) {
+                    is TitanFlow.Step.Question -> RiverPaused(g, lane, plan.look) {
                         TitanQuestion(flow, s, shot) { missed -> flow.answered(missed); sync() }
                     }
                     TitanFlow.Step.HowLong, TitanFlow.Step.End -> HowLongScene(g, auto = shot == Moment.HOWLONG, done = step == TitanFlow.Step.End) {
@@ -241,11 +273,11 @@ private class LaneTrail {
  * small "got it".
  */
 @Composable
-private fun RiverRun(g: TitanGeom, beat: Int, startLane: Int, shot: Moment?, onLane: (Int) -> Unit, hintFish: () -> Boolean = { false }, onDone: () -> Unit) {
+private fun RiverRun(g: TitanGeom, beat: Int, beatWords: List<Int>, look: TitanLook, startLane: Int, shot: Moment?, onLane: (Int) -> Unit, hintFish: () -> Boolean = { false }, onDone: () -> Unit) {
     val app = LocalApp.current
     val p = app.progress
     val still = LocalReduceMotion.current
-    val run = remember { TitanRun(Titan.course(beat), Titan.courseEnd(beat), startLane) }
+    val run = remember { TitanRun(Titan.course(beat, beatWords, look), Titan.courseEnd(beat, beatWords, look), startLane) }
     val trail = remember { LaneTrail() }
     var frame by remember { mutableLongStateOf(0L) }
     var giggleAt by remember { mutableLongStateOf(-10_000L) }
@@ -547,14 +579,19 @@ private fun RiverRun(g: TitanGeom, beat: Int, startLane: Int, shot: Moment?, onL
     ) {
         Canvas(Modifier.fillMaxSize()) {
             if (frame < 0) return@Canvas
-            titanSwamp(g, run.dist, t)
+            // Rain and fireflies keep off the word card, the close-up and Rory.
+            val keepOut = buildList {
+                add(keepClear[1])
+                if (run.cardWord != null) { add(hud.card); add(hud.closeup) }
+            }
+            titanSwamp(g, run.dist, t, look, keepOut)
             fun drawItem(it: Titan.Item) {
                 val ahead = it.at - run.dist
                 val x = if (it.kind == Titan.Kind.FISH && (run.fish?.id == it.id || it.id in run.caught)) g.fishWaitX else g.xAt(ahead)
                 if (x < -g.band || x > g.w + g.band) return
                 val y = g.laneY(it.lane.toFloat())
                 when (it.kind) {
-                    Titan.Kind.LOG, Titan.Kind.LILY, Titan.Kind.VINE -> {
+                    Titan.Kind.LOG, Titan.Kind.LILY, Titan.Kind.VINE, Titan.Kind.ROCK, Titan.Kind.ROOT -> {
                         val sank = run.sunk[it.id]
                         val k = sank?.let { s -> (s / 900f).coerceIn(0f, 1f) } ?: 0f
                         if (k >= 1f) return
@@ -564,6 +601,8 @@ private fun RiverRun(g: TitanGeom, beat: Int, startLane: Int, shot: Moment?, onL
                         when (it.kind) {
                             Titan.Kind.LOG -> titanLog(c, g, t, if (hit) 7f else 0f)
                             Titan.Kind.LILY -> titanLily(c, g, t)
+                            Titan.Kind.ROCK -> titanRocks(c, g, t, if (hit) 6f else 0f)
+                            Titan.Kind.ROOT -> titanRoot(c, it.lane, g, if (hit) 6f else 0f)
                             else -> titanVine(c, g, t, if (hit) 1f else 0f)
                         }
                         drawContext.canvas.restore()
@@ -714,13 +753,15 @@ private fun RiverRun(g: TitanGeom, beat: Int, startLane: Int, shot: Moment?, onL
 
 /** The river held still (Rory and Bear on the snake in [lane]) under a fact or a question. */
 @Composable
-private fun RiverPaused(g: TitanGeom, lane: Int, content: @Composable () -> Unit) {
+private fun RiverPaused(g: TitanGeom, lane: Int, look: TitanLook = TitanLook.SUNNY, content: @Composable () -> Unit) {
     val density = LocalDensity.current
     fun Float.dp() = with(density) { this@dp.toDp() }
     val centerY: (Float) -> Float = { x -> g.laneY(lane.toFloat()) + sin(x / g.w * 2f * PI.toFloat() * 1.3f) * g.r * 0.22f * (((g.headX - x) / (g.w * 0.25f)).coerceIn(0f, 1f)) }
     Box(Modifier.fillMaxSize()) {
         Canvas(Modifier.fillMaxSize()) {
-            titanSwamp(g, 0f, 0f)
+            val roryBox = Titan.Box(g.roryCx - g.roryW / 2f, centerY(g.roryCx) - g.bodyR(g.headX - g.roryCx) * 0.45f - g.roryH, g.roryW, g.roryH)
+            // Paused: the fact or question card covers the middle, so keep rain/fireflies off it.
+            titanSwamp(g, 0f, 0f, look, listOf(roryBox, Titan.Box(g.w * 0.12f, g.h * 0.08f, g.w * 0.76f, g.h * 0.84f)))
             titanSnake(g, centerY, 0f, 0f)
         }
         Critter(Species.BEAR, Modifier.size(g.bearW.dp(), g.bearH.dp()).offset { IntOffset((g.bearCx - g.bearW / 2).roundToInt(), (centerY(g.bearCx) - g.bodyR(g.headX - g.bearCx) * 0.45f - g.bearH).roundToInt()) })
@@ -729,14 +770,25 @@ private fun RiverPaused(g: TitanGeom, lane: Int, content: @Composable () -> Unit
     }
 }
 
-/** The fact's picture chip, in the band farthest from the snake. */
+/** The fact's picture card (test67: its paper picture and the line), away from the snake. */
 @Composable
 private fun FactChip(g: TitanGeom, f: Titan.Fact, lane: Int) {
     val density = LocalDensity.current
-    val bar = with(density) { (CornerButtonSize + 30.dp).toPx() }
-    val y = if (lane == 0) g.band * 2f + g.band * 0.1f else maxOf(bar, g.band * 0.1f)
+    val bar = with(density) { (CornerButtonSize + 16.dp).toPx() }
+    val picH = with(density) { (minOf(g.h * 0.34f, g.w * 0.3f)).toDp() }
+    val cardH = with(density) { picH.toPx() } + with(density) { 70.dp.toPx() }
+    // In the top two lanes when the snake is low, else in the bottom two.
+    val y = if (lane == 0) (g.h - cardH - g.h * 0.04f).coerceAtLeast(bar) else bar
     Box(Modifier.fillMaxWidth().offset { IntOffset(0, y.roundToInt()) }, contentAlignment = Alignment.TopCenter) {
-        PaperChip(f.chip, Modifier.popIn(f), fontSize = 26.sp, maxLines = 2)
+        Column(
+            Modifier.popIn(f).paperCard(Color(0xFFFFF8E1), 22.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Canvas(Modifier.size(picH * 1.44f, picH)) {
+                TitanPics.get(f.chip)?.let { drawPicFit(it, Offset.Zero, size.width, size.height) }
+            }
+            Text(f.line, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF3E2723), textAlign = TextAlign.Center, maxLines = 2)
+        }
     }
 }
 
@@ -793,8 +845,10 @@ private fun TitanQuestion(flow: TitanFlow, q: TitanFlow.Step.Question, shot: Mom
                         },
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(pic.emoji, fontSize = (cardSide.value * 0.42f).sp)
-                            Text(pic.label, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF3E2723), textAlign = TextAlign.Center)
+                            Canvas(Modifier.size(cardSide * 0.86f, cardSide * 0.62f)) {
+                                TitanPics.get(pic.pic)?.let { drawPicFit(it, Offset.Zero, size.width, size.height) }
+                            }
+                            Text(pic.label, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF3E2723), textAlign = TextAlign.Center, maxLines = 2)
                         }
                     }
                 }

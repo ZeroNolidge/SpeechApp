@@ -64,6 +64,7 @@ import com.zeronolidge.speechapp.ui.components.popIn
 import com.zeronolidge.speechapp.ui.art.PaperStyle
 import com.zeronolidge.speechapp.ui.Nav
 import com.zeronolidge.speechapp.logic.Coins
+import com.zeronolidge.speechapp.logic.RoryGames
 import com.zeronolidge.speechapp.state.today
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -94,8 +95,9 @@ enum class PracticeKind(val emoji: String, val label: String, val spoken: String
     TAKE_AWAY("➖", "Take away", "Let's take away!", Kid.numbers),
     NEXT("🔁", "What's next?", "What comes next?", Kid.patterns),
     ODD("🔍", "Odd one out", "Which one is different?", Kid.patterns),
-    ROBOT_ARROWS("⬆️", "Robot arrows", "Use arrows to move the robot!", Kid.robot),
-    ROBOT_TURNS("↪️", "Robot turns", "Turn the robot and go forward!", Kid.robot),
+    // test67: the two robot games, redrawn so they look nothing alike (tiles drawn in RoryTiles).
+    ROBOT_ARROWS("👣", RoryGames.PATH_TITLE, "Rory's Path!", Color(0xFFF59AC0)),
+    ROBOT_TURNS("🚗", RoryGames.CAR_TITLE, "Rory's Car!", Color(0xFFA9B4F2)),
     COINS("💰", "Market", "Let's pay with coins at the market!", Kid.numbers),
 }
 
@@ -108,12 +110,13 @@ enum class PracticeKind(val emoji: String, val label: String, val spoken: String
 @Composable
 fun PracticeMenu(nav: Nav) {
     val app = LocalApp.current
-    data class Tile(val emoji: String, val label: String, val spoken: String, val color: Color, val target: Screen, val framed: Boolean = false)
+    data class Tile(val emoji: String, val label: String, val spoken: String, val color: Color, val target: Screen, val framed: Boolean = false, val kind: PracticeKind? = null)
     val tiles = listOf(
         Tile("🗣️", "Talk", "Pick a sound to practice", Kid.talk, Screen.TalkMenu),
         Tile("🔠", "ABC", "The alphabet!", Kid.letters, Screen.Alphabet),
         Tile("🔟", "1 2 3", "Let's learn numbers!", Kid.numbers, Screen.NumberLine),
-    ) + PracticeKind.entries.map { Tile(it.emoji, it.label, it.spoken, it.color, Screen.PracticeGame(it), framed = it == PracticeKind.WHICH_WORD) }
+    ) + PracticeKind.entries.map { Tile(it.emoji, it.label, it.spoken, it.color, Screen.PracticeGame(it), framed = it == PracticeKind.WHICH_WORD, kind = it) }
+    val carLocked = !RoryGames.carUnlocked(PracticeTest.solved ?: app.progress.pathSolved)
     KidScreen("🎯 Practice", nav.home, "Practice games! Tap a picture to play.") {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val w = maxWidth
@@ -137,9 +140,14 @@ fun PracticeMenu(nav: Nav) {
                         row.forEachIndexed { c, t ->
                             val i = r * cols + c
                             Box(Modifier.size(side).popIn(i, (i * 25).coerceAtMost(400)), contentAlignment = Alignment.Center) {
-                                PracticeGridTile(t.emoji, t.label, t.color, t.framed, side) {
-                                    nav.go(t.target)
-                                    app.speaker.say(t.spoken)
+                                val locked = t.kind == PracticeKind.ROBOT_TURNS && carLocked
+                                PracticeGridTile(t.emoji, t.label, t.color, t.framed, side, rory = t.kind?.takeIf { it == PracticeKind.ROBOT_ARROWS || it == PracticeKind.ROBOT_TURNS }, locked = locked) {
+                                    if (locked) {
+                                        app.speaker.say(RoryGames.LOCKED_LINE)
+                                    } else {
+                                        nav.go(t.target)
+                                        app.speaker.say(t.spoken)
+                                    }
                                 }
                             }
                         }
@@ -161,7 +169,7 @@ internal fun practiceColumns(w: Float, h: Float, n: Int, gap: Float): Int =
 
 /** One picture tile in the practice grid: the picture on its cream circle, the word under it. */
 @Composable
-private fun PracticeGridTile(emoji: String, label: String, color: Color, framed: Boolean, side: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
+private fun PracticeGridTile(emoji: String, label: String, color: Color, framed: Boolean, side: androidx.compose.ui.unit.Dp, rory: PracticeKind? = null, locked: Boolean = false, onClick: () -> Unit) {
     PaperButton(color, Modifier.fillMaxSize(), onClick = onClick) {
         Column(
             Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 6.dp),
@@ -170,7 +178,12 @@ private fun PracticeGridTile(emoji: String, label: String, color: Color, framed:
         ) {
             val pic = (side.value * 0.36f).coerceIn(26f, 56f).sp
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                if (framed) FramedPicture(side * 0.5f) else EmojiPic(emoji, pic)
+                when {
+                    rory != null -> RoryTilePicture(rory == PracticeKind.ROBOT_TURNS, side * 0.56f)
+                    framed -> FramedPicture(side * 0.5f)
+                    else -> EmojiPic(emoji, pic)
+                }
+                if (locked) Box(Modifier.align(Alignment.TopEnd).size(side * 0.26f)) { Padlock() }
             }
             Text(
                 label,
@@ -203,6 +216,70 @@ private fun FramedPicture(side: androidx.compose.ui.unit.Dp) {
     ) { Text("🍎", fontSize = (side.value * 0.42f).sp) }
 }
 
+/** Test hook (#test=practice&solved=N, or a game with &solved=N): N puzzles solved. */
+object PracticeTest { var solved: Int? = null }
+
+/**
+ * test67 tiles: Rory's Path (two stepping stones with a blue and a pink arrow footprint on the
+ * garden) and Rory's Car (Rory in his little red car on a gray road), drawn in paper.
+ */
+@Composable
+private fun RoryTilePicture(car: Boolean, side: androidx.compose.ui.unit.Dp) {
+    Box(Modifier.size(side), contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            val s = size.minDimension
+            val o = androidx.compose.ui.geometry.Offset((size.width - s) / 2, (size.height - s) / 2)
+            fun p(x: Float, y: Float) = o + androidx.compose.ui.geometry.Offset(x * s, y * s)
+            paperCircleBg(s, o)
+            if (!car) {
+                for ((c, col) in listOf(p(0.32f, 0.62f) to Color(0xFF4F8FE8), p(0.66f, 0.38f) to Color(0xFFEC5FA0))) {
+                    drawOval(Color(0xFF9C8A72), c - androidx.compose.ui.geometry.Offset(s * 0.2f, s * 0.12f), androidx.compose.ui.geometry.Size(s * 0.4f, s * 0.26f))
+                    drawOval(Color(0xFFD9C7AA), c - androidx.compose.ui.geometry.Offset(s * 0.2f, s * 0.15f), androidx.compose.ui.geometry.Size(s * 0.4f, s * 0.26f))
+                    val up = col == Color(0xFF4F8FE8)
+                    val path = androidx.compose.ui.graphics.Path().apply {
+                        if (up) { moveTo(c.x, c.y - s * 0.12f); lineTo(c.x + s * 0.08f, c.y - s * 0.02f); lineTo(c.x - s * 0.08f, c.y - s * 0.02f) }
+                        else { moveTo(c.x + s * 0.12f, c.y - s * 0.02f); lineTo(c.x + s * 0.02f, c.y - s * 0.1f); lineTo(c.x + s * 0.02f, c.y + s * 0.06f) }
+                        close()
+                    }
+                    drawPath(path, col)
+                    if (up) drawRect(col, c + androidx.compose.ui.geometry.Offset(-s * 0.03f, -s * 0.03f), androidx.compose.ui.geometry.Size(s * 0.06f, s * 0.08f))
+                    else drawRect(col, c + androidx.compose.ui.geometry.Offset(-s * 0.08f, -s * 0.05f), androidx.compose.ui.geometry.Size(s * 0.11f, s * 0.06f))
+                }
+            } else {
+                drawRoundRect(Color(0xFF9AA0A7), p(0.12f, 0.3f), androidx.compose.ui.geometry.Size(s * 0.76f, s * 0.44f), androidx.compose.ui.geometry.CornerRadius(s * 0.06f))
+                drawLine(Color(0xFFF4EBD6), p(0.16f, 0.52f), p(0.84f, 0.52f), s * 0.025f, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(s * 0.06f, s * 0.05f)))
+                // A side-on red car.
+                drawRoundRect(Color(0xFFE53935), p(0.24f, 0.36f), androidx.compose.ui.geometry.Size(s * 0.52f, s * 0.2f), androidx.compose.ui.geometry.CornerRadius(s * 0.06f))
+                drawRoundRect(Color(0xFFBFE6F5), p(0.34f, 0.27f), androidx.compose.ui.geometry.Size(s * 0.3f, s * 0.12f), androidx.compose.ui.geometry.CornerRadius(s * 0.04f))
+                drawCircle(Color(0xFF2E2E33), s * 0.065f, p(0.35f, 0.58f))
+                drawCircle(Color(0xFF2E2E33), s * 0.065f, p(0.66f, 0.58f))
+                drawCircle(Color(0xFFFFE27A), s * 0.03f, p(0.74f, 0.43f))
+            }
+        }
+        if (car) {
+            Box(Modifier.align(Alignment.Center).padding(bottom = side * 0.4f).size(side * 0.3f)) {
+                com.zeronolidge.speechapp.ui.art.Critter(com.zeronolidge.speechapp.logic.Species.ROBOT, Modifier.fillMaxSize(), Color(0xFFFFCC80), animate = false)
+            }
+        }
+    }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.paperCircleBg(s: Float, o: androidx.compose.ui.geometry.Offset) {
+    drawCircle(Color(0xFFFFFBF0), s * 0.5f, o + androidx.compose.ui.geometry.Offset(s / 2, s / 2))
+}
+
+/** A small paper padlock (Rory's Car, until a few Path puzzles are done). */
+@Composable
+private fun Padlock() {
+    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+        val s = size.minDimension
+        drawCircle(Color.White, s * 0.5f, center)
+        drawArc(Color(0xFF8C7A5B), 180f, 180f, false, androidx.compose.ui.geometry.Offset(s * 0.3f, s * 0.18f), androidx.compose.ui.geometry.Size(s * 0.4f, s * 0.4f), style = androidx.compose.ui.graphics.drawscope.Stroke(s * 0.09f))
+        drawRoundRect(Color(0xFFF2B33D), androidx.compose.ui.geometry.Offset(s * 0.22f, s * 0.38f), androidx.compose.ui.geometry.Size(s * 0.56f, s * 0.42f), androidx.compose.ui.geometry.CornerRadius(s * 0.08f))
+        drawCircle(Color(0xFF8C5A1E), s * 0.06f, androidx.compose.ui.geometry.Offset(s * 0.5f, s * 0.56f))
+    }
+}
+
 /** The games that belong to each area of the map. */
 fun gamesFor(land: Land): List<PracticeKind> = when (land) {
     Land.FOREST -> emptyList() // talking: opens the sounds menu
@@ -220,7 +297,7 @@ fun gamesFor(land: Land): List<PracticeKind> = when (land) {
  * counting and adding games, Letter Lagoon the letter games, and so on. Big picture tiles, a few
  * at a time; the talking forest opens the sounds.
  */
-data class LandTile(val emoji: String, val label: String, val spoken: String, val color: Color, val target: Screen)
+data class LandTile(val emoji: String, val label: String, val spoken: String, val color: Color, val target: Screen, val kind: PracticeKind? = null)
 
 /** What an area of the map opens: the talking forest has its story, Pip and talking; every other area its own games. */
 fun landTiles(land: Land): List<LandTile> = if (land == Land.FOREST) {
@@ -230,7 +307,7 @@ fun landTiles(land: Land): List<LandTile> = if (land == Land.FOREST) {
         LandTile("🗣️", "Talk", "Let's practise talking!", Kid.talk, Screen.TalkMenu),
     )
 } else {
-    gamesFor(land).map { LandTile(it.emoji, it.label, it.spoken, it.color, Screen.PracticeGame(it)) }
+    gamesFor(land).map { LandTile(it.emoji, it.label, it.spoken, it.color, Screen.PracticeGame(it), it) }
 }
 
 @Composable
@@ -240,8 +317,13 @@ fun LandGamesScreen(land: Land, nav: Nav) {
     KidScreen("${land.emoji} ${land.shortName}", nav.home, "${land.title}! Pick a game. Tap a picture to play.") {
         PagedChoices(tiles, perPage = if (tiles.size == 4) 4 else 3, modifier = Modifier.fillMaxSize().padding(vertical = 24.dp)) { t, m ->
             ChoiceTile(t.emoji, t.label, t.color, m, onClick = {
-                nav.go(t.target)
-                app.speaker.say(t.spoken)
+                // test67: Rory's Car waits until a few Rory's Path puzzles are done.
+                if (t.kind == PracticeKind.ROBOT_TURNS && !RoryGames.carUnlocked(PracticeTest.solved ?: app.progress.pathSolved)) {
+                    app.speaker.say(RoryGames.LOCKED_LINE)
+                } else {
+                    nav.go(t.target)
+                    app.speaker.say(t.spoken)
+                }
             })
         }
     }
@@ -292,12 +374,13 @@ fun PracticeGameScreen(kind: PracticeKind, nav: Nav) {
             PracticeKind.NEXT -> Challenge.Pattern(Patterns.makeStep(p.patternStep, rnd))
             PracticeKind.ODD -> Challenge.OddOne(OddOneOut.make(if (roundNo < 5) 0 else 1, rnd))
             PracticeKind.ROBOT_ARROWS -> {
-                val n = p.level("robot_easy")
-                Challenge.Robot(RobotLevels.easy.getOrNull(n) ?: RobotLevels.random(false, rnd), "🍪")
+                val n = PracticeTest.solved ?: p.level("robot_easy")
+                val b = RoryGames.pathBoard(n, rnd)
+                Challenge.Robot(b.level(), "🍪", pale = b.decoys, buttons = RoryGames.pathButtons)
             }
             PracticeKind.ROBOT_TURNS -> {
-                val n = p.level("robot_turn")
-                Challenge.Robot(RobotLevels.robot.getOrNull(n) ?: RobotLevels.random(true, rnd), "🍪")
+                val n = PracticeTest.solved ?: p.level("robot_turn")
+                Challenge.Robot(RoryGames.carBoard(n, rnd).level(), "🍪", buttons = RoryGames.carButtons(n))
             }
             PracticeKind.COINS -> Challenge.Coins(Coins.make(p.chapter, rnd))
         }

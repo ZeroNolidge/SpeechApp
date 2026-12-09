@@ -177,8 +177,8 @@ object SkillTree {
 
         game("ODD", SkillBranch.THINKING, "Odd one out", "🔍", "odd one out", SkillTier.START),
         game("NEXT", SkillBranch.THINKING, "What's next?", "🔁", "what comes next", SkillTier.START),
-        game("ROBOT_ARROWS", SkillBranch.THINKING, "Robot arrows", "⬆️", "robot arrows", SkillTier.NEXT),
-        game("ROBOT_TURNS", SkillBranch.THINKING, "Robot turns", "↪️", "robot turns", SkillTier.STRETCH),
+        game("ROBOT_ARROWS", SkillBranch.THINKING, "Rory's Path", "👣", "Rory's path", SkillTier.NEXT),
+        game("ROBOT_TURNS", SkillBranch.THINKING, "Rory's Car", "🚗", "Rory's car", SkillTier.STRETCH),
     ) + VoiceStories.all.map { s ->
         SkillNode("story:${s.id}", SkillBranch.STORIES, s.title, s.emoji, s.title, SkillTier.START, Mastery.FINISHED)
     } + SkillNode("story:${Titan.ID}", SkillBranch.STORIES, Titan.TITLE, Titan.EMOJI, Titan.TITLE, SkillTier.START, Mastery.FINISHED)

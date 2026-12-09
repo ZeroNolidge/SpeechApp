@@ -115,6 +115,8 @@ interface Sfx {
     fun crinkle()
     fun pop()
     fun chop()
+    /** Rory's Car turning (test67): a short soft rubbery tire squeak, about half a second. */
+    fun squeak() {}
 
     object Silent : Sfx {
         override fun crinkle() {}

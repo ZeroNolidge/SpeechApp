@@ -42,7 +42,14 @@ sealed interface Challenge {
     data class OddOne(val round: OddOneOutRound) : Challenge {
         override val subject get() = Subject.PATTERNS
     }
-    data class Robot(val level: RobotLevel, val goalEmoji: String) : Challenge {
+    data class Robot(
+        val level: RobotLevel,
+        val goalEmoji: String,
+        /** Rory's Path (test67): walkable off-path stones, drawn pale (the wrong-way choices). */
+        val pale: Set<Cell> = emptySet(),
+        /** Rory's Car (test67): the buttons on offer (GO + right wheel early on). */
+        val buttons: List<Cmd> = RoryGames.buttons(level),
+    ) : Challenge {
         override val subject get() = Subject.ROBOT
     }
     data class Coins(val round: CoinRound) : Challenge {

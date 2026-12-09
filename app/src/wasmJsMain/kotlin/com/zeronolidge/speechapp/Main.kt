@@ -107,7 +107,11 @@ private fun testStart(hash: String): Screen? {
             v.startsWith("land-") -> Screen.LandGames(Land.valueOf(v.removePrefix("land-")))
             v == "talk" -> Screen.TalkPractice(SpeechContent.sounds.first())
             // test48: the all-games practice grid, the Talk sound picker, and one sound's practice.
-            v == "practice" -> Screen.Practice
+            v == "practice" -> {
+                // test67: "&solved=N": as if N Rory's Path puzzles were done (Car locked under 3).
+                Regex("&solved=(\\d+)").find(hash)?.groupValues?.get(1)?.toIntOrNull()?.let { com.zeronolidge.speechapp.ui.screens.PracticeTest.solved = it }
+                Screen.Practice
+            }
             // test59: his trees, and the grown-ups page (on its Skill tree tab); "&branch=LETTERS" picks one.
             v == "trees" || v == "grownups" || v == "grownups-tree" -> {
                 Regex("&branch=([A-Z]+)").find(hash)?.groupValues?.get(1)?.let { b ->
@@ -131,6 +135,9 @@ private fun testStart(hash: String): Screen? {
                 com.zeronolidge.speechapp.ui.screens.TitanShot.cue = Regex("&cue=(\\d+)").find(hash)?.groupValues?.get(1)?.toIntOrNull()
                 com.zeronolidge.speechapp.ui.screens.TitanShot.dir = Regex("&dir=([a-z]+)").find(hash)?.groupValues?.get(1)
                 com.zeronolidge.speechapp.ui.screens.TitanShot.lane = Regex("&lane=(\\d+)").find(hash)?.groupValues?.get(1)?.toIntOrNull()
+                // test67: "&look=rainy" picks the scene; "&fact=N" the fact (with shot=fact|question).
+                com.zeronolidge.speechapp.ui.screens.TitanShot.look = Regex("&look=([a-z]+)").find(hash)?.groupValues?.get(1)
+                com.zeronolidge.speechapp.ui.screens.TitanShot.fact = Regex("&fact=(\\d+)").find(hash)?.groupValues?.get(1)?.toIntOrNull()
                 Screen.Titan
             }
             v == "rest" -> Screen.Rest
@@ -159,7 +166,28 @@ private fun testStart(hash: String): Screen? {
             // "story-balloon@3": that story, starting at its 4th beat.
             v.startsWith("story-") -> v.removePrefix("story-").split("@").let { Screen.VoiceStory(it[0], it.getOrNull(1)?.toIntOrNull() ?: 0) }
             v.startsWith("saybeat-") -> Screen.SayBeatCheck(v.removePrefix("saybeat-"))
-            else -> Screen.PracticeGame(PracticeKind.valueOf(v))
+            else -> {
+                // test67 (Rory's Path / Car): "&solved=N" plays as if N puzzles were solved (the
+                // level, and Car's lock and left wheel); "&plan=UURD" lays a plan out (U D L R,
+                // G go, T right wheel, K left wheel) and "&steps=N" walks the first N of it.
+                Regex("&solved=(\\d+)").find(hash)?.groupValues?.get(1)?.toIntOrNull()?.let { com.zeronolidge.speechapp.ui.screens.PracticeTest.solved = it }
+                Regex("&plan=([A-Z]+)").find(hash)?.groupValues?.get(1)?.let { p ->
+                    com.zeronolidge.speechapp.ui.challenge.RoryGameShot.plan = p.mapNotNull { ch ->
+                        when (ch) {
+                            'U' -> com.zeronolidge.speechapp.logic.Cmd.UP
+                            'D' -> com.zeronolidge.speechapp.logic.Cmd.DOWN
+                            'L' -> com.zeronolidge.speechapp.logic.Cmd.LEFT
+                            'R' -> com.zeronolidge.speechapp.logic.Cmd.RIGHT
+                            'G' -> com.zeronolidge.speechapp.logic.Cmd.FORWARD
+                            'T' -> com.zeronolidge.speechapp.logic.Cmd.TURN_RIGHT
+                            'K' -> com.zeronolidge.speechapp.logic.Cmd.TURN_LEFT
+                            else -> null
+                        }
+                    }
+                }
+                Regex("&steps=(\\d+)").find(hash)?.groupValues?.get(1)?.toIntOrNull()?.let { com.zeronolidge.speechapp.ui.challenge.RoryGameShot.steps = it }
+                Screen.PracticeGame(PracticeKind.valueOf(v))
+            }
         }
     }.getOrNull()
 }

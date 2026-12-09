@@ -187,8 +187,9 @@ class TitanTest {
     }
 
     @Test fun wordsInStoryOrderWithMouthShapes() {
-        assertEquals(listOf("big", "tail", "fish", "sss", "swim", "snake", "swamp"), Titan.words.map { it.text })
-        assertEquals(Titan.words.indices.toList(), Titan.beatWords.flatten())
+        // test67: the old seven keep their indexes (the screenshot hooks use them).
+        assertEquals(listOf("big", "tail", "fish", "sss", "swim", "snake", "swamp"), Titan.words.take(7).map { it.text })
+        assertEquals((0..6).toList(), Titan.beatWords.flatten())
         val m = Titan.words.associate { it.text to it.mouth }
         assertEquals("s", m["swim"]); assertEquals("s", m["snake"]); assertEquals("s", m["swamp"]); assertEquals("s", m["sss"])
         assertEquals("f", m["fish"]); assertEquals("b", m["big"]); assertEquals("t", m["tail"])
@@ -289,11 +290,16 @@ class TitanTest {
         assertTrue(f.rightOnLeft(0, false) != f.rightOnLeft(1, false))
     }
 
-    @Test fun factsAreFourShortLines() {
-        assertEquals(4, Titan.facts.size)
-        assertTrue(Titan.facts[0].line.contains("40 feet") && Titan.facts[0].line.contains("school bus"))
-        assertEquals("It ate big fish.", Titan.facts[2].line)
-        Titan.facts.forEach { assertTrue(it.right != it.wrong) }
+    @Test fun twentyShortFacts() {
+        assertEquals(20, Titan.facts.size)
+        assertEquals("Scientists think it had no venom.", Titan.facts[9].line)
+        assertEquals("q_fossil", Titan.facts[3].right.pic)
+        assertEquals("q_city", Titan.facts[3].wrong.pic)
+        Titan.facts.forEach {
+            assertTrue(it.right != it.wrong)
+            assertTrue(it.line.split(" ").size <= 8, it.line)
+            assertFalse(it.ask.contains("Scientists think", ignoreCase = true), it.ask)
+        }
     }
 
     // ---------------- mouth shapes on the word card

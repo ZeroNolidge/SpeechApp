@@ -101,8 +101,7 @@ object RobotSim {
     }
 
     /** A shortest list of commands from [from] to the goal (breadth first search), or null. */
-    fun solve(level: RobotLevel, from: RobotState = RobotState(level.start, level.startFacing)): List<Cmd>? {
-        val cmds = palette(level)
+    fun solve(level: RobotLevel, from: RobotState = RobotState(level.start, level.startFacing), cmds: List<Cmd> = palette(level)): List<Cmd>? {
         // Facing doesn't matter for arrows, so ignore it to keep the search small.
         fun key(s: RobotState) = if (level.relative) s else s.copy(facing = Dir.UP)
         val prev = HashMap<RobotState, Pair<RobotState, Cmd>?>()

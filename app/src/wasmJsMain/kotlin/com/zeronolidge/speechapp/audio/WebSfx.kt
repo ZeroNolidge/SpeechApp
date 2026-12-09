@@ -41,7 +41,20 @@ private fun jsChop(): Unit = js("""(() => { try {
     o.connect(g); g.connect(C.destination); o.start(t); o.stop(t + 0.12);
 } catch (e) {} })()""")
 
+// Rory's Car's turn (test67): a gentle toy-tire squeak -- a soft wobbly triangle tone gliding
+// up then down over the car's ~0.5 s turn, quiet and rounded rather than shrill.
+private fun jsSqueak(): Unit = js("""(() => { try {
+    const C = window.__tlAC || (window.__tlAC = new (window.AudioContext || window.webkitAudioContext)());
+    if (C.state === 'suspended') C.resume();
+    const o = C.createOscillator(), g = C.createGain(), lfo = C.createOscillator(), lg = C.createGain(), t = C.currentTime;
+    o.type = 'triangle'; o.frequency.setValueAtTime(900, t); o.frequency.linearRampToValueAtTime(1250, t + 0.22); o.frequency.linearRampToValueAtTime(1000, t + 0.45);
+    lfo.frequency.value = 28; lg.gain.value = 60; lfo.connect(lg); lg.connect(o.frequency);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.06, t + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.48);
+    o.connect(g); g.connect(C.destination); o.start(t); lfo.start(t); o.stop(t + 0.5); lfo.stop(t + 0.5);
+} catch (e) {} })()""")
+
 class WebSfx : Sfx {
+    override fun squeak() = jsSqueak()
     override fun crinkle() = jsCrinkle()
     override fun pop() = jsPop()
     override fun chop() = jsChop()

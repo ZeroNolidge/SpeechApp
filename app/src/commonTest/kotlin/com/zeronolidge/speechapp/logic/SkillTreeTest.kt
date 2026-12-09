@@ -26,7 +26,7 @@ class SkillTreeTest {
         assertEquals(6, SkillTree.LEVELS.size)
         assertEquals(listOf("ABC", "A to a", "a to A", "First sound", "Which word?", "Sound it out"), SkillTree.of(SkillBranch.LETTERS).map { it.label })
         assertEquals(listOf("1 2 3", "Count", "More?", "Add", "Take away", "Market"), SkillTree.of(SkillBranch.NUMBERS).map { it.label })
-        assertEquals(listOf("Odd one out", "What's next?", "Robot arrows", "Robot turns"), SkillTree.of(SkillBranch.THINKING).map { it.label })
+        assertEquals(listOf("Odd one out", "What's next?", "Rory's Path", "Rory's Car"), SkillTree.of(SkillBranch.THINKING).map { it.label })
         assertEquals(VoiceStories.all.size + 1, SkillTree.of(SkillBranch.STORIES).size) // + Titan Slither (test64)
     }
 

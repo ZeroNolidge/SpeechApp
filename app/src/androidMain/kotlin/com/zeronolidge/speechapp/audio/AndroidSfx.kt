@@ -14,6 +14,21 @@ class AndroidSfx : Sfx {
     private val crinkleTrack by lazy { track(crinkleSamples()) }
     private val popTrack by lazy { track(popSamples()) }
     private val chopTrack by lazy { track(chopSamples()) }
+    private val squeakTrack by lazy { track(squeakSamples()) }
+
+    // Rory's Car's turn (test67): a soft toy-tire squeak gliding up then down over ~0.5 s.
+    private fun squeakSamples(): ShortArray {
+        val n = (rate * 0.48).toInt()
+        var phase = 0.0
+        return ShortArray(n) { i ->
+            val t = i / rate.toDouble()
+            val f = (if (t < 0.22) 900 + 350 * t / 0.22 else 1250 - 250 * (t - 0.22) / 0.26) + 60 * sin(2 * PI * 28 * t)
+            phase += 2 * PI * f / rate
+            val env = minOf(t / 0.05, 1.0) * exp(-t * 5)
+            val tri = 2 / PI * kotlin.math.asin(sin(phase))
+            (tri * env * 0.06 * Short.MAX_VALUE).toInt().toShort()
+        }
+    }
 
     private fun crinkleSamples(): ShortArray {
         val n = (rate * 0.09).toInt()
@@ -78,4 +93,5 @@ class AndroidSfx : Sfx {
     override fun crinkle() = play(crinkleTrack)
     override fun pop() = play(popTrack)
     override fun chop() = play(chopTrack)
+    override fun squeak() = play(squeakTrack)
 }
