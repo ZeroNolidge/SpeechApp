@@ -318,9 +318,9 @@ fun DrawScope.titanSwamp(
         }
     }
     if (sc.fireflies) {
-        for (f in TitanScene.fireflies(w, h, g.horizon, t, keepOut)) {
+        for (f in TitanScene.fireflies(w, h, g.horizon, t, keepOut + avoid)) {
             val a = 0.55f + 0.35f * sin(t * 1.6f + f.x * 0.01f)
-            drawCircle(Color(0xFFFFF59D).copy(alpha = a * 0.35f), f.r * 2.6f, Offset(f.x, f.y))
+            drawCircle(Color(0xFFFFF59D).copy(alpha = a * 0.35f), f.r * TitanScene.FLY_GLOW, Offset(f.x, f.y))
             drawCircle(Color(0xFFFFEE58).copy(alpha = a), f.r, Offset(f.x, f.y))
         }
     }

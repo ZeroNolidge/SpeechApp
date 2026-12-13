@@ -295,15 +295,35 @@ object TitanScene {
         return out
     }
 
+    /** How far a firefly's soft glow reaches, in multiples of its core radius. */
+    const val FLY_GLOW = 2.6f
+
+    /** A firefly's full drawn extent (core plus glow) as a box. */
+    fun flyBox(f: Fly) = Titan.Box(f.x - f.r * FLY_GLOW, f.y - f.r * FLY_GLOW, f.r * FLY_GLOW * 2f, f.r * FLY_GLOW * 2f)
+
+    /**
+     * test68d: fireflies drift only in the sky band above the far bank's foot ([horizon]), like the
+     * dragonflies and butterflies, with their whole glow above the water and below the top edge.
+     * They are left out where their glow would touch a keep-out box (the word card, Rory's close-up,
+     * Rory, and the corner buttons).
+     */
     fun fireflies(w: Float, h: Float, horizon: Float, t: Float, keepOut: List<Titan.Box>): List<Fly> {
         val out = ArrayList<Fly>(FIREFLIES)
-        val r = h * 0.009f + 2f
+        val band = h / Titan.LANES
+        // Keep the glow inside a sky band that is short on every screen.
+        val r = minOf(h * 0.009f + 2f, horizon * 0.17f / FLY_GLOW)
+        val g = r * FLY_GLOW
+        val top = g + 1f
+        val bottom = horizon - g - band * 0.012f
+        if (bottom <= top) return out
         for (i in 0 until FIREFLIES) {
             val bx = ((i * 0.6180339f + 0.07f) % 1f) * w
-            val by = horizon * 0.35f + ((i * 0.381966f + 0.2f) % 1f) * (h - horizon * 0.35f) * 0.9f
+            val by = top + ((i * 0.381966f + 0.2f) % 1f) * (bottom - top)
             val x = bx + w * 0.04f * kotlin.math.sin(t * 0.35f + i * 1.7f)
-            val y = by + h * 0.03f * kotlin.math.cos(t * 0.27f + i * 2.3f)
-            if (!hit(x - r * 3, y - r * 3, r * 6, r * 6, keepOut, 6f)) out += Fly(x, y, r)
+            val wob = (bottom - top) * 0.5f * kotlin.math.cos(t * 0.27f + i * 2.3f)
+            val y = (by + wob).coerceIn(top, bottom)
+            val f = Fly(x, y, r)
+            if (!flyBox(f).let { fb -> keepOut.any { it.overlaps(fb, 6f) } }) out += f
         }
         return out
     }
