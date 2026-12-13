@@ -25,6 +25,7 @@ import com.zeronolidge.speechapp.logic.TitanEdges
 import com.zeronolidge.speechapp.logic.TitanLook
 import com.zeronolidge.speechapp.logic.TitanScenery
 import com.zeronolidge.speechapp.logic.TitanAnimals
+import com.zeronolidge.speechapp.logic.TitanDeco
 import com.zeronolidge.speechapp.logic.TitanScene
 import com.zeronolidge.speechapp.logic.WaterTint
 import com.zeronolidge.speechapp.logic.Weather
@@ -151,11 +152,11 @@ fun DrawScope.titanSwamp(
     for (k in 0 until sc.clouds) {
         val period = w * 1.3f
         val cx = posMod((k * 0.29f + 0.1f) * w - scroll * 0.1f * w - (if (calm) 0f else t) * w * 0.004f, period) - w * 0.15f
-        val cy = g.horizon * 0.1f + (k % 2) * b * 0.06f
+        val cy = g.horizon * 0.1f + (k % 2) * b * 0.0900f
         when (sc.cloudStyle) {
-            0 -> { paperOval(cloudCol, Offset(cx - b * 0.3f, cy), Size(b * 0.6f, b * 0.16f)); paperOval(cloudCol, Offset(cx - b * 0.12f, cy - b * 0.07f), Size(b * 0.3f, b * 0.17f)) }
-            1 -> { paperOval(cloudCol, Offset(cx - b * 0.45f, cy + b * 0.02f), Size(b * 0.9f, b * 0.07f)); paperOval(cloudCol, Offset(cx - b * 0.2f, cy - b * 0.025f), Size(b * 0.5f, b * 0.06f)) }
-            else -> { for (j in 0..2) paperCircle(cloudCol, b * (0.07f + 0.02f * (j % 2)), Offset(cx + (j - 1) * b * 0.12f, cy + b * 0.06f - (j % 2) * b * 0.03f)) }
+            0 -> { paperOval(cloudCol, Offset(cx - b * 0.4500f, cy), Size(b * 0.9000f, b * 0.2400f)); paperOval(cloudCol, Offset(cx - b * 0.1800f, cy - b * 0.1050f), Size(b * 0.4500f, b * 0.2550f)) }
+            1 -> { paperOval(cloudCol, Offset(cx - b * 0.6750f, cy + b * 0.0300f), Size(b * 1.3500f, b * 0.1050f)); paperOval(cloudCol, Offset(cx - b * 0.3000f, cy - b * 0.0375f), Size(b * 0.7500f, b * 0.0900f)) }
+            else -> { for (j in 0..2) paperCircle(cloudCol, b * (0.105f + 0.03f * (j % 2)), Offset(cx + (j - 1) * b * 0.1800f, cy + b * 0.0900f - (j % 2) * b * 0.0450f)) }
         }
     }
 
@@ -164,7 +165,7 @@ fun DrawScope.titanSwamp(
     val bankTop = g.horizon - b * 0.16f
     val par = (scroll * 0.35f * w)
     val farP = w * 1.3f
-    val farSpots = sc.far.map { fp -> Triple(fp, posMod(w * (0.2f + 0.6f * fp.at) - par + w * 0.15f, farP) - w * 0.15f, b * 0.3f * fp.size) }
+    val farSpots = sc.far.map { fp -> Triple(fp, posMod(w * (0.2f + 0.6f * fp.at) - par + w * 0.15f, farP) - w * 0.15f, b * 0.4500f * fp.size) }
     // Far bank: a mossy strip with paper trees (or cattails, or flowery bushes), drifting slower than the water.
     val treeGap = b * (when (look) { TitanLook.JUNGLE -> 0.42f; TitanLook.MEADOW -> 0.5f; TitanLook.MARSH -> 0.36f; else -> 0.62f })
     var i = -1
@@ -178,18 +179,18 @@ fun DrawScope.titanSwamp(
             TitanLook.MARSH -> {
                 val hh = th * 0.75f
                 for (j in -1..1) {
-                    val sx = x + j * b * 0.05f
-                    drawLine(L.tree, Offset(sx, bankTop + 2f), Offset(sx + j * b * 0.03f, bankTop - hh * (0.75f + 0.12f * (j + 1))), 3.5f, cap = StrokeCap.Round)
+                    val sx = x + j * b * 0.0750f
+                    drawLine(L.tree, Offset(sx, bankTop + 2f), Offset(sx + j * b * 0.0450f, bankTop - hh * (0.75f + 0.12f * (j + 1))), 3.5f, cap = StrokeCap.Round)
                 }
-                paperRoundRect(Color(0xFF8D5A3A), Offset(x - b * 0.022f, bankTop - hh * 0.98f), Size(b * 0.044f, b * 0.12f), CornerRadius(8f))
+                paperRoundRect(Color(0xFF8D5A3A), Offset(x - b * 0.0330f, bankTop - hh * 0.98f), Size(b * 0.0660f, b * 0.1800f), CornerRadius(8f))
             }
             TitanLook.MEADOW -> {
                 val bh = th * 0.5f
                 paperOval(L.tree, Offset(x - bh * 0.6f, bankTop - bh * 0.9f), Size(bh * 1.2f, bh))
-                for (j in 0 until 4) drawCircle(if (j % 2 == 0) Color(0xFFF48FB1) else Color(0xFFFFF176), b * 0.014f, Offset(x - bh * 0.35f + j * bh * 0.22f, bankTop - bh * (0.7f - 0.1f * (j % 2))))
+                for (j in 0 until 4) drawCircle(if (j % 2 == 0) Color(0xFFF48FB1) else Color(0xFFFFF176), b * 0.0210f, Offset(x - bh * 0.35f + j * bh * 0.22f, bankTop - bh * (0.7f - 0.1f * (j % 2))))
             }
             else -> {
-                paperRoundRect(L.trunk, Offset(x - b * 0.03f, bankTop - th * 0.55f), Size(b * 0.06f, th * 0.6f), CornerRadius(4f))
+                paperRoundRect(L.trunk, Offset(x - b * 0.0450f, bankTop - th * 0.55f), Size(b * 0.0900f, th * 0.6f), CornerRadius(4f))
                 paperOval(L.tree, Offset(x - th * 0.32f, bankTop - th), Size(th * 0.64f, th * 0.62f))
                 drawLine(L.moss, Offset(x - th * 0.12f, bankTop - th * 0.5f), Offset(x - th * 0.14f, bankTop - th * 0.3f), 3f, cap = StrokeCap.Round)
                 drawLine(L.moss, Offset(x + th * 0.15f, bankTop - th * 0.48f), Offset(x + th * 0.16f, bankTop - th * 0.32f), 3f, cap = StrokeCap.Round)
@@ -198,30 +199,30 @@ fun DrawScope.titanSwamp(
         i++
     }
     for ((fp, fx, _) in farSpots) {
-        val base0 = bankTop + b * 0.05f
+        val base0 = bankTop + b * 0.0750f
         val z = fp.size
         val haze = 0.35f
         when (fp.kind) {
             FarKind.HILLS -> {
-                drawOval(mix(L.bank, L.sky, 0.5f), Offset(fx - b * 0.55f * z, base0 - b * 0.2f * z), Size(b * 1.1f * z, b * 0.4f * z))
-                drawOval(mix(L.bank, L.sky, 0.3f), Offset(fx + b * 0.1f * z, base0 - b * 0.15f * z), Size(b * 0.9f * z, b * 0.32f * z))
+                drawOval(mix(L.bank, L.sky, 0.5f), Offset(fx - b * 0.8250f * z, base0 - b * 0.3000f * z), Size(b * 1.6500f * z, b * 0.6000f * z))
+                drawOval(mix(L.bank, L.sky, 0.3f), Offset(fx + b * 0.1500f * z, base0 - b * 0.2250f * z), Size(b * 1.3500f * z, b * 0.4800f * z))
             }
             FarKind.VOLCANO -> {
-                val vh = b * 0.17f * z; val vw = b * 0.34f * z
+                val vh = b * 0.2550f * z; val vw = b * 0.5100f * z
                 val cone = Path().apply { moveTo(fx - vw, base0); lineTo(fx - vw * 0.2f, base0 - vh); lineTo(fx + vw * 0.2f, base0 - vh); lineTo(fx + vw, base0); close() }
                 drawPath(cone, mix(Color(0xFF9A8C86), L.sky, haze))
                 drawRect(mix(Color(0xFF7C6F6A), L.sky, haze), Offset(fx - vw * 0.2f, base0 - vh - 1f), Size(vw * 0.4f, 4f))
                 // Soft smoke puffs rising and fading, slowly.
                 for (k in 0 until 4) {
                     val ph = fract((if (calm) 0f else t) * 0.05f + k * 0.25f)
-                    drawCircle(Color(0xFFF3F4F5).copy(alpha = 0.75f * (1f - ph)), b * (0.03f + 0.035f * ph), Offset(fx + sin(ph * 5f + k) * b * 0.02f + ph * b * 0.05f, base0 - vh - ph * b * 0.12f))
+                    drawCircle(Color(0xFFF3F4F5).copy(alpha = 0.75f * (1f - ph)), b * (0.03f + 0.035f * ph), Offset(fx + sin(ph * 5f + k) * b * 0.0300f + ph * b * 0.0750f, base0 - vh - ph * b * 0.1800f))
                 }
             }
             FarKind.PALMS -> for (j in 0..2) {
-                val px = fx + (j - 1) * b * 0.15f * z
-                val ph = b * (0.15f + 0.03f * (j % 2)) * z
+                val px = fx + (j - 1) * b * 0.2250f * z
+                val ph = b * (0.225f + 0.045f * (j % 2)) * z
                 val trunk = Path().apply { moveTo(px, base0); quadraticTo(px + ph * 0.15f * (1 - j), base0 - ph * 0.5f, px + ph * 0.1f * (j - 1), base0 - ph) }
-                drawPath(trunk, mix(L.trunk, L.sky, 0.2f), style = Stroke(b * 0.02f, cap = StrokeCap.Round))
+                drawPath(trunk, mix(L.trunk, L.sky, 0.2f), style = Stroke(b * 0.0300f, cap = StrokeCap.Round))
                 val top = Offset(px + ph * 0.1f * (j - 1), base0 - ph)
                 for (a2 in listOf(-165f, -130f, -90f, -50f, -15f)) jungleLeaf(top, ph * 0.55f, a2, mix(L.tree, Color(0xFF3F8A3C), 0.35f))
             }
@@ -243,7 +244,7 @@ fun DrawScope.titanSwamp(
         block(x); block(x - P)
     }
     for (d in sc.deco) if (d.zone == DecoZone.FAR_BANK) strip(d, scroll * 0.35f * w) { x ->
-        if (x > -b && x < w + b) drawDeco(d, Offset(x, g.horizon + 1f), b * TitanEdges.FAR_H * 0.75f * d.size * 0.8f, L, g, u)
+        if (x > -b && x < w + b) drawDeco(d, Offset(x, TitanDeco.drawGroundY(d, w, h, b, g.horizon)), TitanDeco.size(d, w, b), L, g, u)
     }
 
     // The river: deeper toward the front.
@@ -269,26 +270,40 @@ fun DrawScope.titanSwamp(
         val yy = g.horizon + (h - g.horizon) * ((k * 0.53f) % 1f)
         drawLine(glint, Offset(xx, yy), Offset(xx + b * 0.12f, yy), 3f, cap = StrokeCap.Round)
     }
-    // Shore-edge lily pads, reeds and rocks (just under the far bank, small, drifting with the river).
-    for (d in sc.deco) if (d.zone == DecoZone.WATER_TOP) strip(d, scroll * w) { x ->
-        if (x > -b && x < w + b) drawDeco(d, Offset(x, g.horizon + b * TitanEdges.EDGE_Y + b * TitanEdges.EDGE_H * 0.5f), b * TitanEdges.EDGE_H * 0.8f * d.size * 0.8f, L, g, u)
-    }
 
     // The near bank: a thin strip along the bottom edge with low props (and the jungle's little mangrove roots).
     val bankH = b * 0.05f
     val nearBank = mix(L.bank, Color(0xFF3F6B3A), 0.25f)
     // test68b: a bottom shore the shore animals sit on (its top is where the open water ends).
+    // test68c: a real bank: sand, grass or mud, depending on the scene.
     val shoreH = b * TitanAnimals.SHORE_H
-    paperRect(mix(nearBank, L.bank, 0.5f), Offset(-10f, h - shoreH), Size(w + 20f, shoreH - bankH + 2f))
-    for (d in sc.deco) if (d.zone == DecoZone.NEAR_BANK) strip(d, scroll * w) { x ->
-        if (x > -b && x < w + b) drawDeco(d, Offset(x, h - bankH * 0.6f), min(b, w * 0.5f) * 0.19f * d.size, L, g, u)
-    }
-    paperRect(nearBank, Offset(-10f, h - bankH), Size(w + 20f, bankH + 10f))
-    if (look == TitanLook.JUNGLE) {
-        for ((cx, ang) in listOf(w * 0.12f to 70f, w * 0.2f to 110f, w * 0.8f to 75f, w * 0.88f to 115f)) {
-            jungleLeaf(Offset(cx, -b * 0.02f), u * 0.26f, ang, Color(0xFF4E9A3E))
+    val shoreCol = when (look) {
+        TitanLook.MARSH -> Color(0xFF8A7350)
+        TitanLook.SUNNY, TitanLook.SUNSET -> Color(0xFFE2CC8E)
+        TitanLook.RAINY -> Color(0xFF9A8F70)
+        TitanLook.MISTY -> Color(0xFFB9B58E)
+        TitanLook.JUNGLE -> Color(0xFF6E8F45)
+        TitanLook.MEADOW -> Color(0xFF8DBE5A)
+    }.let { c -> if (sc.time == TimeOfDay.DUSK) mix(c, Color(0xFF3C4F8C), 0.18f) else c }
+    val shorePath = Path().apply {
+        moveTo(-10f, h + 10f)
+        lineTo(-10f, h - shoreH)
+        var x = -10f
+        while (x < w + 10f) {
+            quadraticTo(x + b * 0.25f, h - shoreH - b * 0.018f, x + b * 0.5f, h - shoreH)
+            x += b * 0.5f
         }
+        lineTo(w + 10f, h + 10f)
+        close()
     }
+    drawPath(shorePath, shoreCol)
+    // A wet darker rim where the bank meets the water.
+    drawPath(shorePath, mix(shoreCol, Color(0xFF2E4A3A), 0.35f), style = Stroke(max(2f, b * 0.012f)))
+    for (d in sc.deco) if (d.zone == DecoZone.NEAR_BANK) strip(d, scroll * w) { x ->
+        if (x > -b && x < w + b) drawDeco(d, Offset(x, TitanDeco.groundY(d.zone, h, b, g.horizon)), TitanDeco.size(d, w, b), L, g, u)
+    }
+    paperRect(mix(shoreCol, Color(0xFF3A3A2A), 0.18f), Offset(-10f, h - bankH), Size(w + 20f, bankH + 10f))
+    drawSceneSignature(look, sc, g, scroll, t, L, avoid)
 
     if (sc.rain) {
         for (d in TitanScene.rain(w, h, t, keepOut)) {
@@ -313,6 +328,146 @@ fun DrawScope.titanSwamp(
     // The ambient animals: on the banks, the shore's edge pad, or in the air; never in a lane.
     val at = if (calm) 0f else t
     sc.animals.forEachIndexed { idx, a -> drawAnimal(a, idx, sc, g, scroll, at, avoid, L, u) }
+}
+
+
+/**
+ * test68c: each base scene's signature, drawn on the far bank, the bottom bank or the top edge,
+ * never in the water:
+ *  sunny: big round leafy trees and daisies; rainy: drooping willows and puddles on the bank;
+ *  sunset: slim dark cypress silhouettes; misty: bare pale trunks fading into the mist;
+ *  jungle: big leaves hanging from the top edge (clear of the buttons and Rory);
+ *  marsh: tall cattails and mud patches; meadow: tall grass and bright flowers.
+ */
+private fun DrawScope.drawSceneSignature(look: TitanLook, sc: TitanScenery, g: TitanGeom, scroll: Float, t: Float, L: Scene, avoid: List<Titan.Box>) {
+    val w = size.width
+    val h = size.height
+    val b = g.band
+    val bankTop = g.horizon - b * 0.16f
+    val shoreTop = h - b * TitanAnimals.SHORE_H
+    val par = scroll * 0.35f * w
+    val dusk = sc.time == TimeOfDay.DUSK
+    fun dim(c: Color) = if (dusk) mix(c, Color(0xFF3C4F8C), 0.2f) else c
+    fun along(gap: Float, shift: Float, block: (Float, Int) -> Unit) {
+        var x = -(shift % gap) - gap
+        var i = -1
+        while (x < w + gap) {
+            block(x, ((x + shift) / gap).toInt())
+            x += gap
+            i++
+        }
+    }
+    when (look) {
+        TitanLook.SUNNY -> {
+            along(b * 1.1f, par) { x, k ->
+                val r = b * 0.13f * (1f + 0.15f * ((k % 3 + 3) % 3))
+                val cy = bankTop - r * 0.2f
+                paperCircle(dim(Color(0xFF5C9A45)), r, Offset(x, cy))
+                drawCircle(dim(Color(0xFF78B45A)), r * 0.55f, Offset(x - r * 0.25f, cy - r * 0.3f))
+            }
+            along(b * 0.55f, scroll * w) { x, k ->
+                val fx = x + b * 0.2f
+                val fy = h - b * (0.08f + 0.05f * ((k % 2 + 2) % 2))
+                for (p in 0 until 5) {
+                    val a = p * 2f * PI.toFloat() / 5f
+                    drawCircle(Color.White.copy(alpha = 0.9f), b * 0.022f, Offset(fx + cos(a) * b * 0.026f, fy + sin(a) * b * 0.026f))
+                }
+                drawCircle(Color(0xFFF6C945), b * 0.016f, Offset(fx, fy))
+            }
+        }
+        TitanLook.RAINY -> {
+            along(b * 1.3f, par) { x, _ ->
+                val top = bankTop - b * 0.42f
+                drawLine(dim(Color(0xFF6B5644)), Offset(x, bankTop + 2f), Offset(x + b * 0.02f, top), b * 0.035f, cap = StrokeCap.Round)
+                for (j in -3..3) {
+                    val sx = x + j * b * 0.06f
+                    val path = Path().apply {
+                        moveTo(x + b * 0.02f, top + b * 0.02f)
+                        quadraticTo(sx + j * b * 0.02f, top + b * 0.12f, sx + j * b * 0.03f, bankTop - b * 0.04f + abs(j) * b * 0.01f)
+                    }
+                    drawPath(path, dim(Color(0xFF6E9A5E)), style = Stroke(b * 0.018f, cap = StrokeCap.Round))
+                }
+            }
+            along(b * 0.9f, scroll * w) { x, k ->
+                val px = x + b * 0.3f
+                val py = h - b * 0.12f
+                drawOval(Color(0xFF6F8F9A).copy(alpha = 0.55f), Offset(px - b * 0.13f, py - b * 0.03f), Size(b * 0.26f, b * 0.06f))
+                drawOval(Color.White.copy(alpha = 0.35f), Offset(px - b * 0.08f, py - b * 0.02f), Size(b * 0.1f, b * 0.015f))
+            }
+        }
+        TitanLook.SUNSET -> {
+            along(b * 0.7f, par) { x, k ->
+                val ch = b * (0.36f + 0.08f * ((k % 3 + 3) % 3))
+                val cw = b * 0.11f
+                val path = Path().apply {
+                    moveTo(x, bankTop - ch)
+                    quadraticTo(x + cw * 0.55f, bankTop - ch * 0.55f, x + cw * 0.5f, bankTop + 2f)
+                    lineTo(x - cw * 0.5f, bankTop + 2f)
+                    quadraticTo(x - cw * 0.55f, bankTop - ch * 0.55f, x, bankTop - ch)
+                    close()
+                }
+                drawPath(path, dim(Color(0xFF4E5A3A)).copy(alpha = 0.85f))
+            }
+        }
+        TitanLook.MISTY -> {
+            along(b * 0.9f, par) { x, k ->
+                val th = b * (0.34f + 0.06f * ((k % 2 + 2) % 2))
+                val c = Color(0xFFB9B3C4).copy(alpha = 0.8f)
+                drawLine(c, Offset(x, bankTop + 2f), Offset(x, bankTop - th), b * 0.025f, cap = StrokeCap.Round)
+                drawLine(c, Offset(x, bankTop - th * 0.6f), Offset(x - b * 0.08f, bankTop - th * 0.85f), b * 0.014f, cap = StrokeCap.Round)
+                drawLine(c, Offset(x, bankTop - th * 0.7f), Offset(x + b * 0.09f, bankTop - th * 0.95f), b * 0.014f, cap = StrokeCap.Round)
+            }
+        }
+        TitanLook.JUNGLE -> {
+            // Big leaves hanging down from the top edge, fading out near the buttons and Rory.
+            along(b * 0.42f, par * 0.5f) { x, k ->
+                val len = b * (0.2f + 0.07f * ((k % 3 + 3) % 3))
+                val box = Titan.Box(x - len * 0.35f, 0f, len * 0.7f, len * 1.05f)
+                val vis = TitanScenery.clearance(box, avoid, 30f)
+                if (vis <= 0.02f) return@along
+                val sway = sin(t * 0.6f + k) * 3f
+                val col = if (k % 2 == 0) Color(0xFF3F8A3C) else Color(0xFF4E9A3E)
+                jungleLeaf(Offset(x, -b * 0.02f), len, 90f + sway, col.copy(alpha = vis))
+                if (k % 2 == 0) jungleLeaf(Offset(x + len * 0.2f, -b * 0.02f), len * 0.7f, 70f + sway, Color(0xFF5DAA45).copy(alpha = vis))
+            }
+        }
+        TitanLook.MARSH -> {
+            along(b * 0.5f, par) { x, k ->
+                val hh = b * (0.3f + 0.06f * ((k % 3 + 3) % 3))
+                for (j in -1..1) {
+                    val sx = x + j * b * 0.07f
+                    val top = Offset(sx + j * b * 0.04f, bankTop - hh * (0.7f + 0.12f * (j + 1)))
+                    drawLine(dim(Color(0xFF7E9A45)), Offset(sx, bankTop + 2f), top, b * 0.014f, cap = StrokeCap.Round)
+                    if (j != 1) paperRoundRect(dim(Color(0xFF7A4A2A)), Offset(top.x - b * 0.022f, top.y + b * 0.02f), Size(b * 0.044f, b * 0.12f), CornerRadius(8f))
+                }
+            }
+            along(b * 0.8f, scroll * w) { x, k ->
+                drawOval(Color(0xFF6B5638).copy(alpha = 0.45f), Offset(x, h - b * (0.1f + 0.06f * ((k % 2 + 2) % 2))), Size(b * 0.3f, b * 0.06f))
+            }
+        }
+        TitanLook.MEADOW -> {
+            along(b * 0.16f, par) { x, k ->
+                val gh = b * (0.16f + 0.06f * ((k % 3 + 3) % 3))
+                val sway = sin(t * 0.8f + k) * b * 0.01f
+                val path = Path().apply {
+                    moveTo(x, bankTop + 2f)
+                    quadraticTo(x + b * 0.02f, bankTop - gh * 0.6f, x + b * 0.05f + sway, bankTop - gh)
+                }
+                drawPath(path, dim(Color(0xFF6FAE4A)), style = Stroke(b * 0.014f, cap = StrokeCap.Round))
+            }
+            along(b * 0.38f, scroll * w) { x, k ->
+                val fx = x + b * 0.1f
+                val fy = h - b * (0.1f + 0.07f * ((k % 3 + 3) % 3))
+                drawLine(Color(0xFF5E9E3E), Offset(fx, h - b * 0.03f), Offset(fx, fy), b * 0.01f)
+                val petal = listOf(Color(0xFFF06292), Color(0xFFFFF176), Color(0xFFBA8BE0), Color(0xFFFF8A65))[(k % 4 + 4) % 4]
+                for (p in 0 until 5) {
+                    val a = p * 2f * PI.toFloat() / 5f
+                    drawCircle(petal, b * 0.024f, Offset(fx + cos(a) * b * 0.028f, fy + sin(a) * b * 0.028f))
+                }
+                drawCircle(Color(0xFFFFF3C4), b * 0.014f, Offset(fx, fy))
+            }
+        }
+    }
 }
 
 // ---------------------------------------------------------------- foreground props
@@ -367,8 +522,8 @@ private fun DrawScope.drawAnimal(a: Animal, idx: Int, sc: TitanScenery, g: Titan
     val home = TitanAnimals.home(a, sc.seed)
     val P = w * 1.3f
     val eye = Color(0xFF263238)
-    fun place(bx: Float, by: Float, bw: Float, bh: Float, base: Float, body: DrawScope.() -> Unit) {
-        val box = Titan.Box(bx, by, bw, bh)
+    fun place(bx0: Float, by0: Float, bw0: Float, bh0: Float, base: Float, body: DrawScope.() -> Unit) {
+        val box = Titan.Box(bx0, by0, bw0, bh0)
         val vis = TitanScenery.clearance(box, avoid) * base
         if (vis < 0.03f) return
         faded(vis, Titan.Box(box.x - 6f, box.y - 6f, box.w + 12f, box.h + 12f), body)

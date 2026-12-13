@@ -154,8 +154,8 @@ data class TitanScenery(
                     Deco(k, zone, 0f, 0.75f + 0.5f * rnd.nextFloat(), rnd.nextBoolean(), rnd.nextInt(3))
                 }.shuffled(rnd).let { l -> l.mapIndexed { i, d -> d.copy(at = (i + 0.2f + 0.6f * rnd.nextFloat()) / count) } }
             }
+            // test68c: nothing decorative in the water, so the old shore-edge pieces sit on the bottom bank.
             return place(DecoZone.FAR_BANK, listOf(DecoKind.PLANT, DecoKind.REED, DecoKind.ROCK), 6) +
-                place(DecoZone.WATER_TOP, listOf(DecoKind.LILY, DecoKind.ROCK, DecoKind.REED), 3) +
                 place(DecoZone.NEAR_BANK, listOf(DecoKind.PLANT, DecoKind.REED, DecoKind.ROCK, DecoKind.LOG, DecoKind.ROOT, DecoKind.LILY), 6)
         }
 
@@ -268,4 +268,65 @@ object TitanAnimals {
 
     /** The open water: from the far bank's foot down to the bottom shore's top. */
     fun openWater(h: Float, band: Float, horizon: Float) = Titan.Box(-1e6f, horizon, 2e6f, h - band * SHORE_H - horizon)
+}
+
+/** test68c: foreground pieces' sizes and bounds (px), shared by the drawing and the lane-clear test. */
+object TitanDeco {
+    const val SCALE = 1.5f
+
+    /** Size unit in px for a piece in [zone]. */
+    fun size(d: Deco, w: Float, band: Float): Float = when (d.zone) {
+        DecoZone.FAR_BANK -> band * TitanEdges.FAR_H * 0.75f * d.size * 0.8f * SCALE
+        DecoZone.WATER_TOP -> band * TitanEdges.EDGE_H * 0.8f * d.size * 0.8f * SCALE
+        // The bottom bank is only SHORE_H tall and holds the shore animals, so its pieces grow
+        // wider (the bottom bank is drawn with a taller strip) but must stay inside it.
+        DecoZone.NEAR_BANK -> minOf(minOf(band, w * 0.5f) * 0.19f * d.size * NEAR_SCALE, fitNear(d.kind, band))
+    }
+
+    /** Bottom-bank pieces are drawn at most this much bigger than in test68b. */
+    const val NEAR_SCALE = 1.25f
+
+    /** Largest size whose top stays on the bottom bank (a small margin under the water line). */
+    private fun fitNear(kind: DecoKind, band: Float): Float {
+        val room = band * (TitanAnimals.SHORE_H - 0.05f * 0.6f - 0.01f)
+        return room / extent(kind, 1f).first
+    }
+
+    /** Ground point y (px) a piece is drawn standing on (far-bank pieces are lifted by their downward reach). */
+    fun drawGroundY(d: Deco, w: Float, h: Float, band: Float, horizon: Float): Float =
+        groundY(d.zone, h, band, horizon) - if (d.zone == DecoZone.FAR_BANK) extent(d.kind, size(d, w, band)).second else 0f
+
+    /** Ground point y (px) a piece stands on. */
+    fun groundY(zone: DecoZone, h: Float, band: Float, horizon: Float): Float = when (zone) {
+        // test68c: rooted so the lowest leaf tip sits on the bank's foot, not in the water.
+        DecoZone.FAR_BANK -> horizon
+        DecoZone.WATER_TOP -> horizon
+        DecoZone.NEAR_BANK -> h - band * 0.05f * 0.6f
+    }
+
+    /** How far above (and below, for lily pads) its ground point a piece of size [s] reaches. */
+    fun extent(kind: DecoKind, s: Float): Pair<Float, Float> = when (kind) {
+        DecoKind.PLANT -> (s * 1.1f + s * 0.06f) to (s * 0.06f)
+        DecoKind.REED -> (s * 1.6f + s * 0.31f) to 0f
+        DecoKind.ROCK -> (s * 0.64f) to (s * 0.1f)
+        DecoKind.LOG -> (s * 0.5f) to 0f
+        DecoKind.LILY -> (s * 0.42f) to (s * 0.07f)
+        DecoKind.ROOT -> (s * 0.95f + s * 0.03f + s * 0.4f) to 0f
+    }
+
+    /** Half-width of a piece. */
+    fun halfWidth(kind: DecoKind, s: Float): Float = when (kind) {
+        DecoKind.LOG -> s * 1.0f
+        DecoKind.ROOT -> s * 0.7f
+        else -> s * 0.8f
+    }
+
+    /** A piece's bounds when drawn at horizontal position [x]. */
+    fun bounds(d: Deco, x: Float, w: Float, h: Float, band: Float, horizon: Float): Titan.Box {
+        val s = size(d, w, band)
+        val gy = drawGroundY(d, w, h, band, horizon)
+        val (up, down) = extent(d.kind, s)
+        val hw = halfWidth(d.kind, s)
+        return Titan.Box(x - hw, gy - up, hw * 2f, up + down)
+    }
 }
