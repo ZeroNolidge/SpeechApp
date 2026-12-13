@@ -24,6 +24,7 @@ import com.zeronolidge.speechapp.logic.Titan
 import com.zeronolidge.speechapp.logic.TitanEdges
 import com.zeronolidge.speechapp.logic.TitanLook
 import com.zeronolidge.speechapp.logic.TitanScenery
+import com.zeronolidge.speechapp.logic.TitanAnimals
 import com.zeronolidge.speechapp.logic.TitanScene
 import com.zeronolidge.speechapp.logic.WaterTint
 import com.zeronolidge.speechapp.logic.Weather
@@ -276,6 +277,9 @@ fun DrawScope.titanSwamp(
     // The near bank: a thin strip along the bottom edge with low props (and the jungle's little mangrove roots).
     val bankH = b * 0.05f
     val nearBank = mix(L.bank, Color(0xFF3F6B3A), 0.25f)
+    // test68b: a bottom shore the shore animals sit on (its top is where the open water ends).
+    val shoreH = b * TitanAnimals.SHORE_H
+    paperRect(mix(nearBank, L.bank, 0.5f), Offset(-10f, h - shoreH), Size(w + 20f, shoreH - bankH + 2f))
     for (d in sc.deco) if (d.zone == DecoZone.NEAR_BANK) strip(d, scroll * w) { x ->
         if (x > -b && x < w + b) drawDeco(d, Offset(x, h - bankH * 0.6f), min(b, w * 0.5f) * 0.19f * d.size, L, g, u)
     }
@@ -360,7 +364,7 @@ private fun DrawScope.drawAnimal(a: Animal, idx: Int, sc: TitanScenery, g: Titan
     val h = size.height
     val b = g.band
     val ph = hashf(sc.seed * 0.37f + a.ordinal * 7.1f + idx)
-    val home = a.home(sc.seed)
+    val home = TitanAnimals.home(a, sc.seed)
     val P = w * 1.3f
     val eye = Color(0xFF263238)
     fun place(bx: Float, by: Float, bw: Float, bh: Float, base: Float, body: DrawScope.() -> Unit) {
@@ -370,12 +374,13 @@ private fun DrawScope.drawAnimal(a: Animal, idx: Int, sc: TitanScenery, g: Titan
         faded(vis, Titan.Box(box.x - 6f, box.y - 6f, box.w + 12f, box.h + 12f), body)
     }
     // Horizontal spot along the bank that slides slowly with it (far bank is parallax-slow).
-    fun bankX(par: Float): Float = posMod(w * (0.2f + 0.6f * ph) - scroll * par * w + w * 0.15f, P) - w * 0.15f
+    fun bankX(par: Float): Float = TitanAnimals.x(a, idx, sc.seed, w, scroll, t)
+    val anchorY = TitanAnimals.y(a, idx, sc.seed, w, h, b, g.horizon, t)
     when (a) {
         Animal.HERON -> {
             val H = b * 0.34f
             val x = bankX(0.35f)
-            val foot = g.horizon + b * 0.06f
+            val foot = anchorY
             val dir = if (ph > 0.5f) 1f else -1f
             val dip = sin(t * 0.25f + ph * 6f).coerceAtLeast(0f) * H * 0.04f
             place(x - H * 0.3f, foot - H, H * 0.6f, H * 1.05f, 0.82f) {
@@ -401,8 +406,8 @@ private fun DrawScope.drawAnimal(a: Animal, idx: Int, sc: TitanScenery, g: Titan
         Animal.FROG -> {
             // A frog on a lily pad at the shore's edge, floating with the river.
             val s = b * 0.24f
-            val x = posMod(w * (0.2f + 0.6f * ph) - scroll * 0.35f * w + w * 0.15f, P) - w * 0.15f
-            val y = g.horizon + b * TitanEdges.EDGE_Y + b * 0.05f + sin(t * 1.1f + ph * 5f) * s * 0.015f
+            val x = bankX(0.35f)
+            val y = anchorY
             val blink = if (fract(t / 5f + ph) < 0.04f) 0.2f else 1f
             val puff = 1f + 0.08f * sin(t * 2.2f)
             place(x - s * 0.8f, y - s * 0.9f, s * 1.6f, s * 1.1f, 0.85f) {
@@ -423,11 +428,10 @@ private fun DrawScope.drawAnimal(a: Animal, idx: Int, sc: TitanScenery, g: Titan
             // Hovers slowly in the air over the far bank (the top edge of the picture).
             val butter = a == Animal.BUTTERFLY
             val sp = if (butter) 0.045f else 0.06f
-            val x = w * (0.5f + 0.38f * sin(t * sp + ph * 6.28f))
-            val yTop = b * 0.05f; val span = g.horizon + b * 0.05f - yTop
-            val y = yTop + span * (0.5f + 0.4f * sin(t * sp * 1.7f + ph * 9f)) + sin(t * 1.3f) * b * 0.008f
+            val x = TitanAnimals.x(a, idx, sc.seed, w, scroll, t)
+            val y = anchorY
             val dir = if (cos(t * sp + ph * 6.28f) >= 0f) 1f else -1f
-            val s = b * (if (butter) 0.14f else 0.2f)
+            val s = b * (if (butter) 0.11f else 0.15f)
             place(x - s, y - s * 0.7f, s * 2f, s * 1.4f, 0.8f) {
                 scale(dir, 1f, Offset(x, y)) {
                     if (butter) {
@@ -459,7 +463,7 @@ private fun DrawScope.drawAnimal(a: Animal, idx: Int, sc: TitanScenery, g: Titan
         Animal.CROC, Animal.TURTLE, Animal.BUNNY -> {
             val far = home == AnimalHome.FAR_BANK
             val par = if (far) 0.35f else 0.5f
-            val base = if (far) g.horizon + b * 0.02f else h - b * 0.04f
+            val base = anchorY
             val s = if (far) b * 0.16f else min(b, w * 0.5f) * 0.19f
             val x = bankX(par)
             when (a) {

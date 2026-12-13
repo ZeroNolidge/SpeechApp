@@ -178,3 +178,94 @@ data class TitanScenery(
         }
     }
 }
+
+/**
+ * test68b: where each ambient animal is drawn, as pure geometry so the lane-clear rule is testable.
+ * Every animal stays on a shore, the far bank, or in the sky over the far bank: never in the open
+ * water between the far bank's foot ([horizon]) and the bottom shore's top.
+ */
+object TitanAnimals {
+    /** The bottom shore strip (lane heights): its top is where the open water ends. */
+    const val SHORE_H = 0.28f
+
+    /** A box in band units around the animal's anchor, plus its anchor (x, y) in band units. */
+    data class Shape(val dx: Float, val dy: Float, val w: Float, val h: Float)
+
+    private fun fract(x: Float) = x - kotlin.math.floor(x)
+    private fun hashf(n: Float) = fract(kotlin.math.abs(kotlin.math.sin(n * 12.9898f) * 43758.547f))
+    private fun posMod(x: Float, m: Float): Float { val r = x % m; return if (r < 0f) r + m else r }
+
+    fun phase(a: Animal, idx: Int, seed: Int) = hashf(seed * 0.37f + a.ordinal * 7.1f + idx)
+
+    /** The animal's home this run; the croc is pinned to the bottom shore. */
+    fun home(a: Animal, seed: Int): AnimalHome = if (a == Animal.CROC) AnimalHome.NEAR_BANK else a.home(seed)
+
+    /** Size unit in px: a lane's height, capped on narrow screens for the bottom-shore animals. */
+    fun unit(a: Animal, seed: Int, w: Float, band: Float): Float =
+        if (a in listOf(Animal.CROC, Animal.TURTLE, Animal.BUNNY) && home(a, seed) == AnimalHome.NEAR_BANK) minOf(band, w * 0.5f) else band
+
+    /** The animal's box relative to its anchor, in units of [unit]. */
+    fun shape(a: Animal, seed: Int): Shape = when (a) {
+        Animal.HERON -> { val H = 0.34f; Shape(-H * 0.3f, -H, H * 0.6f, H * 1.05f) }
+        Animal.FROG -> { val s = 0.24f; Shape(-s * 0.8f, -s * 0.9f, s * 1.6f, s * 1.14f) }
+        Animal.BUTTERFLY -> { val s = 0.11f; Shape(-s, -s * 0.7f, s * 2f, s * 1.4f) }
+        Animal.DRAGONFLY -> { val s = 0.15f; Shape(-s, -s * 0.7f, s * 2f, s * 1.4f) }
+        else -> {
+            val far = home(a, seed) == AnimalHome.FAR_BANK
+            val s = if (far) 0.16f else 0.19f
+            when (a) {
+                Animal.CROC -> { val L2 = s * 2.6f; Shape(-L2 * 0.5f, -s * 0.9f, L2 * 1.05f, s) }
+                Animal.TURTLE -> Shape(-s * 1.1f, -s * 1.0f, s * 2.2f, s * 1.0f)
+                else -> Shape(-s * 0.7f, -s * 1.2f, s * 1.4f, s * 1.25f)
+            }
+        }
+    }
+
+    /** Where along its strip the animal is (px), sliding slowly with the bank. */
+    fun x(a: Animal, idx: Int, seed: Int, w: Float, scroll: Float, t: Float): Float {
+        val ph = phase(a, idx, seed)
+        val P = w * 1.3f
+        if (a == Animal.DRAGONFLY || a == Animal.BUTTERFLY) {
+            val sp = if (a == Animal.BUTTERFLY) 0.045f else 0.06f
+            return w * (0.5f + 0.38f * kotlin.math.sin(t * sp + ph * 6.28f))
+        }
+        val par = when {
+            a == Animal.HERON || a == Animal.FROG -> 0.35f
+            home(a, seed) == AnimalHome.FAR_BANK -> 0.35f
+            else -> 0.5f
+        }
+        return posMod(w * (0.2f + 0.6f * ph) - scroll * par * w + w * 0.15f, P) - w * 0.15f
+    }
+
+    /** The animal's anchor y (px): feet for bank animals, the pad for the frog, the middle for fliers. */
+    fun y(a: Animal, idx: Int, seed: Int, w: Float, h: Float, band: Float, horizon: Float, t: Float): Float {
+        val ph = phase(a, idx, seed)
+        return when (a) {
+            Animal.HERON -> horizon - band * 0.34f * 0.05f - 0.5f
+            // The frog's pad rests on the far bank, its bottom at the bank's foot.
+            Animal.FROG -> horizon - band * 0.062f + kotlin.math.sin(t * 1.1f + ph * 5f) * band * 0.24f * 0.015f
+            Animal.DRAGONFLY, Animal.BUTTERFLY -> {
+                val sp = if (a == Animal.BUTTERFLY) 0.045f else 0.06f
+                val sz = if (a == Animal.BUTTERFLY) 0.11f else 0.15f
+                val yTop = band * 0.05f + sz * band * 0.7f
+                // The lowest the flier goes keeps its whole box above the far bank's foot.
+                val yLow = horizon - sz * band * 0.7f - band * 0.012f
+                val span = (yLow - yTop).coerceAtLeast(0f)
+                yTop + span * (0.5f + 0.4f * kotlin.math.sin(t * sp * 1.7f + ph * 9f)) + kotlin.math.sin(t * 1.3f) * band * 0.008f
+            }
+            else -> if (home(a, seed) == AnimalHome.FAR_BANK) horizon - band * 0.012f else h - band * 0.03f
+        }
+    }
+
+    /** The animal's drawn bounds (px) at this moment. */
+    fun bounds(a: Animal, idx: Int, seed: Int, w: Float, h: Float, band: Float, horizon: Float, scroll: Float, t: Float): Titan.Box {
+        val u = unit(a, seed, w, band)
+        val sh = shape(a, seed)
+        val ax = x(a, idx, seed, w, scroll, t)
+        val ay = y(a, idx, seed, w, h, band, horizon, t)
+        return Titan.Box(ax + sh.dx * u, ay + sh.dy * u, sh.w * u, sh.h * u)
+    }
+
+    /** The open water: from the far bank's foot down to the bottom shore's top. */
+    fun openWater(h: Float, band: Float, horizon: Float) = Titan.Box(-1e6f, horizon, 2e6f, h - band * SHORE_H - horizon)
+}
