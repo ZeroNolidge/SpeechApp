@@ -72,155 +72,15 @@ private val SnakeGreen = Color(0xFF5DAE4B)
 private val SnakeDark = Color(0xFF3E8A33)
 private val SnakeBelly = Color(0xFFD8ECB0)
 private val SnakeSpot = Color(0xFFB4DE95)
-private val Water = Color(0xFF5EB3C9)
-private val WaterDeep = Color(0xFF3F94AE)
-
-/** test67: one look's colours (lanes, buttons and the card spot never move). */
-private class SwampLook(
-    val skyTop: Color, val sky: Color, val tree: Color, val trunk: Color, val moss: Color,
-    val bank: Color, val water: Color, val deep: Color,
-)
-
-private fun swampLook(look: TitanLook) = when (look) {
-    TitanLook.SUNNY -> SwampLook(Color(0xFFCDEBF3), Color(0xFFCDEBF3), Color(0xFF6E9E57), Color(0xFF8D6E63), Color(0xFFA9C79A), Color(0xFF7FB069), Water, WaterDeep)
-    TitanLook.RAINY -> SwampLook(Color(0xFFAFC2CF), Color(0xFFC6D4DD), Color(0xFF6A9161), Color(0xFF7E675C), Color(0xFF9DB79A), Color(0xFF739F68), Color(0xFF5AA7BC), Color(0xFF3F8EA6))
-    // Sunset: the orange is in the sky (and warm glints); the water stays teal.
-    TitanLook.SUNSET -> SwampLook(Color(0xFFFFB877), Color(0xFFFFDDA6), Color(0xFF6C9450), Color(0xFF8A6656), Color(0xFFB3C48E), Color(0xFF79A85F), Water, WaterDeep)
-    TitanLook.MISTY -> SwampLook(Color(0xFFD9E4E8), Color(0xFFE6EEF0), Color(0xFF86A986), Color(0xFF8F7C72), Color(0xFFBCCFB9), Color(0xFF8DB27E), Color(0xFF68B2C2), Color(0xFF4B9AAE))
-    TitanLook.JUNGLE -> SwampLook(Color(0xFFBFE3C4), Color(0xFFD5EED6), Color(0xFF4E8D45), Color(0xFF7A5A43), Color(0xFF8FBF7A), Color(0xFF5E9E4F), Color(0xFF52ADB0), Color(0xFF3A9196))
-}
-
-/**
- * Sky, the far bank's swamp trees, and the river in three lanes (soft ripple lines between).
- * test67: [look] picks one of five scenes. Rain and fireflies are drawn here, behind everything
- * else, and kept off [keepOut] (the word card, Rory's close-up and Rory himself).
- */
-fun DrawScope.titanSwamp(g: TitanGeom, scroll: Float, t: Float, look: TitanLook = TitanLook.SUNNY, keepOut: List<Titan.Box> = emptyList()) {
-    val w = size.width
-    val h = size.height
-    val L = swampLook(look)
-    drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(L.skyTop, L.sky), 0f, g.horizon), Offset.Zero, Size(w, g.horizon + 4f))
-    if (look == TitanLook.SUNSET) {
-        // A low friendly sun behind the trees.
-        drawCircle(Color(0xFFFFE0A0), g.band * 0.30f, Offset(w * 0.78f, g.horizon - g.band * 0.12f))
-        drawCircle(Color(0xFFFFC266), g.band * 0.22f, Offset(w * 0.78f, g.horizon - g.band * 0.12f))
-    }
-    if (look == TitanLook.RAINY) {
-        // Soft paper clouds.
-        for (k in 0 until 4) {
-            val cx = ((k * 0.29f + 0.1f) * w - scroll * 0.1f * w) % (w * 1.2f)
-            val x = if (cx < -w * 0.1f) cx + w * 1.2f else cx
-            paperOval(Color(0xFFE8EEF2), Offset(x - g.band * 0.3f, g.horizon * 0.12f + (k % 2) * g.band * 0.05f), Size(g.band * 0.6f, g.band * 0.16f))
-        }
-    }
-    // Far bank: a mossy strip with paper cypress trees, drifting slower than the water.
-    val bankTop = g.horizon - g.band * 0.16f
-    val par = (scroll * 0.35f * w)
-    val treeGap = g.band * (if (look == TitanLook.JUNGLE) 0.42f else 0.62f)
-    var i = -1
-    while (true) {
-        val x = i * treeGap - (par % treeGap)
-        if (x > w + treeGap) break
-        val k = ((i + (par / treeGap).toInt()) % 5 + 5) % 5
-        val th = g.band * (0.42f + 0.08f * k) * (if (look == TitanLook.JUNGLE) 1.12f else 1f)
-        paperRoundRect(L.trunk, Offset(x - g.band * 0.03f, bankTop - th * 0.55f), Size(g.band * 0.06f, th * 0.6f), CornerRadius(4f))
-        paperOval(L.tree, Offset(x - th * 0.32f, bankTop - th), Size(th * 0.64f, th * 0.62f))
-        drawLine(L.moss, Offset(x - th * 0.12f, bankTop - th * 0.5f), Offset(x - th * 0.14f, bankTop - th * 0.3f), 3f, cap = StrokeCap.Round)
-        drawLine(L.moss, Offset(x + th * 0.15f, bankTop - th * 0.48f), Offset(x + th * 0.16f, bankTop - th * 0.32f), 3f, cap = StrokeCap.Round)
-        i++
-    }
-    paperRect(L.bank, Offset(-10f, bankTop), Size(w + 20f, g.horizon - bankTop + 6f))
-    if (look == TitanLook.MISTY) {
-        // Soft mist bands over the far bank (never over the lanes' middles).
-        for (k in 0 until 3) {
-            val y = bankTop - g.band * (0.05f + k * 0.12f)
-            val x = -((scroll * 0.2f * w + k * w * 0.3f) % w)
-            drawOval(Color(0x66FFFFFF), Offset(x, y), Size(w * 0.9f, g.band * 0.12f))
-            drawOval(Color(0x66FFFFFF), Offset(x + w, y), Size(w * 0.9f, g.band * 0.12f))
-        }
-    }
-    // The river: deeper toward the front.
-    drawRect(L.water, Offset(0f, g.horizon), Size(w, h - g.horizon))
-    for (l in 0 until Titan.LANES) {
-        val top = if (l == 0) g.horizon else g.band * l
-        drawRect(if (l % 2 == 1) Color(0x10FFFFFF) else Color(0x0A003040), Offset(0f, top), Size(w, g.band * (l + 1) - top))
-    }
-    drawRect(L.deep.copy(alpha = 0.35f), Offset(0f, h - g.band * 0.35f), Size(w, g.band * 0.35f))
-    // Lane edges: dashed paper ripples sliding with the river.
-    val dash = g.band * 0.3f
-    for (l in 1 until Titan.LANES) {
-        val y = g.band * l
-        var x = -(scroll * w % (dash * 2f))
-        while (x < w) {
-            drawLine(Color(0x55FFFFFF), Offset(x, y + 2f * sin(t * 2f + x * 0.02f)), Offset(x + dash, y + 2f * sin(t * 2f + (x + dash) * 0.02f)), 4f, cap = StrokeCap.Round)
-            x += dash * 2f
-        }
-    }
-    // Little ripples on the water (warm glints at sunset).
-    val glint = if (look == TitanLook.SUNSET) Color(0x99FFD08A) else Color(0x40FFFFFF)
-    for (k in 0 until 14) {
-        val rx = ((k * 0.37f + 0.11f * (k % 3)) % 1f) * w * 1.2f - scroll * w % (w * 1.2f)
-        val xx = (rx + w * 1.2f) % (w * 1.2f) - w * 0.1f
-        val yy = g.horizon + (h - g.horizon) * ((k * 0.53f) % 1f)
-        drawLine(glint, Offset(xx, yy), Offset(xx + g.band * 0.12f, yy), 3f, cap = StrokeCap.Round)
-    }
-    if (look == TitanLook.JUNGLE) {
-        // The bottom bank, with mangrove roots arching up from it (all inside the bottom lane).
-        val bankH = g.band * 0.07f
-        val lane = Titan.LANES - 1
-        val (top, _) = TitanScene.rootSpan(lane, g.band)
-        // Sizes follow the lane but are capped by the screen width (tall phone lanes).
-        val u = min(g.band, w * 0.24f)
-        val gap = u * 1.25f
-        var x = -(scroll * w % gap) - gap
-        while (x < w + gap) {
-            val k = ((x + scroll * w) / gap).toInt()
-            val hgt = u * (0.22f + 0.06f * ((k % 3 + 3) % 3))
-            val peak = max(top + u * 0.1f, h - bankH - hgt)
-            val foot = h - bankH * 0.4f
-            rootArch(Offset(x - gap * 0.05f, foot), Offset(x + gap * 0.5f, foot), peak, u * 0.1f)
-            rootArch(Offset(x + gap * 0.2f, foot), Offset(x + gap * 0.68f, foot), peak + u * 0.06f, u * 0.085f)
-            // A leafy tuft where the roots meet.
-            val tx = x + gap * 0.33f
-            jungleLeaf(Offset(tx, peak + u * 0.02f), u * 0.17f, -155f, Color(0xFF5DAA45))
-            jungleLeaf(Offset(tx, peak + u * 0.02f), u * 0.19f, -100f, Color(0xFF4E9A3E))
-            jungleLeaf(Offset(tx, peak + u * 0.02f), u * 0.17f, -35f, Color(0xFF66B24C))
-            x += gap
-        }
-        paperRect(Color(0xFF6B8F47), Offset(-10f, h - bankH), Size(w + 20f, bankH + 10f))
-        // Big jungle leaves hanging into the sky's corners (clear of the buttons' middles).
-        for ((cx, ang) in listOf(w * 0.12f to 70f, w * 0.2f to 110f, w * 0.8f to 75f, w * 0.88f to 115f)) {
-            jungleLeaf(Offset(cx, -g.band * 0.02f), min(g.band, w * 0.24f) * 0.26f, ang, Color(0xFF4E9A3E))
-        }
-    }
-    if (look == TitanLook.RAINY) {
-        // Sparse, slow rain and soft rings on the water, behind everything else.
-        for (d in TitanScene.rain(w, h, t, keepOut)) {
-            drawLine(Color(0x99FFFFFF), Offset(d.x, d.y), Offset(d.x - d.len * 0.15f, d.y + d.len), 2.5f, cap = StrokeCap.Round)
-        }
-        for (k in 0 until 6) {
-            val ph = ((t * 0.5f + k * 0.37f) % 1f)
-            val cx = ((k * 0.61f + 0.2f) % 1f) * w
-            val cy = g.horizon + (h - g.horizon) * ((k * 0.43f + 0.15f) % 1f)
-            if (keepOut.any { it.overlaps(Titan.Box(cx - 30f, cy - 10f, 60f, 20f), 6f) }) continue
-            drawOval(Color.White.copy(alpha = 0.35f * (1f - ph)), Offset(cx - 14f - ph * 26f, cy - 4f - ph * 7f), Size(28f + ph * 52f, 8f + ph * 14f), style = Stroke(2f))
-        }
-    }
-    if (look == TitanLook.MISTY) {
-        // Slow, soft fireflies (warm yellow dots, never on the card or Rory's face).
-        for (f in TitanScene.fireflies(w, h, g.horizon, t, keepOut)) {
-            val a = 0.55f + 0.35f * sin(t * 1.6f + f.x * 0.01f)
-            drawCircle(Color(0xFFFFF59D).copy(alpha = a * 0.35f), f.r * 2.6f, Offset(f.x, f.y))
-            drawCircle(Color(0xFFFFEE58).copy(alpha = a), f.r, Offset(f.x, f.y))
-        }
-    }
-}
+/** test68: the river's colour this frame (titanSwamp sets it), for the waterlines drawn over logs, lilies and fish. */
+object TitanWater { var color: Color = Color(0xFF5EB3C9) }
+private val Water get() = TitanWater.color
 
 /**
  * A brown paper mangrove root: a tapered arch from foot [a] up to [topY] and down to foot [b],
  * thickest over the top (like a prop root), with a white cut edge and a light top highlight.
  */
-private fun DrawScope.rootArch(a: Offset, b: Offset, topY: Float, thick: Float) {
+internal fun DrawScope.rootArch(a: Offset, b: Offset, topY: Float, thick: Float) {
     val n = 28
     // The control height that puts the curve's peak at topY.
     val cy = a.y + (topY - a.y) / 0.75f
@@ -259,7 +119,7 @@ private fun DrawScope.rootArch(a: Offset, b: Offset, topY: Float, thick: Float) 
 }
 
 /** A jungle leaf (a pointed paper oval with a midrib), pointing along [angle] degrees. */
-private fun DrawScope.jungleLeaf(c: Offset, len: Float, angle: Float, color: Color) {
+internal fun DrawScope.jungleLeaf(c: Offset, len: Float, angle: Float, color: Color) {
     rotate(angle, c) {
         val p = Path().apply {
             moveTo(c.x, c.y)
@@ -798,7 +658,7 @@ private fun DrawScope.drawSideSnake(box: Offset, w: Float, h: Float, time: Float
     extras += Offset(hc.x - 0.02f, hc.y - 0.15f) // googly eyes sit on top of the head
     extras += Offset(hc.x + hw * 0.50f + 0.08f, hc.y + hh * 0.16f) // tongue tip
     if (kind == SideSnake.TAIL) {
-        extras += Offset(tip.x - 0.20f, tip.y + 0.22f) // the fat arrow, from below-left
+        extras += Offset(tip.x - 0.31f, tip.y + 0.37f) // the big fat arrow, from below-left
         extras += Offset(tip.x - 0.12f, tip.y - 0.10f)
     }
     if (kind == SideSnake.SSS) {
@@ -943,13 +803,14 @@ private fun DrawScope.drawSideSnake(box: Offset, w: Float, h: Float, time: Float
         // test67 (Ruby): a thick SOLID orange arrow (about a quarter of the card wide), from
         // below-left pointing at the tail tip, and bold wiggle lines beside the tip.
         val end = P(Offset(tip.x - 0.015f, tip.y + 0.03f))
-        val len = w * 0.25f
+        // test68 (Ruby): bigger still, about a third of the card's width.
+        val len = scale * 0.36f
         val dir = Offset(0.62f, -0.78f)
         val start = Offset(end.x - dir.x * len, end.y - dir.y * len)
         val nrm = Offset(-dir.y, dir.x)
-        val shaft = len * 0.16f
+        val shaft = len * 0.17f
         val headL = len * 0.42f
-        val headW = len * 0.36f
+        val headW = len * 0.38f
         val neckP = Offset(end.x - dir.x * headL, end.y - dir.y * headL)
         val arrow = Path().apply {
             moveTo(start.x + nrm.x * shaft, start.y + nrm.y * shaft)

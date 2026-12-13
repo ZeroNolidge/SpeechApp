@@ -138,6 +138,13 @@ private fun testStart(hash: String): Screen? {
                 // test67: "&look=rainy" picks the scene; "&fact=N" the fact (with shot=fact|question).
                 com.zeronolidge.speechapp.ui.screens.TitanShot.look = Regex("&look=([a-z]+)").find(hash)?.groupValues?.get(1)
                 com.zeronolidge.speechapp.ui.screens.TitanShot.fact = Regex("&fact=(\\d+)").find(hash)?.groupValues?.get(1)?.toIntOrNull()
+                // test68: "&time=dusk&weather=mist&water=blue&seed=5&animals=frog,heron" mixes the scene.
+                val ts = com.zeronolidge.speechapp.ui.screens.TitanShot
+                ts.time = Regex("&time=([a-z]+)").find(hash)?.groupValues?.get(1)
+                ts.weather = Regex("&weather=([a-z]+)").find(hash)?.groupValues?.get(1)
+                ts.water = Regex("&water=([a-z]+)").find(hash)?.groupValues?.get(1)
+                ts.seed = Regex("&seed=(\\d+)").find(hash)?.groupValues?.get(1)?.toIntOrNull()
+                ts.animals = Regex("&animals=([a-z,]+)").find(hash)?.groupValues?.get(1)
                 Screen.Titan
             }
             v == "rest" -> Screen.Rest

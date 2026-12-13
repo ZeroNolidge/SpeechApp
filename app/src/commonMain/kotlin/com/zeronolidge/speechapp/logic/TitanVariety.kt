@@ -11,7 +11,10 @@ enum class TitanLook(val obstacle: Titan.Kind) {
     RAINY(Titan.Kind.ROCK),
     SUNSET(Titan.Kind.LILY),
     MISTY(Titan.Kind.LOG),
-    JUNGLE(Titan.Kind.ROOT);
+    JUNGLE(Titan.Kind.ROOT),
+    // test68: two more bases (reedy marsh bank, flowery meadow bank).
+    MARSH(Titan.Kind.LILY),
+    MEADOW(Titan.Kind.ROCK);
 
     /** "sunny", "rainy", ...: the test hook's name for it. */
     val id: String get() = name.lowercase()
@@ -33,8 +36,8 @@ class TitanDeck(val size: Int, order: List<Int> = emptyList(), last: Int = -1) {
 
     fun deal(rnd: Random): Int = deal(rnd, emptySet())
 
-    /** The next card; a fresh shuffle keeps [avoid] (and the last card) off its front. */
-    private fun deal(rnd: Random, avoid: Set<Int>): Int {
+    /** The next card; a fresh shuffle keeps [avoid] (and the last card) off its front, and [exclude] is never dealt. */
+    private fun deal(rnd: Random, avoid: Set<Int>, exclude: Set<Int> = emptySet()): Int {
         if (left.isEmpty()) {
             left += (0 until size).shuffled(rnd)
             val bad = avoid + last
@@ -42,15 +45,23 @@ class TitanDeck(val size: Int, order: List<Int> = emptyList(), last: Int = -1) {
             val (keep, back) = left.partition { it !in bad }
             if (keep.isNotEmpty()) { left.clear(); left += keep; left += back }
         }
-        val c = left.removeAt(0)
+        var at = left.indexOfFirst { it !in exclude }
+        if (at < 0) {
+            // Only excluded cards are left: start the next shuffle behind them (they stay for a later run).
+            val fresh = (0 until size).shuffled(rnd).filter { it !in left && it !in exclude }
+            val (keep, back) = fresh.partition { it != last && it !in avoid }
+            left += keep; left += back
+            at = left.indexOfFirst { it !in exclude }
+        }
+        val c = left.removeAt(at)
         last = c
         return c
     }
 
     /** [n] different cards (a visit's facts: never two the same in one visit). */
-    fun deal(n: Int, rnd: Random): List<Int> {
+    fun deal(n: Int, rnd: Random, exclude: Set<Int> = emptySet()): List<Int> {
         val got = mutableListOf<Int>()
-        repeat(n) { got += deal(rnd, got.toSet()) }
+        repeat(n) { got += deal(rnd, got.toSet(), exclude) }
         return got
     }
 
@@ -177,7 +188,13 @@ class TitanWordPicker(
  * One visit's plan: its look, its 2-3 facts (Titan.facts indexes, from the fact deck) and its
  * word fish (Titan.words indexes: the "sss" warm-up, then the five), split over the beats.
  */
-data class TitanPlan(val look: TitanLook, val facts: List<Int>, val words: List<Int>) {
+data class TitanPlan(
+    val look: TitanLook,
+    val facts: List<Int>,
+    val words: List<Int>,
+    /** test68: this run's mix of time, weather, water, foreground and animals. */
+    val scenery: TitanScenery = TitanScenery.native(look),
+) {
     /** The words each beat's fish carry (3 fish at most per beat). */
     val beatWords: List<List<Int>>
         get() {
@@ -192,17 +209,46 @@ class TitanVariety(
     val looks: TitanDeck = TitanDeck(TitanLook.entries.size),
     val facts: TitanDeck = TitanDeck(Titan.facts.size),
     val words: TitanWordPicker = TitanWordPicker(),
+    /** test68: the animal deck, and the last run's "time,weather,water" (each changes every run). */
+    val animals: TitanDeck = TitanDeck(Animal.entries.size),
+    var lastMix: List<Int> = emptyList(),
 ) {
+    /** test68: this run's scenery: time, weather and water each differ from last run's. */
+    fun nextScenery(look: TitanLook, rnd: Random): TitanScenery {
+        fun <T> pick(all: List<T>, i: Int): Int {
+            val last = lastMix.getOrNull(i) ?: -1
+            val opts = all.indices.filter { it != last }
+            return opts[rnd.nextInt(opts.size)]
+        }
+        val ti = pick(TimeOfDay.entries, 0)
+        val wi = pick(Weather.entries, 1)
+        val ci = pick(WaterTint.entries, 2)
+        lastMix = listOf(ti, wi, ci)
+        val time = TimeOfDay.entries[ti]; val weather = Weather.entries[wi]
+        // 2-3 different animals from a shuffled deck (all used before any repeats), skipping any that
+        // would be out of place in this weather or hour.
+        val want = 1 + rnd.nextInt(2)
+        val got = mutableListOf<Animal>()
+        var guard = 0
+        while (got.size < want && guard++ < 40) {
+            val a = Animal.entries[animals.deal(rnd)]
+            if (a.allowed(time, weather) && a !in got) got += a
+        }
+        return TitanScenery(look, time, weather, WaterTint.entries[ci], rnd.nextInt(1, 1_000_000), got)
+    }
+
     fun nextPlan(rnd: Random, factCount: Int = 2 + rnd.nextInt(2)): TitanPlan {
         val look = TitanLook.entries[looks.deal(rnd)]
-        val fs = facts.deal(factCount.coerceIn(2, 3), rnd)
+        // The scenery first: a fact about an animal (the crocodile cousins) is only used in a run that shows it.
+        val scenery = nextScenery(look, rnd)
+        val fs = facts.deal(factCount.coerceIn(2, 3), rnd, Animal.hiddenFacts(scenery.animals))
         val pick = words.next(rnd)
         val ws = (listOf(Titan.WARMUP) + pick.targets.take(1) + pick.easy + pick.targets.drop(1) + pick.review)
             .map { Titan.wordIndex(it) }
-        return TitanPlan(look, fs, ws)
+        return TitanPlan(look, fs, ws, scenery)
     }
 
-    fun save(): String = looks.save() + "#" + facts.save() + "#" + words.save()
+    fun save(): String = looks.save() + "#" + facts.save() + "#" + words.save() + "#" + animals.save() + "#" + lastMix.joinToString(",")
 
     companion object {
         const val KEY = "titan_variety"
@@ -212,6 +258,8 @@ class TitanVariety(
                 TitanDeck.load(TitanLook.entries.size, p.getOrNull(0)),
                 TitanDeck.load(Titan.facts.size, p.getOrNull(1)),
                 TitanWordPicker.load(p.getOrNull(2)),
+                TitanDeck.load(Animal.entries.size, p.getOrNull(3)),
+                p.getOrNull(4).orEmpty().split(",").mapNotNull { it.trim().toIntOrNull() }.takeIf { it.size == 3 } ?: emptyList(),
             )
         }
     }

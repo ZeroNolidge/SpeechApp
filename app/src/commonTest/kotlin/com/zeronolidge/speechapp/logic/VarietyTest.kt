@@ -10,6 +10,7 @@ import kotlin.test.assertTrue
 /** test67: Titan Slither's variety (looks, facts, words) and the scene effects' rules. */
 class VarietyTest {
     /** Never on a card any more (hard to picture as one word). */
+    private val CROC_FACT = 15
     private val dropped = listOf("kiss", "sniff", "snap", "spot", "hiss", "moss", "stone")
 
     @Test fun deckDealsEveryCardBeforeAnyRepeatAndNeverTwiceInARow() {
@@ -37,7 +38,7 @@ class VarietyTest {
                 v = TitanVariety.load(v.save())
             }
             looks.zipWithNext().forEach { (a, b) -> assertNotEquals(a, b) }
-            looks.chunked(5).forEach { assertEquals(TitanLook.entries.toSet(), it.toSet()) }
+            looks.chunked(TitanLook.entries.size).filter { it.size == TitanLook.entries.size }.forEach { assertEquals(TitanLook.entries.toSet(), it.toSet()) }
         }
     }
 
@@ -66,7 +67,9 @@ class VarietyTest {
                 v = TitanVariety.load(v.save())
             }
             all.zipWithNext().forEach { (a, b) -> assertNotEquals(a, b) }
-            all.chunked(20).filter { it.size == 20 }.forEach { assertEquals((0 until 20).toSet(), it.toSet()) }
+            // The crocodile fact waits for a run that shows the croc (test68), so the rest cycle on their own.
+            val rest = all.filter { it != CROC_FACT }
+            rest.chunked(19).filter { it.size == 19 }.forEach { assertEquals(((0 until 20).toSet() - CROC_FACT), it.toSet()) }
         }
     }
 
