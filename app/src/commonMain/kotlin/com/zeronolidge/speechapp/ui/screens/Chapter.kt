@@ -442,7 +442,7 @@ private fun BeatScene(
     if (solvedHere) AfterDelay(index, 1800) { onNext() }
     val walk = walkIn(index)
 
-    StorySplit(speaking = beat.challenge is Challenge.Say, story = { m ->
+    StorySplit(speaking = beat.challenge is Challenge.Say, storyIn = { m ->
         Column(m) {
             SpeechBubble(text, Modifier.zIndex(2f).fillMaxWidth(), fontSize = 15) { app.speaker.say(text) }
             Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -476,7 +476,7 @@ private fun BeatScene(
                 }
             }
         }
-    }, challenge = { m ->
+    }, challengeIn = { m ->
         // Challenge side, on a big paper card. A say-a-word step brings its own panels (the word
         // card, and its buttons in a panel of their own), so it isn't wrapped again.
         val speakingStep = beat.challenge is Challenge.Say
@@ -499,9 +499,13 @@ private fun BeatScene(
 private fun StorySplit(
     /** A say-a-word step: on a screen 768 wide or more the story gets the bigger share. */
     speaking: Boolean = false,
-    story: @Composable (Modifier) -> Unit,
-    challenge: @Composable (Modifier) -> Unit,
+    storyIn: @Composable (Modifier) -> Unit,
+    challengeIn: @Composable (Modifier) -> Unit,
 ) {
+    // t69: a rotation moves the scene and the challenge between the column and the row; they keep
+    // their state (the step, the misses, a word half said) instead of starting again.
+    val story = com.zeronolidge.speechapp.ui.layout.rememberMovable(storyIn)
+    val challenge = com.zeronolidge.speechapp.ui.layout.rememberMovable(challengeIn)
     // While it's his turn to talk, the story scene gets the listening look (dimmed, Rory big with
     // his cupped ear in the middle); the word card beside it stays bright.
     androidx.compose.runtime.CompositionLocalProvider(LocalHasStage provides true) {
@@ -518,7 +522,9 @@ private fun StorySplit(
             // Saying a word on a tablet (768 or wider): the story scene on the left (60%), the word
             // card and its buttons on the right. The buttons stay the same physical size as on a
             // phone (they are sized in dp, never scaled to the screen).
-            val storyShare = if (speaking && LocalScreenWidth.current >= 768.dp) 0.6f else 0.36f
+            // t69: a short landscape phone gives the word card and its buttons a little more.
+            val short = com.zeronolidge.speechapp.ui.layout.LocalKidLayout.current.compactHeight
+            val storyShare = if (speaking && LocalScreenWidth.current >= 768.dp && !short) 0.6f else if (short) 0.3f else 0.36f
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 ListeningStage(Modifier.weight(storyShare).fillMaxHeight()) { story(Modifier.fillMaxSize()) }
                 challenge(Modifier.weight(1f - storyShare).fillMaxHeight())
@@ -540,7 +546,7 @@ private fun WakeScene(quest: Quest, hero: Species, onAwake: () -> Unit) {
     var awake by remember { mutableStateOf(false) }
     val text = "Shh! Someone is fast asleep. It's ${v.callName}! Let's wake them up by calling their name."
     if (awake) AfterDelay("awake", 1200) { onAwake() }
-    StorySplit(speaking = true, story = { m ->
+    StorySplit(speaking = true, storyIn = { m ->
         Column(m) {
             SpeechBubble(text, Modifier.zIndex(2f).fillMaxWidth(), fontSize = 15) { app.speaker.say(text) }
             Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -551,7 +557,7 @@ private fun WakeScene(quest: Quest, hero: Species, onAwake: () -> Unit) {
                 }
             }
         }
-    }, challenge = { m ->
+    }, challengeIn = { m ->
         Box(m) {
             SpeakMoment(
                 Word(v.callName, v.species.emoji), null, Modifier.fillMaxSize(),

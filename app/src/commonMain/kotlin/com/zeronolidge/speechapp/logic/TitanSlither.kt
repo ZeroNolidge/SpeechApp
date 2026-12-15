@@ -257,9 +257,11 @@ object Titan {
         keepClear: List<Box> = emptyList(),
         /** The snake's body, so "got it" never sits on it (any lane, including the bottom). */
         snake: Box? = null,
+        /** t69: the shared safe margin from the screen's edges (px); 8 before. */
+        edgeMargin: Float = 8f,
     ): Hud {
-        val margin = 8f
-        val pad = 12f
+        val margin = edgeMargin
+        val pad = max(12f, edgeMargin)
         fun onScreen(b: Box) = b.x >= margin && b.right <= sw - margin && b.y >= bar && b.bottom <= sh - margin
         fun inCorner(b: Box, left: Boolean) =
             b.overlaps(Box(if (left) 0f else sw - corner - pad, 0f, corner + pad, corner + pad), 4f)

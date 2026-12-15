@@ -121,14 +121,16 @@ fun PracticeMenu(nav: Nav) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val w = maxWidth
             val h = maxHeight
-            val gap = 8.dp
-            val phone = w < 600.dp
-            val cols = if (phone) 3 else practiceColumns(w.value, h.value, tiles.size, gap.value)
+            // t69: the shared grid rule: the column count giving the biggest tiles that all fit
+            // (up to 180 on a big screen, no more small tiles in empty paper). If even that is
+            // under 72 (very many tiles), tiles stay 92 and the grid scrolls up and down, never
+            // off the side.
+            val gap = com.zeronolidge.speechapp.ui.layout.LocalKidLayout.current.gap.dp
+            val (gridCols, gridTile) = com.zeronolidge.speechapp.ui.layout.KidLayoutMath.grid(tiles.size, w.value - 8f, h.value - 8f, gap.value, 0f, 180f)
+            val fits = gridTile >= 72f
+            val side = if (fits) gridTile.dp else 92.dp
+            val cols = if (fits) gridCols else ((w.value - 8f + gap.value) / (92f + gap.value)).toInt().coerceAtLeast(1)
             val rows = (tiles.size + cols - 1) / cols
-            val byWidth = (w - gap * (cols - 1) - 8.dp) / cols
-            val byHeight = (h - gap * (rows - 1) - 8.dp) / rows
-            val fit = minOf(byWidth, byHeight)
-            val side = if (phone) maxOf(fit, 100.dp) else fit.coerceIn(100.dp, 132.dp)
             val scroll = side * rows + gap * (rows - 1) > h
             Column(
                 Modifier.fillMaxSize().then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier),
@@ -158,15 +160,6 @@ fun PracticeMenu(nav: Nav) {
     }
 }
 
-/** Tablet columns: the column count that gives the biggest tiles (up to ~130dp) with every row
- * on the screen; on a tie, fewer columns (bigger rows, less sideways reach). */
-internal fun practiceColumns(w: Float, h: Float, n: Int, gap: Float): Int =
-    (3..9).maxByOrNull { cols ->
-        val rows = (n + cols - 1) / cols
-        val side = minOf((w - gap * (cols - 1)) / cols, (h - gap * (rows - 1)) / rows)
-        minOf(side, 132f) * 100f - cols
-    } ?: 6
-
 /** One picture tile in the practice grid: the picture on its cream circle, the word under it. */
 @Composable
 private fun PracticeGridTile(emoji: String, label: String, color: Color, framed: Boolean, side: androidx.compose.ui.unit.Dp, rory: PracticeKind? = null, locked: Boolean = false, onClick: () -> Unit) {
@@ -176,7 +169,7 @@ private fun PracticeGridTile(emoji: String, label: String, color: Color, framed:
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceEvenly,
         ) {
-            val pic = (side.value * 0.36f).coerceIn(26f, 56f).sp
+            val pic = (side.value * 0.36f).coerceIn(26f, 72f).sp
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 when {
                     rory != null -> RoryTilePicture(rory == PracticeKind.ROBOT_TURNS, side * 0.56f)

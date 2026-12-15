@@ -337,7 +337,13 @@ fun KidScreen(
     ScreenFrame(
         onHome = onHome,
         onBack = onBack,
-        top = { PaperChip(title, fontSize = 26.sp) },
+        // t69: the title shrinks to fit between the corner buttons (a phone cut "Practice" short).
+        top = {
+            BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                val fit = ((maxWidth.value - 30f) / (title.length.coerceAtLeast(4) * 0.62f)).coerceIn(14f, 26f)
+                PaperChip(title, fontSize = fit.sp, maxLines = 1)
+            }
+        },
         content = content,
     )
 }

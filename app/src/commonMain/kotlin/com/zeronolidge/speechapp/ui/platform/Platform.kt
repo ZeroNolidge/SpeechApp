@@ -49,3 +49,11 @@ expect object AppHome {
     /** How far saving the voice has got: saved and total clips (0, 0 before it starts). */
     fun voiceSaved(): Pair<Int, Int>
 }
+
+/**
+ * t69: the device's unsafe edges in dp (notch / camera cutout, rounded corners, home bar, and on
+ * the web `env(safe-area-inset-*)`), kept up to date through resizes and rotations. The app root
+ * pads by exactly this, so every screen lays out inside the safe frame.
+ */
+@Composable
+expect fun rememberSafeInsets(): com.zeronolidge.speechapp.ui.layout.KidLayoutMath.Insets

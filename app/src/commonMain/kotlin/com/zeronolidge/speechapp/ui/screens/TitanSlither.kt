@@ -582,6 +582,7 @@ private fun RiverRun(g: TitanGeom, beat: Int, beatWords: List<Int>, scenery: Tit
     val hud = Titan.hud(
         g.w, g.h, barPx, cornerPx, cardWpx, cardHpx, bubblePx, gotWpx, gotHpx,
         g.roryCx + g.roryW * 0.55f, hy, g.headR, fishBox, keepClear, snakeBox,
+        edgeMargin = with(density) { com.zeronolidge.speechapp.ui.layout.LocalKidLayout.current.edge.dp.toPx() },
     )
 
     Box(

@@ -261,12 +261,14 @@ fun IslandMap(
         val layout = with(LocalDensity.current) {
             val wPx = w.toPx()
             val hPx = h.toPx()
-            remember(current, lap, cave, stories.map { it.id }, wPx, hPx, labelHPx, keepTopPx) {
+            // t69: the islets keep the shared safe margin from the map's edges.
+            val seaEdgePx = com.zeronolidge.speechapp.ui.layout.LocalKidLayout.current.edge.dp.toPx()
+            remember(current, lap, cave, stories.map { it.id }, wPx, hPx, labelHPx, keepTopPx, seaEdgePx) {
                 MapAreas.layout(
                     current, lap, wPx, hPx, (node / 2).toPx(), if (cave) (caveNode / 2).toPx() else null, (storyNode / 2).toPx(),
                     stories.map { it.id to it.land }, (starTap / 2).toPx(), labelHalfWPx, labelHPx,
                     stopEdge = MapAreas.stopEdge(node.value).dp.toPx(),
-                    tapR = (tapNode / 2).toPx(), keepTop = keepTopPx,
+                    tapR = (tapNode / 2).toPx(), keepTop = keepTopPx, seaEdge = seaEdgePx,
                 )
             }
         }

@@ -3,7 +3,6 @@ package com.zeronolidge.speechapp.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -100,11 +99,17 @@ fun TalkAndLearnApp(
             var screenW by remember { mutableStateOf(0.dp) }
             var screenH by remember { mutableStateOf(0.dp) }
             val density = LocalDensity.current
+            val safeInsets = com.zeronolidge.speechapp.ui.platform.rememberSafeInsets()
             Box(
                 Modifier
                     .fillMaxSize()
                     .background(Kid.background)
-                    .safeDrawingPadding()
+                    // t69: inside the device's safe frame (notch, cutout, rounded corners, home bar,
+                    // browser toolbars); see ui/layout/KidLayout.kt.
+                    .padding(
+                        start = safeInsets.left.dp, top = safeInsets.top.dp,
+                        end = safeInsets.right.dp, bottom = safeInsets.bottom.dp,
+                    )
                     .onGloballyPositioned {
                         origin = it.positionInWindow()
                         screenW = with(density) { it.size.width.toDp() }
@@ -180,10 +185,20 @@ fun TalkAndLearnApp(
                         services.touchSession()
                     }
                 }
-                CompositionLocalProvider(LocalScreenWidth provides screenW, LocalScreenHeight provides screenH) { Screens(start) }
-                CelebrationOverlay()
-                GiftOverlay()
-                WordRateBar()
+                // t69: one layout spec for the whole app, recomputed on every resize or rotation
+                // (sizes change; no screen restarts, so progress is never lost).
+                val spec = remember(screenW, screenH) {
+                    com.zeronolidge.speechapp.ui.layout.KidLayoutMath.compute(screenW.value.coerceAtLeast(1f), screenH.value.coerceAtLeast(1f))
+                }
+                CompositionLocalProvider(
+                    LocalScreenWidth provides screenW, LocalScreenHeight provides screenH,
+                    com.zeronolidge.speechapp.ui.layout.LocalKidLayout provides spec,
+                ) {
+                    Screens(start)
+                    CelebrationOverlay()
+                    GiftOverlay()
+                    WordRateBar()
+                }
                 PuffOverlay(origin)
             }
         }

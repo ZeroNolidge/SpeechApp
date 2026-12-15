@@ -83,8 +83,12 @@ import kotlinx.coroutines.delay
  * in the same corners, and short paper-like animations (pop up, unfold, flip).
  */
 
-/** The size of the corner buttons (home, hear it again). Thumb-sized and then some. */
-val CornerButtonSize = 80.dp
+/**
+ * The size of the corner buttons (home, hear it again). Thumb-sized and then some: from the
+ * shared layout spec (t69), 80 on tablets and computers, never under 64 on the smallest phone.
+ */
+val CornerButtonSize: Dp
+    @Composable get() = com.zeronolidge.speechapp.ui.layout.LocalKidLayout.current.corner.dp
 
 /**
  * Anything the child can tap: a thick, raised cut-out with a drop shadow that presses down
@@ -234,7 +238,7 @@ fun HomeButton(onHome: () -> Unit) {
 @Composable
 fun BackButton(onBack: () -> Unit) {
     val app = LocalApp.current
-    PaperIconButton("⬅️", PaperColorsUi.back, size = 72.dp) { app.speaker.stop(); onBack() }
+    PaperIconButton("⬅️", PaperColorsUi.back, size = com.zeronolidge.speechapp.ui.layout.KidSize.back) { app.speaker.stop(); onBack() }
 }
 
 /**
@@ -301,7 +305,10 @@ fun ScreenFrame(
         // While it's his turn to talk, the scenery dims slightly (never the buttons or the word).
         val dim by animateFloatAsState(if (LocalApp.current.listening) 0.22f else 0f, tween(250), label = "dim")
         Box(Modifier.fillMaxSize().drawBehind { if (dim > 0f) drawRect(Color.Black.copy(alpha = dim)) })
-        Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp)) {
+        // t69: the same safe margin on every screen (from the layout spec), so 🏠, 🔊 and the
+        // activity never sit against an edge, a notch or a rounded corner.
+        val spec = com.zeronolidge.speechapp.ui.layout.LocalKidLayout.current
+        Column(Modifier.fillMaxSize().padding(horizontal = spec.edge.dp, vertical = (spec.edge * 0.8f).dp)) {
             Row(
                 Modifier.fillMaxWidth().height(CornerButtonSize + 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -320,7 +327,7 @@ fun ScreenFrame(
                 Spacer(Modifier.width(14.dp))
                 if (showHear) HearAgainButton(onHear) else Spacer(Modifier.width(CornerButtonSize))
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(spec.gap.dp))
             Column(Modifier.weight(1f).fillMaxWidth(), content = content)
         }
     }

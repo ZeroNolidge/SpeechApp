@@ -42,8 +42,10 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -458,8 +460,31 @@ fun SpeakMoment(
     // on any screen wider than 700 (an iPad either way up) the card is on the left and the buttons
     // are in a column on the right, above the continue button's corner.
     BoxWithConstraints(modifier) {
-        val wide = maxWidth > 700.dp
-        val size = 68.dp
+        // t69: side by side on any wide or landscape screen (a landscape phone too, where a stacked
+        // card left the buttons cut off at the bottom); button size from the shared layout spec.
+        val spec = com.zeronolidge.speechapp.ui.layout.LocalKidLayout.current
+        val gapDp = spec.gap.dp
+        val wide = maxWidth > 700.dp || maxWidth > maxHeight * 1.2f
+        val iconCount = 3 + (if (sound != null) 1 else 0) + (if (showParrot && p.useMic) 1 else 0)
+        val go = ContinueSize
+        val reserve = ContinueReserve
+        // Stacked: the buttons share the bottom line with GO when one row of them fits beside it.
+        val besideGo = (maxWidth - reserve - 24.dp - 12.dp * (iconCount - 1)) / iconCount
+        val narrowBeside = !wide && besideGo >= 64.dp
+        // The panel: 40% of the width (less the 24 gap), above GO's corner, with 16 padding.
+        val panelW = (maxWidth - 24.dp) * 0.4f - 32.dp - 4.dp // 4: rounding slack, so a row never wraps
+        val panelH = maxHeight - go - gapDp - 32.dp - 4.dp
+        val aboveGo = com.zeronolidge.speechapp.ui.layout.KidLayoutMath.grid(iconCount, panelW.value, panelH.value, 16f, 0f, 120f).second
+        // A short landscape phone: no room above GO for thumb-size buttons, so the panel takes the
+        // full height in two columns and GO keeps its own strip on the right.
+        val tallPanel = wide && aboveGo < 64f
+        val tallRows = (iconCount + 1) / 2
+        val size: Dp = if (tallPanel) {
+            ((maxHeight - 28.dp - 10.dp * (tallRows - 1)) / tallRows).coerceIn(64.dp, 96.dp)
+        } else if (wide) {
+            aboveGo.coerceIn(64f, 120f).dp
+        } else if (narrowBeside) besideGo.coerceIn(64.dp, 88.dp)
+        else ((maxWidth - 24.dp - 12.dp * (iconCount - 1)) / iconCount).coerceIn(64.dp, 88.dp)
         // Once the word is done the card and buttons stay fully visible (faded ones looked broken
         // while Rory praises him); taps just do nothing until the story moves on.
         fun whileActive(action: () -> Unit) { if (state != Speak.DONE && !app.tapsSettling) action() }
@@ -575,8 +600,9 @@ fun SpeakMoment(
                                 if (!app.listening) when (state) {
                                     Speak.PARROT_RECORDING, Speak.PARROT_PLAYING -> Text("🦜", fontSize = 52.sp)
                                     // Rory, talking, right where he'll listen next (no stray ear).
+                                    // t69: as tall as his half of the card allows (true shape, standing).
                                     Speak.MODELLING -> Critter(
-                                        Species.ROBOT, Modifier.size(width = if (small) 48.dp else 80.dp, height = if (small) 60.dp else 100.dp),
+                                        Species.ROBOT, Modifier.fillMaxHeight(0.92f).heightIn(min = 60.dp, max = 220.dp),
                                         Color(0xFFFFCC80), mood = Mood.HAPPY, talking = true,
                                     )
                                     Speak.DONE -> shiny?.let { Sticker(it, if (small) 64.dp else 92.dp, Modifier.peelIn(it.text)) }
@@ -608,7 +634,7 @@ fun SpeakMoment(
                 // he stands in the lower half instead, see above).
                 if (state == Speak.MODELLING && inStory) {
                     Critter(
-                        Species.ROBOT, Modifier.align(Alignment.TopStart).padding(8.dp).size(width = if (small) 48.dp else 70.dp, height = if (small) 60.dp else 88.dp),
+                        Species.ROBOT, Modifier.align(Alignment.TopStart).padding(8.dp).height((cardHeight * 0.3f).coerceIn(60.dp, 130.dp)),
                         Color(0xFFFFCC80), mood = Mood.HAPPY, talking = true,
                     )
                 }
@@ -625,16 +651,28 @@ fun SpeakMoment(
         val letters = letterKey
         if (letters != null && sound != null) {
             LetterTap(letters, sound, key, Modifier.fillMaxSize()) { onDone(heardIt) }
+        } else if (tallPanel) {
+            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gapDp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) { card() }
+                FlowRow(
+                    Modifier.width(size * 2 + 10.dp + 24.dp + 4.dp).fillMaxHeight().paperCard(ButtonPanelColor, 20.dp).padding(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
+                    maxItemsInEachRow = 2,
+                ) { icons() }
+                Spacer(Modifier.width(reserve))
+            }
         } else if (wide) {
             // Wide: the picture card takes about 60%, then a gap, then the buttons in their own
             // panel on the right (above the continue button's corner). Buttons keep their size.
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 Column(Modifier.weight(0.6f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) { card() }
+                // The panel's top lines up with the card's; its bottom stops one gap above GO.
                 Box(
                     Modifier
                         .weight(0.4f)
                         .fillMaxHeight()
-                        .padding(bottom = ContinueSize + 20.dp)
+                        .padding(bottom = go + gapDp)
                         .paperCard(ButtonPanelColor, 24.dp)
                         .padding(16.dp),
                     contentAlignment = Alignment.Center,
@@ -652,14 +690,17 @@ fun SpeakMoment(
                 // The buttons sit in their own panel under the card. The continue button is pinned
                 // bottom-right like on every step, so the panel leaves room for it; the buttons wrap
                 // onto a second line if they don't fit.
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                // t69: one row of buttons, never a tall squeezed column: beside GO when they fit
+                // at 64 or more, else full width with GO's row kept free underneath.
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     FlowRow(
                         Modifier.weight(1f).paperCard(ButtonPanelColor, 20.dp).padding(10.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) { icons() }
-                    Spacer(Modifier.width(ContinueReserve))
+                    if (narrowBeside) Spacer(Modifier.width(reserve))
                 }
+                if (!narrowBeside) Spacer(Modifier.height(go + 8.dp))
             }
         }
     }
@@ -724,7 +765,8 @@ private fun WordPicture(word: Word, picture: (@Composable (Modifier) -> Unit)?, 
         val room = minOf(maxWidth, maxHeight)
         val drawn = drawnWordFor(word.text)
         when {
-            picture != null -> picture(Modifier.fillMaxHeight())
+            // t69: no minimum size, so a character picture is centred in its space (not stood on its bottom).
+            picture != null -> picture(Modifier.sizeIn(maxWidth = maxWidth, maxHeight = maxHeight))
             drawn != null -> DrawnWordPic(drawn, Modifier.size(room * 0.9f))
             else -> Text(word.emoji, fontSize = (room.value * 0.92f).coerceIn(40f, 260f).sp)
         }

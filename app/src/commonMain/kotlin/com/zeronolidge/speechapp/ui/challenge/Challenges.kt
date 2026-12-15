@@ -201,35 +201,47 @@ fun ChallengeView(
     } }
 }
 
-/** How far the phone answer row is lifted off the bottom edge (home-bar inset ~34 dp + 16 dp). */
-private val AnswerRowLift = 50.dp
-
 /**
- * Lays out a question area and the answer cards, scaled to fit: the picture above a row of
- * answers, or on a wide screen (over 700) the picture on the left and the answers in a column on
- * the right.
+ * Lays out a question area and the answer cards, scaled to fit (t69: from the shared layout spec).
+ * Portrait: the picture above a row of answers. Wide or landscape: the picture on the left and
+ * the answers on the right, in a column when three fit at thumb size (64 or more), else in a row
+ * (a short landscape phone), so no answer is ever cut off at the bottom.
+ *
+ * [question] gets `unit` (the size the counting / sum / coin pictures were tuned to) and `pic`,
+ * the biggest square the question area has room for (single pictures and letters fill it, so a
+ * big screen never shows a small picture in a sea of paper).
  */
 @Composable
 private fun QuestionLayout(
     /** Off for answers that only work as a row (the market's coins and jar). */
     allowSide: Boolean = true,
-    question: @Composable (cardSize: Dp) -> Unit,
-    answers: @Composable (cardSize: Dp) -> Unit,
+    questionIn: @Composable (unit: Dp, pic: Dp) -> Unit,
+    answersIn: @Composable (cardSize: Dp) -> Unit,
 ) {
+    // Rotating moves these between the row and the column: they keep their state (misses, glow).
+    val question = com.zeronolidge.speechapp.ui.layout.rememberMovable2(questionIn)
+    val answers = com.zeronolidge.speechapp.ui.layout.rememberMovable(answersIn)
+    val spec = com.zeronolidge.speechapp.ui.layout.LocalKidLayout.current
+    val gap = spec.gap.dp
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val w = maxWidth
         val h = maxHeight
-        if (allowSide && w > 700.dp) {
-            // Three cards stacked, plus the "Try again!" slot, must fit the height. A tablet (an
-            // upright iPad especially) has the room, so the cards grow up to 150: always at least
-            // as big as on a phone, never small in a big empty screen.
-            val card = minOf(w / 5.2f, (h - TryAgainHeight - 60.dp) / 3.2f).coerceIn(64.dp, 150.dp)
-            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+        if (allowSide && (w > 700.dp || w > h * 1.25f)) {
+            // Three cards stacked (18 apart) under the "Try again!" slot must fit the height.
+            val stackedCard = minOf(w / 5.2f, (h - TryAgainHeight - 44.dp) / 3f)
+            val stacked = stackedCard >= 64.dp
+            val answerW = (w - gap) * (1f / 2.3f)
+            val card = if (stacked) stackedCard.coerceIn(64.dp, 150.dp)
+            // A row of three on the right (a short landscape phone): as wide word tiles allow.
+            else minOf((answerW - 28.dp) / 3f / 1.32f, (h - TryAgainHeight) / 1.1f).coerceIn(64.dp, 112.dp)
+            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {
                 // The picture side has the room, so its pictures are drawn bigger than the cards.
                 val big = minOf(card * 1.6f, w * 0.5f / 3f, h / 3f).coerceAtLeast(card)
-                Box(Modifier.weight(1.3f).fillMaxHeight().wiggleOnTap(), contentAlignment = Alignment.Center) { question(big) }
+                BoxWithConstraints(Modifier.weight(1.3f).fillMaxHeight().wiggleOnTap(), contentAlignment = Alignment.Center) {
+                    question(big, (minOf(maxWidth, maxHeight) * 0.78f).coerceIn(card, 380.dp))
+                }
                 Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                    CompositionLocalProvider(LocalAnswersStacked provides true) { answers(card) }
+                    CompositionLocalProvider(LocalAnswersStacked provides stacked) { answers(card) }
                 }
             }
         } else {
@@ -240,11 +252,13 @@ private fun QuestionLayout(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceEvenly,
             ) {
-                Box(Modifier.weight(1f).fillMaxWidth().wiggleOnTap(), contentAlignment = Alignment.Center) { question(card) }
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().wiggleOnTap(), contentAlignment = Alignment.Center) {
+                    question(card, (minOf(maxWidth, maxHeight) * 0.78f).coerceIn(card, 380.dp))
+                }
                 answers(card)
-                // Ruby (phone): the answer row sits clear of the home bar: its safe-area inset
-                // (about 34 dp on an iPhone) plus 16 dp.
-                Spacer(Modifier.height(AnswerRowLift))
+                // The device's home bar is already outside the safe frame (t69); a small lift keeps
+                // the row off the bottom edge like every other control.
+                Spacer(Modifier.height((spec.edge + spec.gap).dp))
             }
         }
     }
@@ -312,7 +326,7 @@ private fun CountView(c: Challenge.Count, area: String, wand: Int, miss: () -> U
     val app = LocalApp.current
     var counted by remember(c) { mutableStateOf(listOf<Int>()) }
     QuestionLayout(
-        question = { card ->
+        questionIn = { card, _ ->
             EmojiGroup(
                 c.round.emoji, c.round.count, Modifier.fillMaxWidth(0.9f),
                 size = (card.value * 0.38f).toInt(),
@@ -325,7 +339,7 @@ private fun CountView(c: Challenge.Count, area: String, wand: Int, miss: () -> U
                 },
             )
         },
-        answers = { card ->
+        answersIn = { card ->
             AnswerRow(
                 AnswerKey.count(c), area, c,
                 Modifier.fillMaxWidth(), Modifier.size(card),
@@ -340,7 +354,7 @@ private fun CountView(c: Challenge.Count, area: String, wand: Int, miss: () -> U
 private fun MathView(c: Challenge.Math, area: String, wand: Int, miss: () -> Unit, done: (revealed: Boolean) -> Unit) {
     val r = c.round
     QuestionLayout(
-        question = { card ->
+        questionIn = { card, _ ->
             val s = (card.value * 0.4f).toInt()
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
@@ -358,7 +372,7 @@ private fun MathView(c: Challenge.Math, area: String, wand: Int, miss: () -> Uni
                 }
             }
         },
-        answers = { card ->
+        answersIn = { card ->
             AnswerRow(
                 AnswerKey.math(c), area, c,
                 Modifier.fillMaxWidth(), Modifier.size(card),
@@ -464,18 +478,19 @@ private fun LetterView(c: Challenge.Letter, area: String, wand: Int, miss: () ->
     val t = c.round.target
     val mode = c.round.mode
     QuestionLayout(
-        question = { card ->
+        questionIn = { _, pic ->
             val letter = Letters.questionText(mode, t)
             Text(
                 letter ?: t.word.emoji,
-                fontSize = (card.value * 0.8f).sp,
+                // t69: as big as the question area allows (it was the answer-card size).
+                fontSize = (pic.value * (if (letter != null) 0.8f else 0.72f)).sp,
                 fontWeight = FontWeight.ExtraBold,
                 fontFamily = if (letter != null) LetterFont else null,
                 color = Color(0xFF1E88E5),
                 modifier = Modifier.clickable { app.speaker.say(promptFor(c)) },
             )
         },
-        answers = { card ->
+        answersIn = { card ->
             AnswerRow(
                 AnswerKey.letter(c), area, c,
                 Modifier.fillMaxWidth(), Modifier.size(card),
@@ -530,7 +545,7 @@ private fun SoundOutView(c: Challenge.SoundOut, area: String, wand: Int, miss: (
     }
 
     QuestionLayout(
-        question = { card ->
+        questionIn = { card, _ ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 word.forEachIndexed { i, ch ->
                     val letter = LetterContent.of(ch)
@@ -555,7 +570,7 @@ private fun SoundOutView(c: Challenge.SoundOut, area: String, wand: Int, miss: (
                 RoundIcon("🐢", if (tapped.size == word.length) Kid.highlight else Kid.soft, size = (card * 0.75f).coerceAtLeast(64.dp)) { blend() }
             }
         },
-        answers = { card ->
+        answersIn = { card ->
             Box(Modifier.heightIn(min = card + 8.dp + TryAgainHeight), contentAlignment = Alignment.Center) {
                 if (blended) {
                     AnswerRow(
@@ -576,10 +591,10 @@ private fun SoundOutView(c: Challenge.SoundOut, area: String, wand: Int, miss: (
 private fun WhichWordView(c: Challenge.WhichWord, area: String, wand: Int, miss: () -> Unit, done: (revealed: Boolean) -> Unit) {
     val app = LocalApp.current
     QuestionLayout(
-        question = { card ->
-            Text(c.round.word.emoji, fontSize = (card.value * 0.75f).sp, modifier = Modifier.clickable { app.speaker.say(promptFor(c)) })
+        questionIn = { _, pic ->
+            Text(c.round.word.emoji, fontSize = (pic.value * 0.72f).sp, modifier = Modifier.clickable { app.speaker.say(promptFor(c)) })
         },
-        answers = { card ->
+        answersIn = { card ->
             AnswerRow(
                 AnswerKey.whichWord(c), area, c,
                 // Ruby (phone): three 108 dp word tiles, 84 dp tall, fit the row with no squeeze;
@@ -598,7 +613,7 @@ private fun WhichWordView(c: Challenge.WhichWord, area: String, wand: Int, miss:
 private fun PatternView(c: Challenge.Pattern, area: String, wand: Int, miss: () -> Unit, done: (revealed: Boolean) -> Unit) {
     val r = c.round
     QuestionLayout(
-        question = { _ ->
+        questionIn = { _, _ ->
             BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 val slot = minOf(maxWidth / (r.shown.size + 1.5f), 64.dp)
                 Row(
@@ -618,7 +633,7 @@ private fun PatternView(c: Challenge.Pattern, area: String, wand: Int, miss: () 
                 }
             }
         },
-        answers = { card ->
+        answersIn = { card ->
             AnswerRow(
                 AnswerKey.pattern(c), area, c,
                 Modifier.fillMaxWidth(), Modifier.size(card),
@@ -684,7 +699,7 @@ private fun CoinsView(c: Challenge.Coins, area: String, miss: () -> Unit, done: 
     val r = c.round
     val name = Things.nameOf(r.item)
     QuestionLayout(
-        question = { card ->
+        questionIn = { card, _ ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(r.item, fontSize = (card.value * 0.6f).sp)
                 Row(
@@ -696,7 +711,7 @@ private fun CoinsView(c: Challenge.Coins, area: String, miss: () -> Unit, done: 
                 }
             }
         },
-        answers = { card ->
+        answersIn = { card ->
             when (r.mode) {
                 CoinMode.PURSE -> AnswerRow(
                     AnswerKey.purse(c)!!, area, c,

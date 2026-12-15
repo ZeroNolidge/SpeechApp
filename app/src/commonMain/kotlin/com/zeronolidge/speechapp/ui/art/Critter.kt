@@ -10,7 +10,9 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.constrainWidth
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -192,11 +194,39 @@ fun Critter(
     val motion = remember(bob, blink, wiggle, talk) { PuppetMotion(bob, blink, wiggle, talk, mouthOpen, waveState) }
     Spacer(
         modifier
-            .aspectRatio(W / H)
+            // t69: the biggest true-shape (W:H) puppet that fits the box it's given, standing on
+            // its bottom edge, centred: never stretched, never running past the box's bottom.
+            .fitCritter()
             .graphicsLayer { scaleX = if (mirrored) -1f else 1f }
             .then(PuppetElement(PuppetSpec(species, color, outfit, mood, scarf, still, lookX, fPose, mouthShape?.takeIf { species.boxy }), motion, lean, leanForward, pointMouth, onHeadBounds)),
     )
 }
+
+/**
+ * t69: lays the puppet out at the largest W:H size inside the incoming constraints. When the
+ * box is fixed and a different shape (a weight plus a fillMaxHeight), the layout keeps the box's
+ * size but the puppet draws in its fitted part: centred across, standing on the bottom.
+ */
+internal fun Modifier.fitCritter(): Modifier = this.then(
+    Modifier.layout { measurable, c ->
+        val (fw0, fh0) = com.zeronolidge.speechapp.ui.layout.KidLayoutMath.fit(
+            W / H,
+            if (c.hasBoundedWidth) c.maxWidth.toFloat() else Float.POSITIVE_INFINITY,
+            if (c.hasBoundedHeight) c.maxHeight.toFloat() else Float.POSITIVE_INFINITY,
+        )
+        val fw = if (fw0.isNaN()) 0 else fw0.toInt().coerceAtLeast(0)
+        val fh = if (fh0.isNaN()) 0 else fh0.toInt().coerceAtLeast(0)
+        // A box with a minimum bigger than the fitted puppet keeps that size: the puppet then
+        // shrinks to fit inside it (it never grows past the box either way).
+        val boxW = c.constrainWidth(fw)
+        val boxH = c.constrainHeight(fh)
+        val (pw0, ph0) = com.zeronolidge.speechapp.ui.layout.KidLayoutMath.fit(W / H, boxW.toFloat(), boxH.toFloat())
+        val pw = pw0.toInt().coerceIn(0, boxW)
+        val ph = ph0.toInt().coerceIn(0, boxH)
+        val p = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(pw, ph))
+        layout(boxW, boxH) { p.place((boxW - pw) / 2, boxH - ph) }
+    },
+)
 
 /** A hero with an optional pet sidekick sitting next to them. The hero wears the paper scarf. */
 @Composable

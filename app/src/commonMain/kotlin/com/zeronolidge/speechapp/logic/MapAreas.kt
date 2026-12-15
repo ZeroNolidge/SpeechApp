@@ -297,6 +297,9 @@ object MapAreas {
         tapR: Float = 0f,
         /** Nothing goes in the map's top [keepTop] px (a phone's party bunting hangs there). */
         keepTop: Float = 0f,
+        /** t69: his 🌳 and Titan's islet keep their drawn circle this far (px) in from the map's
+         * edges (a rounded screen corner, a thumb at the edge). */
+        seaEdge: Float = 0f,
     ): Layout {
         val (fx, fy) = Trail.position(current)
         // Its ring pulses to 1.1x: that keeps off the labels too (Ruby: "Market" on iPad).
@@ -332,19 +335,22 @@ object MapAreas {
                         }
                     }
                 // Every spot on a fine grid, nearest a corner first (bottom left, bottom right, then the top ones).
-                val m = treeR + 2f
+                // t69: first only spots that keep its drawn circle [seaEdge] in from the map's edges;
+                // a crowded small phone with none clear falls back to the whole sea, as before.
                 val step = treeR * 0.5f
                 val corners = treeCorners.map { (cx, cy) -> cx * w to maxOf(keepTop, cy * h) }
-                val grid = buildList {
+                fun gridAt(m: Float) = buildList {
                     var y = maxOf(m, keepTop + m)
                     while (y <= h - m) { var x = m; while (x <= w - m) { add(x to y); x += step }; y += step }
                 }
                 fun cornerScore(x: Float, y: Float) = corners.mapIndexed { i, (cx, cy) -> sqrt(sq(x - cx) + sq(y - cy)) * (1f + i * 0.15f) }.min()
-                val ranked = grid.sortedBy { (x, y) -> cornerScore(x, y) }
-                var shrunk = treeR
-                val found = ranked.firstOrNull { (x, y) -> clear(x, y, zones = true) } ?: ranked.firstOrNull { (x, y) -> clear(x, y, zones = false) }
+                val rankedEdge = gridAt(treeR + maxOf(2f, seaEdge)).sortedBy { (x, y) -> cornerScore(x, y) }
+                val ranked = gridAt(treeR + 2f).sortedBy { (x, y) -> cornerScore(x, y) }
+                fun precise(cands: List<Pair<Float, Float>>) = cands.firstOrNull { (x, y) -> clear(x, y, zones = true) } ?: cands.firstOrNull { (x, y) -> clear(x, y, zones = false) }
                     // Crowded: its paper edge may just touch a neighbour's (never over it).
-                    ?: ranked.firstOrNull { (x, y) -> clear(x, y, zones = false, gap = 0.05f) }
+                    ?: cands.firstOrNull { (x, y) -> clear(x, y, zones = false, gap = 0.05f) }
+                var shrunk = treeR
+                val found = (if (seaEdge > 0f) precise(rankedEdge) else null) ?: precise(ranked)
                     // test64: still nothing (Titan's islet on the most crowded small phone): any spot
                     // on the map off every label, picture middle and other stop, even if touching a
                     // neighbour -- drawn a little smaller if it must be (never under 44 dp across).

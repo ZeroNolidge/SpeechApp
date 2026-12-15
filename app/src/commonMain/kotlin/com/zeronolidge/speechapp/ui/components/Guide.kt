@@ -176,11 +176,13 @@ fun Nudge(key: Any, text: String, everyMs: Long = 9000, times: Int = 3) {
     }
 }
 
-/** The continue button's size, the same on every step. */
-val ContinueSize = 96.dp
+/** The continue button's size, the same on every step: the layout spec's primary size (t69, 80 to 112). */
+val ContinueSize: Dp
+    @Composable get() = com.zeronolidge.speechapp.ui.layout.LocalKidLayout.current.primary.dp
 
 /** Room a step leaves at its bottom-right for the continue button and the hand beside it. */
-val ContinueReserve = ContinueSize + 76.dp
+val ContinueReserve: Dp
+    @Composable get() = ContinueSize + 76.dp
 
 /** Where the current step's continue action lives, so the button can always be drawn in one spot. */
 class ContinueSlot {

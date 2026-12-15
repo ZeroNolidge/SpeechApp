@@ -76,3 +76,43 @@ private fun jsReduceMotion(): Boolean = js("(() => { try { return window.matchMe
 
 @Composable
 actual fun rememberReduceMotion(): Boolean = remember { jsReduceMotion() }
+
+/**
+ * t69: reads `env(safe-area-inset-*)` (notch, cutout, rounded corners, home bar) through a hidden
+ * probe element, and reads it again on every resize, rotation and visual-viewport change (mobile
+ * browser toolbars sliding in and out). "#test=...&insets=L,T,R,B" fakes a device's insets for
+ * the layout screenshots (headless browsers have none).
+ */
+private fun jsWatchInsets(cb: (Double, Double, Double, Double) -> Unit): Unit = js(
+    """(() => {
+        try {
+            const m = /[#&]insets=([0-9.]+),([0-9.]+),([0-9.]+),([0-9.]+)/.exec(window.location.hash || sessionStorage.getItem('tlTest') || '');
+            if (m) { cb(+m[1], +m[2], +m[3], +m[4]); return; }
+            const p = document.createElement('div');
+            p.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;' +
+                'padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';
+            document.documentElement.appendChild(p);
+            const read = () => {
+                const s = getComputedStyle(p);
+                cb(parseFloat(s.paddingLeft) || 0, parseFloat(s.paddingTop) || 0, parseFloat(s.paddingRight) || 0, parseFloat(s.paddingBottom) || 0);
+            };
+            read();
+            window.addEventListener('resize', read);
+            window.addEventListener('orientationchange', () => { read(); setTimeout(read, 300); });
+            if (window.visualViewport) window.visualViewport.addEventListener('resize', read);
+        } catch (e) { cb(0, 0, 0, 0); }
+    })()"""
+)
+
+private object WebInsets {
+    var value by mutableStateOf(com.zeronolidge.speechapp.ui.layout.KidLayoutMath.Insets.Zero)
+    init {
+        jsWatchInsets { l, t, r, b ->
+            val n = com.zeronolidge.speechapp.ui.layout.KidLayoutMath.Insets(l.toFloat(), t.toFloat(), r.toFloat(), b.toFloat())
+            if (n != value) value = n
+        }
+    }
+}
+
+@Composable
+actual fun rememberSafeInsets(): com.zeronolidge.speechapp.ui.layout.KidLayoutMath.Insets = WebInsets.value

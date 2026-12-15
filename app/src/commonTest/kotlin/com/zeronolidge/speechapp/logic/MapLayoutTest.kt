@@ -48,12 +48,24 @@ class MapLayoutTest {
             val label = MapAreas.labelSp(min(mw, mh))
             val halfW = MapAreas.labelHalfW(label)
             val labelH = MapAreas.labelH(label)
+            val seaEdge = com.zeronolidge.speechapp.ui.layout.KidLayoutMath.compute(sc.w, sc.h).edge
             for (chapter in 0..Trail.size) for (cave in listOf(false, true)) {
                 val edge = MapAreas.stopEdge(96f)
                 val lay = MapAreas.layout(
                     Trail.stopOf(chapter), chapter / Trail.size, mw, mh, 48f, if (cave) 38.4f else null, MapAreas.storyNode(mw) / 2f,
                     stories, MapAreas.starTap(min(mw, mh)) / 2f, halfW, labelH, stopEdge = edge, tapR = tapR, keepTop = keep,
+                    seaEdge = seaEdge,
                 )
+                // t69: his 🌳 and Titan's islet keep their drawn circle the safe margin off the map's edges.
+                lay.stories.filter { (it.target as? MapTarget.Story)?.id in setOf("tree", Titan.ID) }.forEach { t ->
+                    val tr = t.r
+                    // Known limit: on a small phone near the end of the trail (every star out) the
+                    // sea has no clear spot that far in, and the islet falls back to the old rule
+                    // (still on the map, off every label and middle).
+                    val crowdedEnd = sc.w < 400f && chapter >= 13
+                    if (!crowdedEnd && (t.x - tr < seaEdge - 0.5f || t.x + tr > mw - seaEdge + 0.5f || t.y + tr > mh - seaEdge + 0.5f || t.y - tr < keep + seaEdge - 0.5f))
+                        problems += "${sc.name} chapter $chapter cave=$cave: ${t.target} at ${t.x.toInt()},${t.y.toInt()} within ${seaEdge.toInt()} of the edge"
+                }
                 // test52 (Ruby): the ▶'s pulsing ring keeps off every label and 16 dp inside the screen,
                 // every tap circle is at least 44 dp across, and at most one star per place.
                 val st = lay.stop

@@ -14,7 +14,11 @@
     <link rel="icon" type="image/png" href="icon-192.png">
     <link rel="apple-touch-icon" href="icon-192.png">
     <style>
-        html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #F5E6C8; touch-action: none; overscroll-behavior: none; }
+        /* t69: the app fills exactly the visible part of the screen. Mobile browser toolbars come and
+           go (100dvh follows them; --app-h, set from visualViewport below, covers browsers without
+           dvh), and viewport-fit=cover plus env(safe-area-inset-*) (read by the app) keep every
+           button clear of notches, cutouts, rounded corners and the home bar. */
+        html, body { margin: 0; width: 100%; height: 100%; height: 100dvh; height: var(--app-h, 100dvh); overflow: hidden; background: #F5E6C8; touch-action: none; overscroll-behavior: none; }
         #loading { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 24px; align-items: center;
                    justify-content: center; font: bold 28px sans-serif; color: #3B2A4A; text-align: center; }
         #retry { display: none; font: bold 26px sans-serif; color: #3B2A4A; background: #FFD54F; border: 0;
@@ -53,6 +57,32 @@
             }
             Promise.all(jobs).catch(function () {}).then(function () { location.reload(); });
         });
+    })();
+</script>
+<script>
+    // t69: the visible height (browser toolbars, on-screen keyboard, rotation), kept in --app-h.
+    (function () {
+        var vv = window.visualViewport;
+        var last = 0;
+        function fit() {
+            // The visual viewport's height when it isn't pinch-zoomed, else the window's.
+            var h = (vv && Math.abs(vv.scale - 1) < 0.01) ? vv.height : window.innerHeight;
+            h = Math.round(h);
+            if (h > 0 && h !== last) {
+                last = h;
+                document.documentElement.style.setProperty('--app-h', h + 'px');
+                // The app sizes itself on window resize: tell it the body changed (no loop: the
+                // height is the same the next time round).
+                window.dispatchEvent(new Event('resize'));
+            }
+        }
+        function soon() { fit(); requestAnimationFrame(fit); setTimeout(fit, 300); }
+        fit();
+        window.addEventListener('resize', soon);
+        if (vv) vv.addEventListener('resize', soon);
+        window.addEventListener('orientationchange', soon);
+        // Some browsers miss a resize event on rotation: a cheap check twice a second.
+        setInterval(fit, 500);
     })();
 </script>
 <script src="talkandlearn.js"></script>
