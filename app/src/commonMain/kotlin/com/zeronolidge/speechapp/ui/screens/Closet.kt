@@ -6,6 +6,7 @@ import com.zeronolidge.speechapp.ui.components.GoButton
 import com.zeronolidge.speechapp.ui.components.ContinueSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -86,14 +87,19 @@ fun ClosetScreen(nav: Nav) {
         onHome = nav.home,
         background = { Scenery(Land.MEADOW, Modifier.fillMaxSize(), seed = 7) },
     ) {
-        Box(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+        // t69b: upright (a phone): the buddy above, the choices below, clear of the green arrow.
+        // Side by side squeezed the choices into thin strips on a phone.
+        val upright = maxWidth < maxHeight
+        val hero: @Composable (Modifier) -> Unit = { heroMod ->
             HeroWithPet(
                 species, p.heroColor(species), p.outfit, p.pet,
-                Modifier.weight(0.34f).fillMaxHeight(),
+                heroMod,
                 if (cheer) Mood.CHEER else Mood.HAPPY,
             )
-            PagedChoices(items, perPage = 3, modifier = Modifier.weight(0.66f).fillMaxHeight().padding(top = 30.dp, bottom = ContinueSize + 12.dp), spacing = 16.dp) { item, m ->
+        }
+        val choicesAt: @Composable (Modifier) -> Unit = { choicesMod ->
+            PagedChoices(items, perPage = 3, modifier = choicesMod, spacing = 16.dp) { item, m ->
                 when (item) {
                     is ClosetItem.Piece -> {
                         val c = item.c
@@ -115,6 +121,13 @@ fun ClosetScreen(nav: Nav) {
                     }
                 }
             }
+        }
+        if (upright) Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            hero(Modifier.weight(0.42f).fillMaxWidth())
+            choicesAt(Modifier.weight(0.58f).fillMaxWidth().padding(bottom = ContinueSize + 12.dp))
+        } else Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            hero(Modifier.weight(0.34f).fillMaxHeight())
+            choicesAt(Modifier.weight(0.66f).fillMaxHeight().padding(top = 30.dp, bottom = ContinueSize + 12.dp))
         }
         // The green arrow: back to the map.
         GoButton(Modifier.align(Alignment.BottomEnd), size = ContinueSize, hint = false, onClick = nav.home)

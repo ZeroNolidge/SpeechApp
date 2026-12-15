@@ -126,6 +126,9 @@ private fun testStart(hash: String): Screen? {
                 Screen.TalkPractice(SpeechContent.sounds.first { it.id == parts[0] })
             }
             v == "pip" -> Screen.Pip
+            // t69b: layout shots of the closet and the sticker book.
+            v == "closet" -> Screen.Closet
+            v == "stickers" -> Screen.Stickers
             v == "say" -> Screen.SayCheck
             v == "cave" -> Screen.EchoCave()
             // test64: Titan Slither; "&shot=card|burst|question|howlong" opens it at that moment.

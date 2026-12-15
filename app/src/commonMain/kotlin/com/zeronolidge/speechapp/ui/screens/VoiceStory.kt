@@ -1707,7 +1707,7 @@ fun VoiceStoryScreen(id: String, nav: Nav, firstBeat: Int = 0) {
                     // him (including through the ending) with Bear nowhere to be seen.
                     val narrow = w < 520.dp
                     if (!stripShown && !isKitchenStory) Row(
-                        Modifier.align(Alignment.BottomStart).padding(start = 4.dp).height(h * if (narrow) 0.24f else 0.3f).widthIn(max = (w - ContinueReserve).coerceAtLeast(0.dp)),
+                        Modifier.align(Alignment.BottomStart).padding(start = 4.dp).height(h * (if (narrow) 0.24f else 0.3f) * com.zeronolidge.speechapp.ui.layout.LocalKidLayout.current.castScale).widthIn(max = (w - ContinueReserve).coerceAtLeast(0.dp)),
                         verticalAlignment = Alignment.Bottom,
                     ) {
                         val species = p.hero ?: Species.KID

@@ -554,7 +554,8 @@ private fun RiverRun(g: TitanGeom, beat: Int, beatWords: List<Int>, scenery: Tit
     val cardWpx = min(g.w * 0.42f, with(density) { 240.dp.toPx() })
     val cardHpx = cardWpx * 0.88f
     val bubblePx = (g.roryHead * 3f * 1.28f).coerceAtMost(min(g.w, g.h) * 0.42f)
-    val gotHpx = with(density) { 48.dp.toPx() }
+    // t69b: 64 tall (a thumb-size target), the same as every other button.
+    val gotHpx = with(density) { 64.dp.toPx() }
     val gotWpx = with(density) { 160.dp.toPx() }
     val fishBox = run.fish?.let { f ->
         val cx = g.fishWaitX
@@ -756,7 +757,7 @@ private fun RiverRun(g: TitanGeom, beat: Int, beatWords: List<Int>, scenery: Tit
                 val b = hud.gotIt
                 PaperButton(
                     if (done) Color(0xFFDCDCDC) else Color(0xFFFFF3E0),
-                    Modifier.offset { IntOffset(b.x.roundToInt(), b.y.roundToInt()) }.size(b.w.dp(), b.h.dp()).heightIn(min = 48.dp),
+                    Modifier.offset { IntOffset(b.x.roundToInt(), b.y.roundToInt()) }.size(b.w.dp(), b.h.dp()).heightIn(min = 64.dp),
                     corner = 14.dp,
                     enabled = !done,
                     onClick = {
@@ -769,7 +770,7 @@ private fun RiverRun(g: TitanGeom, beat: Int, beatWords: List<Int>, scenery: Tit
                     Text(
                         if (done) "Got it ✓" else "Got it",
                         Modifier.padding(horizontal = 10.dp),
-                        fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp, fontWeight = FontWeight.Bold,
                         color = if (done) Color(0xFF757575) else Color(0xFF5D4037),
                         maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
                     )

@@ -610,6 +610,35 @@ fun SpeakMoment(
                                 }
                             }
                         }
+                    } else if (narrowCard && picture != null && cardHeight < 340.dp) {
+                        // t69b: a short card on a phone (the story's say-a-name step): the word and
+                        // its cue share one line, so the character's picture gets the room.
+                        Column(
+                            Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            WordPicture(word, picture, pulse * beatPulse.value, Modifier.weight(1f).fillMaxWidth())
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    highlighted(word.text, sound?.id),
+                                    fontSize = wordSize,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = PaperStyle.ink,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.graphicsLayer { scaleX = beatPulse.value; scaleY = beatPulse.value },
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
+                                    when (state) {
+                                        Speak.LISTENING, Speak.MODELLING -> Text("👂", fontSize = 40.sp)
+                                        Speak.PARROT_RECORDING, Speak.PARROT_PLAYING -> Text("🦜", fontSize = 40.sp)
+                                        Speak.WAITING_TAP -> Text("🗣️", fontSize = 40.sp)
+                                        Speak.DONE -> shiny?.let { Sticker(it, 56.dp, Modifier.peelIn(it.text)) }
+                                    }
+                                }
+                            }
+                        }
                     } else if (narrowCard) {
                         Column(
                             Modifier.fillMaxSize().padding(12.dp),

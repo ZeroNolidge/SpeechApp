@@ -334,7 +334,7 @@ fun PipStoryScreen(nav: Nav) {
                 // The buddy and Rory, bottom-left. Rory cups his ear while listening.
                 // Never into the bottom-right corner the green arrow uses; Rory only where he fits.
                 val narrow = w < 520.dp
-                Row(Modifier.align(Alignment.BottomStart).padding(start = 4.dp).height(h * if (narrow) 0.30f else 0.36f).widthIn(max = (w - ContinueReserve).coerceAtLeast(0.dp)), verticalAlignment = Alignment.Bottom) {
+                Row(Modifier.align(Alignment.BottomStart).padding(start = 4.dp).height(h * (if (narrow) 0.30f else 0.36f) * com.zeronolidge.speechapp.ui.layout.LocalKidLayout.current.castScale).widthIn(max = (w - ContinueReserve).coerceAtLeast(0.dp)), verticalAlignment = Alignment.Bottom) {
                     val species = p.hero ?: Species.KID
                     HeroWithPet(species, p.heroColor(species), p.outfit, null, Modifier.fillMaxHeight().wiggleOnTap(), if (pipOut) Mood.CHEER else Mood.HAPPY, talking = phase == PipPhase.REACT)
                     // While listening Rory is the big one in the listening look instead.

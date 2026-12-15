@@ -282,7 +282,7 @@ object Titan {
         cardY = cardY.coerceIn(bar, (sh - cardH - gotH - pad * 2).coerceAtLeast(bar))
         val card = Box(cardX, cardY, cardW, cardH)
 
-        // "got it": fixed width, one line, fully inside the margins, at least 48dp, clear of the
+        // "got it": fixed width, one line, fully inside the margins, 64dp tall (t69b), clear of the
         // fish, the card and the corners.
         val edge = max(margin, pad)
         fun hitsSnake(b: Box) = snake != null && b.overlaps(snake, 8f)

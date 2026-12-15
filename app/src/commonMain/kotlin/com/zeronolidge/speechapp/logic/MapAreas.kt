@@ -349,8 +349,33 @@ object MapAreas {
                 fun precise(cands: List<Pair<Float, Float>>) = cands.firstOrNull { (x, y) -> clear(x, y, zones = true) } ?: cands.firstOrNull { (x, y) -> clear(x, y, zones = false) }
                     // Crowded: its paper edge may just touch a neighbour's (never over it).
                     ?: cands.firstOrNull { (x, y) -> clear(x, y, zones = false, gap = 0.05f) }
+                // Off every label, picture middle and other stop at [rr]; neighbours' paper edges may touch.
+                fun relaxed(cands: List<Pair<Float, Float>>, rr: Float) = cands.firstOrNull { (x, y) ->
+                    y - rr >= keepTop && x - rr >= 0f && x + rr <= w && y + rr <= h &&
+                        !touchesLabel(x, y, rr, w, h, labelHalfW, labelH) &&
+                        marks.none { (mx, my) -> sq(x - mx) + sq(y - my) < sq(tap + 2f) } &&
+                        placed.all { o -> sqrt(sq(x - o.x) + sq(y - o.y)) >= o.r + rr + (if (o.target == MapTarget.Stop) o.r * (STOP_PULSE - 1f) + tap - rr else 0f) }
+                }
                 var shrunk = treeR
-                val found = (if (seaEdge > 0f) precise(rankedEdge) else null) ?: precise(ranked)
+                // t69b: a crowded small phone (every star out) still keeps it in from the edge: the
+                // relaxed rule at full size inside the margin comes before the whole sea.
+                // Fuller still: it may overlap a neighbour's paper edge (each middle stays its own tap,
+                // the ▶'s whole circle stays the ▶'s).
+                fun fuller(cands: List<Pair<Float, Float>>) = cands.firstOrNull { (x, y) ->
+                    y - treeR >= keepTop && x - treeR >= 0f && x + treeR <= w && y + treeR <= h &&
+                        !touchesLabel(x, y, treeR, w, h, labelHalfW, labelH) &&
+                        marks.none { (mx, my) -> sq(x - mx) + sq(y - my) < sq(tap + 2f) } &&
+                        placed.all { o ->
+                            val d = sqrt(sq(x - o.x) + sq(y - o.y))
+                            // Every middle stays its own tap: neither tap circle reaches the other's middle.
+                            if (o.target == MapTarget.Stop) d >= o.r * STOP_PULSE + tap else d >= maxOf(o.r, treeR) * 1.25f && d >= maxOf(o.tap, tap) + 2f
+                        }
+                }
+                // A very short map (a phone on its side, 164 tall) may have no clear spot that far in:
+                // then half the margin, before the whole sea.
+                val rankedHalf by lazy { gridAt(treeR + maxOf(2f, seaEdge * 0.5f)).sortedBy { (x, y) -> cornerScore(x, y) } }
+                val found = (if (seaEdge > 0f) precise(rankedEdge) ?: relaxed(rankedEdge, treeR) ?: fuller(rankedEdge)
+                    ?: precise(rankedHalf) ?: relaxed(rankedHalf, treeR) ?: fuller(rankedHalf) else null) ?: precise(ranked)
                     // test64: still nothing (Titan's islet on the most crowded small phone): any spot
                     // on the map off every label, picture middle and other stop, even if touching a
                     // neighbour -- drawn a little smaller if it must be (never under 44 dp across).

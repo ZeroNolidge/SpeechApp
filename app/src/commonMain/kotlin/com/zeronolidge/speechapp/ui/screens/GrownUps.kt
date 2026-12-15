@@ -2,6 +2,7 @@ package com.zeronolidge.speechapp.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -92,8 +93,9 @@ fun GrownUpsScreen(nav: Nav) {
         if (tab == 1) {
             Card(Modifier.fillMaxWidth().weight(1f)) { ParentSkillTree() }
         } else
-        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Card(Modifier.weight(1f)) {
+        // t69b: a phone (under 600 wide) gets one column that scrolls, not two squeezed ones.
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+            val left: @Composable () -> Unit = {
                 Heading("Words ${p.heroName} has tried")
                 WordsReport()
                 Spacer(Modifier.padding(4.dp))
@@ -104,7 +106,7 @@ fun GrownUpsScreen(nav: Nav) {
                 WordListeningSection()
                 SoundCardsSection()
             }
-            Card(Modifier.weight(1f)) {
+            val right: @Composable () -> Unit = {
                 Heading("Settings")
                 OutlinedTextField(
                     value = p.childName,
@@ -172,6 +174,12 @@ fun GrownUpsScreen(nav: Nav) {
                 Tip("Each chapter takes about 3 to 5 minutes and ends with “see you next time”. One or two chapters a day is plenty.")
                 Tip("Tried words come back on later days, and the trickiest come back first.")
                 Tip("This app is for practice and fun. It doesn't replace a speech-language pathologist. Ask them which sounds to focus on, and add their words above.")
+            }
+            if (maxWidth < 600.dp) {
+                Card(Modifier.fillMaxWidth()) { right(); left() }
+            } else Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Card(Modifier.weight(1f)) { left() }
+                Card(Modifier.weight(1f)) { right() }
             }
         }
       }

@@ -276,13 +276,15 @@ fun KidTreeScreen(nav: Nav) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val w = maxWidth
             val h = maxHeight
-            val btn = if (w < 600.dp) ((w - 16.dp * 4) / 5).coerceIn(56.dp, 76.dp) else 88.dp
+            // t69b: never under 64 (a 360 phone gave 56); the gaps shrink to fit instead.
+            val btn = if (w < 600.dp) ((w - 16.dp) / 5).coerceIn(64.dp, 80.dp) else 88.dp
+            val btnGap = if (w < 600.dp) ((w - btn * 5) / 4).coerceIn(4.dp, 12.dp) else 22.dp
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     TreeArt(branch, states) { n -> app.instruct(SkillTree.fruitLine(n, states)) }
                 }
                 Spacer(Modifier.height(4.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(if (w < 600.dp) 12.dp else 22.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(horizontalArrangement = Arrangement.spacedBy(btnGap), verticalAlignment = Alignment.CenterVertically) {
                     SkillBranch.entries.forEach { b ->
                         val on = b == branch
                         PaperButton(
@@ -296,7 +298,7 @@ fun KidTreeScreen(nav: Nav) {
                         ) { Text(b.emoji, fontSize = (btn.value * 0.45f).sp) }
                     }
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(com.zeronolidge.speechapp.ui.layout.LocalKidLayout.current.gap.dp))
             }
         }
     }

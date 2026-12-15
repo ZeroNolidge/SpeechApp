@@ -337,7 +337,7 @@ class TitanTest {
             val cardH = cardW * 0.66f
             val bubble = minOf(sw, sh) * 0.28f
             val gotW = 120f
-            val gotH = 48f
+            val gotH = 64f
             val fish = Titan.Box(sw * 0.7f, sh * 0.7f, 96f, 96f)
             val headY = sh * 0.35f
             val headR = 30f
@@ -350,7 +350,7 @@ class TitanTest {
             assertTrue(!hud.gotIt.overlaps(hud.card, 4f), "got it on the card $sw")
             assertTrue(!hud.gotIt.overlaps(fish, 4f), "got it on the fish $sw")
             assertTrue(!hud.closeup.overlaps(hud.gotIt, 4f), "close-up on got it $sw")
-            assertTrue(hud.gotIt.h >= 48f, "got it at least 48 dp")
+            assertTrue(hud.gotIt.h >= 64f, "got it at least 64 dp (t69b)")
             assertTrue(hud.gotIt.x >= 8f && hud.gotIt.right <= sw - 8f && hud.gotIt.bottom <= sh - 8f, "got it inside the safe area $sw")
             assertTrue(hud.card.y >= bar && hud.gotIt.bottom <= sh && hud.closeup.right <= sw)
             // The close-up stays below the snake and off the riders.
@@ -409,7 +409,7 @@ class TitanTest {
             val cardH = cardW * 0.88f
             val bubble = minOf(sw, sh) * 0.28f
             val gotW = 160f
-            val gotH = 48f
+            val gotH = 64f
             // Bottom lane: the snake runs along the bottom of the screen.
             val snake = Titan.Box(0f, sh * 0.78f, sw * 0.7f, sh * 0.20f)
             val headY = sh * 0.86f

@@ -85,6 +85,9 @@ object KidLayoutMath {
         val phone get() = form == Form.PHONE_PORTRAIT || form == Form.PHONE_LANDSCAPE
         /** A short landscape phone: everything stacks sideways, never vertically. */
         val compactHeight get() = frame.h < 480f
+        /** t69b: story-scene characters (the buddy, Rory) are drawn this much bigger on a tablet or a
+         * desktop than their phone share of the stage; they keep their true shape. */
+        val castScale get() = if (form == Form.PHONE_PORTRAIT || form == Form.PHONE_LANDSCAPE) 1f else 1.25f
         /** Side by side (scene left, activity right) instead of stacked. */
         val sideBySide get() = frame.w > 700f || frame.w > frame.h
         val navHeight get() = nav.h

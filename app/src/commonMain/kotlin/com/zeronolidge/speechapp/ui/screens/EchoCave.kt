@@ -256,7 +256,7 @@ fun EchoCaveScreen(nav: Nav, rest: Boolean) {
                 // Rory and the buddy bottom-left; Rory cups his ear while listening.
                 val narrow = w < 520.dp
                 Row(
-                    Modifier.align(Alignment.BottomStart).padding(start = 4.dp).height(h * if (narrow) 0.28f else 0.34f).widthIn(max = (w - ContinueReserve).coerceAtLeast(0.dp)),
+                    Modifier.align(Alignment.BottomStart).padding(start = 4.dp).height(h * (if (narrow) 0.28f else 0.34f) * com.zeronolidge.speechapp.ui.layout.LocalKidLayout.current.castScale).widthIn(max = (w - ContinueReserve).coerceAtLeast(0.dp)),
                     verticalAlignment = Alignment.Bottom,
                 ) {
                     val species = p.hero ?: Species.KID
@@ -373,7 +373,7 @@ fun RestScreen(nav: Nav) {
                     if (sticker != null) Sticker(sticker, minOf(w, h) * 0.32f, Modifier.popIn("sticker"))
                 }
                 Row(
-                    Modifier.align(Alignment.BottomStart).height(h * 0.32f).widthIn(max = (w - ContinueReserve).coerceAtLeast(0.dp)),
+                    Modifier.align(Alignment.BottomStart).height(h * 0.32f * com.zeronolidge.speechapp.ui.layout.LocalKidLayout.current.castScale).widthIn(max = (w - ContinueReserve).coerceAtLeast(0.dp)),
                     verticalAlignment = Alignment.Bottom,
                 ) {
                     val species = p.hero ?: Species.KID
