@@ -69,6 +69,8 @@ object PathLadderShot { var rung: Int? = null; var solved: Int? = null; var gues
 private val Cream = Color(0xFFFFF6E3)
 private val RoryTan = Color(0xFFFFCC80)
 private val Orange = Color(0xFFF28C28)
+private val GuessYellow = Color(0xFFF6C21A)
+private val BadgePink = Color(0xFFD6337F)
 
 /**
  * t70: Rory's Path logic ladder. Same garden, arrow cross, colours, footprints, plan strip and
@@ -157,6 +159,7 @@ internal fun PathLadderView(area: String, miss: () -> Unit, done: (revealed: Boo
                 delay(450)
             }
             val steps = path.size - 1
+            if (rung == PathRung.LAND) sparkle = listOf(path.last())
             when (outcome) {
                 is LadderOutcome.Won -> {
                     if (rung == PathRung.TWO_WAYS || rung == PathRung.BOXES) {
@@ -211,9 +214,12 @@ internal fun PathLadderView(area: String, miss: () -> Unit, done: (revealed: Boo
         }
         val limit = if (rung == PathRung.BOXES) puzzle.boxes else 10
         if (program.size < limit) {
+            val merged = rung == PathRung.REPEAT && program.isNotEmpty() && program.last() == cmd
             program.add(cmd)
             question = false
-            app.speaker.say(RoryGames.line(cmd))
+            val count = if (merged) program.reversed().takeWhile { it == cmd }.size else 1
+            val times = if (merged) PathLadder.timesLine(count) else null
+            app.speaker.say(times ?: RoryGames.line(cmd))
         }
     }
     fun undo() {
@@ -236,9 +242,8 @@ internal fun PathLadderView(area: String, miss: () -> Unit, done: (revealed: Boo
     }
 
     val slots = if (rung == PathRung.BOXES) puzzle.boxes else 10
-    // Plan, then Go: Go stays dim until the plan has at least as many arrows as the shortest route.
-    val planReady = rung != PathRung.PLAN_GO || program.size >= (remember(puzzle) { PathLadder.solve(puzzle)?.size } ?: 1)
-    val goEnabled = enabled && program.isNotEmpty() && planReady
+    // Plan, then Go: Go lights up as soon as the plan has at least one arrow.
+    val goEnabled = enabled && PathLadder.goReady(program.size)
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val phone = maxWidth < 600.dp
@@ -346,9 +351,9 @@ private fun LadderStrip(program: List<Cmd>, slotsIn: Int, repeat: Boolean, ringI
                                 )
                             }
                             if (box != null && box.third > 1) {
-                                Box(Modifier.align(Alignment.TopEnd).offset(x = slot * 0.12f, y = -slot * 0.12f).size(slot * 0.46f)) {
-                                    Canvas(Modifier.fillMaxSize()) { drawCircle(Color.White); drawCircle(Orange, style = Stroke(size.width * 0.1f)) }
-                                    Text("x${box.third}", Modifier.align(Alignment.Center), fontSize = (slot.value * 0.26f).sp, fontWeight = FontWeight.Bold, color = Color(0xFF5E564E))
+                                Box(Modifier.align(Alignment.TopEnd).offset(x = -slot * 0.06f, y = slot * 0.06f).size(26.dp)) {
+                                    Canvas(Modifier.fillMaxSize()) { drawCircle(Color.White); drawCircle(BadgePink, radius = size.minDimension / 2f - size.width * 0.06f, style = Stroke(size.width * 0.12f)) }
+                                    Text("x${box.third}", Modifier.align(Alignment.Center), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF5E564E))
                                 }
                             }
                         }
@@ -382,7 +387,7 @@ private fun LadderBoard(
                     drawOval(if (pale) Color(0x33FFFFFF) else Color(0xFFE8DAC2), tl + Offset(w * 0.15f, hh * 0.12f), Size(w * 0.5f, hh * 0.35f))
                 }
                 if (here in pz.choices) drawOval(Color(0xFF4F8FE8), ctr - Offset(cs * 0.44f, cs * 0.35f), Size(cs * 0.88f, cs * 0.7f), style = Stroke(cs * 0.045f))
-                if (here == guess) drawOval(Orange, ctr - Offset(cs * 0.47f, cs * 0.38f), Size(cs * 0.94f, cs * 0.76f), style = Stroke(cs * 0.05f))
+                if (here == guess) drawOval(GuessYellow, ctr - Offset(cs * 0.47f, cs * 0.38f), Size(cs * 0.94f, cs * 0.76f), style = Stroke(cs * 0.09f))
             }
             // Sparkle trail on the shortest way.
             for (c in sparkle) {
@@ -453,7 +458,8 @@ private fun LadderBoard(
                 if (!keyTaken) Text("🔑", fontSize = (cell.value * 0.38f).sp) else UsedMark(cell)
             }
         }
-        Box(Modifier.offset(cell * pz.goal.col, cell * pz.goal.row).size(cell), contentAlignment = Alignment.Center) {
+        // Where will Rory land: no cookie, so the answer isn't given away.
+        if (pz.rung != PathRung.LAND) Box(Modifier.offset(cell * pz.goal.col, cell * pz.goal.row).size(cell), contentAlignment = Alignment.Center) {
             Text("🍪", fontSize = (cell.value * 0.42f).sp)
         }
         // Tap targets on the ringed stones (where will Rory land): the whole stone cell.
@@ -465,7 +471,10 @@ private fun LadderBoard(
             Critter(com.zeronolidge.speechapp.logic.Species.ROBOT, Modifier.fillMaxSize(), RoryTan, mood = if (won) com.zeronolidge.speechapp.ui.art.Mood.CHEER else com.zeronolidge.speechapp.ui.art.Mood.HAPPY)
         }
         if (question) {
-            Box(Modifier.offset(cell * pos.col - cell * 0.22f, cell * pos.row - cell * 0.3f).size(cell * 0.36f)) {
+            val qSize = cell * 0.36f
+            val qx = (cell * pos.col + cell * 0.62f).coerceIn(0.dp, cell * pz.cols - qSize)
+            val qy = (cell * pos.row - cell * 0.42f).coerceIn(0.dp, cell * pz.rows - qSize)
+            Box(Modifier.offset(qx, qy).size(qSize)) {
                 Canvas(Modifier.fillMaxSize()) { drawCircle(Color.White); drawCircle(Orange, style = Stroke(size.width * 0.07f)) }
                 Text("?", Modifier.align(Alignment.Center), fontSize = (cell.value * 0.24f).sp, fontWeight = FontWeight.Bold, color = Orange)
             }

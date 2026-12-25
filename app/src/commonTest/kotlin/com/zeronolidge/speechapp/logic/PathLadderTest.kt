@@ -106,6 +106,26 @@ class PathLadderTest {
     }
 
     @Test
+    fun planThenGoLightsUpWithOneArrow() {
+        assertFalse(PathLadder.goReady(0))
+        assertTrue(PathLadder.goReady(1), "one arrow is enough, even if the plan is not complete")
+        assertTrue(PathLadder.goReady(2))
+    }
+
+    @Test
+    fun repeatMergeSaysTimes() {
+        assertEquals("Two times!", PathLadder.timesLine(2))
+        assertEquals("Three times!", PathLadder.timesLine(3))
+        assertEquals(null, PathLadder.timesLine(1))
+    }
+
+    @Test
+    fun landingRungLinesDoNotMentionCookie() {
+        assertFalse(PathLadder.LAND_LINE.contains("cookie"))
+        assertFalse(PathLadder.LANDED.contains("cookie"))
+    }
+
+    @Test
     fun adaptiveUpAndDown() {
         var s = LadderProgress()
         s = s.solved(true).solved(true)

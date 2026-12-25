@@ -270,6 +270,18 @@ object PathLadder {
     const val LAND_LINE = "Where will I land? Tap the stone, then tap Go!"
     const val LANDED = "That's where I landed!"
     const val REPEAT_LINE = "Tap an arrow twice to make it x2!"
+    const val TWO_TIMES = "Two times!"
+    const val THREE_TIMES = "Three times!"
+
+    /** Go is ready as soon as the plan has at least one arrow (plan, then Go included). */
+    fun goReady(planSize: Int): Boolean = planSize >= 1
+
+    /** Repeat stone: what Rory says when the same arrow merges into a box of [count]. */
+    fun timesLine(count: Int): String? = when (count) {
+        2 -> TWO_TIMES
+        3 -> THREE_TIMES
+        else -> null
+    }
 
     fun intro(r: PathRung): String = when (r) {
         PathRung.BERRY -> BERRY_LINE
