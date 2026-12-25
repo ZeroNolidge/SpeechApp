@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
 import com.zeronolidge.speechapp.logic.DecorItem
 import com.zeronolidge.speechapp.logic.DecorKind
 import com.zeronolidge.speechapp.logic.Scenery
@@ -100,31 +101,72 @@ private fun DrawScope.drawDecor(item: DecorItem, cs: Float) {
             drawCircle(PuffMiddle, s * 0.12f, Offset(x, y - s * 0.35f))
         }
         DecorKind.SNAKE -> {
-            // A baby titanoboa from Titan Slither, curled up asleep in a tight loop: its own greens,
-            // light spots and belly colour, closed eyes, no tongue.
-            val w = r * 0.34f
-            drawCircle(Color(0x22000000), r * 0.92f, Offset(x, y + r * 0.08f))
-            drawCircle(Color.White, r * 0.95f, Offset(x, y))
-            drawCircle(SnakeGreen, r * 0.88f, Offset(x, y))
-            // Inner coil: the body spiralling in, with the tail tip tucked in the middle.
-            drawCircle(SnakeDark, r * 0.56f, Offset(x, y + r * 0.04f), style = Stroke(w * 0.9f))
-            drawCircle(SnakeGreen, r * 0.56f, Offset(x, y + r * 0.04f), style = Stroke(w * 0.62f))
-            drawCircle(SnakeGreen, r * 0.2f, Offset(x + r * 0.02f, y + r * 0.06f))
-            // Light spots along the outer coil.
-            for (k in 0 until 7) {
-                val t = (200f + k * 40f) * PI.toFloat() / 180f
-                drawOval(SnakeSpot, Offset(x + r * 0.7f * cos(t) - r * 0.1f, y + r * 0.7f * sin(t) - r * 0.06f), Size(r * 0.2f, r * 0.12f))
+            // A baby titanoboa from Titan Slither, curled up asleep: its own greens, light spots and
+            // belly colour. A spiral coil with a darker stripe along its back, and a clear head
+            // resting on the front of the coil with two closed sleepy eyes and a small sleepy smile.
+            val outline = Color(0xFF2F6B27)
+            val stripe = Color(0xFF3E8A33)
+            // Coil centre a little up and left, leaving room for the head at the lower right.
+            val cx = x - r * 0.08f
+            val cy = y - r * 0.12f
+            val n = 72
+            val turns = 1.65f
+            val a0 = 100f * PI.toFloat() / 180f
+            val pts = (0..n).map { i ->
+                val t = i / n.toFloat()
+                val a = a0 + t * turns * 2f * PI.toFloat()
+                val rad = r * (0.70f - 0.50f * t)
+                Offset(cx + rad * cos(a), cy + rad * 0.86f * sin(a))
             }
-            // Head resting on the coil at the front, with the pale belly patch.
-            val hc = Offset(x + r * 0.05f, y + r * 0.42f)
-            drawOval(Color.White, Offset(hc.x - r * 0.5f, hc.y - r * 0.34f), Size(r * 1.0f, r * 0.68f))
-            drawOval(SnakeGreen, Offset(hc.x - r * 0.46f, hc.y - r * 0.3f), Size(r * 0.92f, r * 0.6f))
-            drawOval(SnakeBelly, Offset(hc.x - r * 0.26f, hc.y + r * 0.04f), Size(r * 0.52f, r * 0.2f))
-            // Closed, sleeping eyes and a small smile.
-            for (dx in listOf(-0.16f, 0.16f)) {
-                drawArc(SnakeDark, 20f, 140f, false, Offset(hc.x + r * dx - r * 0.1f, hc.y - r * 0.2f), Size(r * 0.2f, r * 0.14f), style = Stroke(r * 0.05f, cap = StrokeCap.Round))
+            fun path(points: List<Offset>) = androidx.compose.ui.graphics.Path().apply {
+                moveTo(points[0].x, points[0].y)
+                for (q in points.drop(1)) lineTo(q.x, q.y)
             }
-            drawArc(SnakeSmile, 20f, 140f, false, Offset(hc.x - r * 0.1f, hc.y - r * 0.02f), Size(r * 0.2f, r * 0.14f), style = Stroke(r * 0.045f, cap = StrokeCap.Round))
+            val coil = path(pts)
+            val bodyW = r * 0.30f
+            // Soft shadow, then a darker outline so the coil reads against the grass.
+            translate(0f, r * 0.06f) { drawPath(coil, Color(0x26000000), style = Stroke(bodyW + r * 0.07f, cap = StrokeCap.Round)) }
+            drawPath(coil, outline, style = Stroke(bodyW + r * 0.06f, cap = StrokeCap.Round))
+            drawPath(coil, SnakeGreen, style = Stroke(bodyW, cap = StrokeCap.Round))
+            // Darker stripe running along the coil.
+            drawPath(coil, stripe, style = Stroke(bodyW * 0.30f, cap = StrokeCap.Round))
+            // Tail tip tucked in the middle.
+            drawCircle(SnakeGreen, bodyW * 0.42f, pts.last())
+            // Clear light spots along the outer part of the coil, either side of the stripe.
+            for (k in 0 until 6) {
+                val i = 4 + k * 7
+                val q = pts[i]
+                val side = if (k % 2 == 0) 1f else -1f
+                val nx = q.x - cx
+                val ny = q.y - cy
+                val len = kotlin.math.hypot(nx, ny).coerceAtLeast(0.001f)
+                drawCircle(SnakeSpot, r * 0.055f, Offset(q.x + nx / len * bodyW * 0.28f * side, q.y + ny / len * bodyW * 0.28f * side))
+            }
+            // Head: a rounded oval resting on the lower front of the coil, facing right.
+            val hc = Offset(x + r * 0.30f, y + r * 0.52f)
+            val hw = r * 0.78f
+            val hh = r * 0.58f
+            drawOval(Color(0x26000000), Offset(hc.x - hw / 2, hc.y - hh / 2 + r * 0.06f), Size(hw, hh))
+            drawOval(outline, Offset(hc.x - hw / 2 - r * 0.03f, hc.y - hh / 2 - r * 0.03f), Size(hw + r * 0.06f, hh + r * 0.06f))
+            drawOval(SnakeGreen, Offset(hc.x - hw / 2, hc.y - hh / 2), Size(hw, hh))
+            drawOval(SnakeBelly, Offset(hc.x - hw * 0.22f, hc.y + hh * 0.10f), Size(hw * 0.62f, hh * 0.34f))
+            drawOval(SnakeSpot, Offset(hc.x - hw * 0.30f, hc.y - hh * 0.40f), Size(hw * 0.26f, hh * 0.16f))
+            // Two closed eyes, drawn as sleepy downward curves.
+            for (dx in listOf(-0.12f, 0.17f)) {
+                drawArc(
+                    Color(0xFF23491E), 15f, 150f, false,
+                    Offset(hc.x + hw * dx - hw * 0.11f, hc.y - hh * 0.26f), Size(hw * 0.22f, hh * 0.22f),
+                    style = Stroke(r * 0.045f, cap = StrokeCap.Round),
+                )
+            }
+            // Small sleepy smile.
+            drawArc(
+                Color(0xFF23491E), 20f, 140f, false,
+                Offset(hc.x + hw * 0.02f, hc.y + hh * 0.02f), Size(hw * 0.26f, hh * 0.22f),
+                style = Stroke(r * 0.04f, cap = StrokeCap.Round),
+            )
+            // Nostril.
+            drawCircle(outline, r * 0.025f, Offset(hc.x + hw * 0.40f, hc.y - hh * 0.02f))
         }
         DecorKind.BUTTERFLY -> {
             val s = r / 1.0f

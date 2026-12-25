@@ -31,6 +31,8 @@ data class Scenery(val items: List<DecorItem>, val patches: List<GrassPatch>)
 object PathScenery {
     /** Half a stone: stones are 0.8 cells wide, so an item is at most 0.4 cells across. */
     const val MAX_RADIUS = 0.20f
+    /** Snake on open grass: diameter about 0.6 of a stone (0.8 cell wide). */
+    const val SNAKE_MAX_RADIUS = 0.24f
     /** Smallest item radius worth drawing (gaps between stones on full boards). */
     const val MIN_RADIUS = 0.10f
     private const val MARGIN = 0.04f
@@ -113,7 +115,14 @@ object PathScenery {
         // preferring a roomier spot, and there is never more than one.
         if (items.isNotEmpty() && rnd.nextInt(3) == 0) {
             val i = items.indices.maxByOrNull { items[it].radius } ?: 0
-            items[i] = items[i].copy(kind = DecorKind.SNAKE)
+            // On open grass the snake may grow to about 0.6 of a stone (stone width 0.8 cell),
+            // as long as it keeps the same clearance from stones, Rory, the edge and other items.
+            val it0 = items[i]
+            var room = clearance(it0.x, it0.y, rows, cols, stones, rings)
+            items.forEachIndexed { j, o ->
+                if (j != i) room = min(room, hypot(o.x - it0.x, o.y - it0.y) - o.radius - 0.08f)
+            }
+            items[i] = it0.copy(kind = DecorKind.SNAKE, radius = max(it0.radius, min(room, SNAKE_MAX_RADIUS)))
         }
         // Soft grass patches: allowed anywhere on the grass, they are only shading.
         val patches = mutableListOf<GrassPatch>()

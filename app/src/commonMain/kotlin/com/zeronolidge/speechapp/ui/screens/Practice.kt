@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -98,6 +99,8 @@ enum class PracticeKind(val emoji: String, val label: String, val spoken: String
     // test67: the two robot games, redrawn so they look nothing alike (tiles drawn in RoryTiles).
     ROBOT_ARROWS("👣", RoryGames.PATH_TITLE, "Rory's Path!", Color(0xFFF59AC0)),
     ROBOT_TURNS("🚗", RoryGames.CAR_TITLE, "Rory's Car!", Color(0xFFA9B4F2)),
+    // The logic ladder, its own game next to the original Rory's Path (which stays as it was before t70).
+    PATH_STEPS("👣", "Rory's Path Steps", "Rory's Path Steps!", Color(0xFFF7C6A3)),
     COINS("💰", "Market", "Let's pay with coins at the market!", Kid.numbers),
 }
 
@@ -143,7 +146,7 @@ fun PracticeMenu(nav: Nav) {
                             val i = r * cols + c
                             Box(Modifier.size(side).popIn(i, (i * 25).coerceAtMost(400)), contentAlignment = Alignment.Center) {
                                 val locked = t.kind == PracticeKind.ROBOT_TURNS && carLocked
-                                PracticeGridTile(t.emoji, t.label, t.color, t.framed, side, rory = t.kind?.takeIf { it == PracticeKind.ROBOT_ARROWS || it == PracticeKind.ROBOT_TURNS }, locked = locked) {
+                                PracticeGridTile(t.emoji, t.label, t.color, t.framed, side, rory = t.kind?.takeIf { it == PracticeKind.ROBOT_ARROWS || it == PracticeKind.ROBOT_TURNS || it == PracticeKind.PATH_STEPS }, locked = locked) {
                                     if (locked) {
                                         app.speaker.say(RoryGames.LOCKED_LINE)
                                     } else {
@@ -172,20 +175,25 @@ private fun PracticeGridTile(emoji: String, label: String, color: Color, framed:
             val pic = (side.value * 0.36f).coerceIn(26f, 72f).sp
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 when {
+                    rory == PracticeKind.PATH_STEPS -> StepsTilePicture(side * 0.56f)
                     rory != null -> RoryTilePicture(rory == PracticeKind.ROBOT_TURNS, side * 0.56f)
                     framed -> FramedPicture(side * 0.5f)
                     else -> EmojiPic(emoji, pic)
                 }
                 if (locked) Box(Modifier.align(Alignment.TopEnd).size(side * 0.26f)) { Padlock() }
             }
+            // "Rory's Path Steps" breaks after "Path", so "Steps" is never cut off by the two-line limit.
+            val steps = rory == PracticeKind.PATH_STEPS
+            val shown = if (steps) "Rory's\nPath Steps" else label
             Text(
-                label,
-                fontSize = fittingFontSize(label, side - 12.dp, max = (side.value * 0.15f).coerceIn(13f, 20f)),
+                shown,
+                // Smaller type on the Steps tile so "Path Steps" fits on one line of a small tile.
+                fontSize = fittingFontSize(if (steps) "Path Steps" else label, side - 12.dp, max = if (steps) (side.value * 0.12f).coerceIn(12f, 18f) else (side.value * 0.15f).coerceIn(13f, 20f)),
                 fontWeight = FontWeight.ExtraBold,
                 color = PaperStyle.ink,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 maxLines = 2,
-                lineHeight = 15.sp,
+                lineHeight = if (steps) 14.sp else 15.sp,
             )
         }
     }
@@ -257,6 +265,45 @@ private fun RoryTilePicture(car: Boolean, side: androidx.compose.ui.unit.Dp) {
     }
 }
 
+
+/** "Rory's Path Steps" tile: Rory on a stone path with three numbered footprints (1, 2, 3). */
+@Composable
+private fun StepsTilePicture(side: androidx.compose.ui.unit.Dp) {
+    Box(Modifier.size(side), contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            val s = size.minDimension
+            val o = androidx.compose.ui.geometry.Offset((size.width - s) / 2, (size.height - s) / 2)
+            fun p(x: Float, y: Float) = o + androidx.compose.ui.geometry.Offset(x * s, y * s)
+            paperCircleBg(s, o)
+            drawCircle(Color(0xFF8CCB5E), s * 0.47f, p(0.5f, 0.5f))
+            // A stone path climbing from the lower left to the upper right.
+            val stones = listOf(p(0.27f, 0.66f), p(0.50f, 0.74f), p(0.72f, 0.60f), p(0.80f, 0.36f))
+            for (c in stones) {
+                drawOval(Color(0xFF9C8A72), c - androidx.compose.ui.geometry.Offset(s * 0.14f, s * 0.07f), androidx.compose.ui.geometry.Size(s * 0.28f, s * 0.17f))
+                drawOval(Color(0xFFD9C7AA), c - androidx.compose.ui.geometry.Offset(s * 0.14f, s * 0.095f), androidx.compose.ui.geometry.Size(s * 0.28f, s * 0.17f))
+            }
+            // Numbered footprint badges 1, 2, 3 on the three stones ahead of Rory.
+            val badges = listOf(p(0.50f, 0.74f), p(0.72f, 0.60f), p(0.80f, 0.36f))
+            for (c in badges) {
+                drawCircle(Color.White, s * 0.105f, c)
+                drawCircle(Color(0xFF7E6A52), s * 0.105f, c, style = androidx.compose.ui.graphics.drawscope.Stroke(s * 0.018f))
+            }
+        }
+        // Rory standing on the first stone.
+        Box(Modifier.align(Alignment.Center).offset(x = -side * 0.23f, y = -side * 0.02f).size(side * 0.36f)) {
+            com.zeronolidge.speechapp.ui.art.Critter(com.zeronolidge.speechapp.logic.Species.ROBOT, Modifier.fillMaxSize(), Color(0xFFFFCC80), animate = false)
+        }
+        listOf("1" to (0.50f to 0.74f), "2" to (0.72f to 0.60f), "3" to (0.80f to 0.36f)).forEach { (n, pos) ->
+            Box(
+                Modifier.align(Alignment.Center).offset(x = side * (pos.first - 0.5f), y = side * (pos.second - 0.5f)).size(side * 0.21f),
+                contentAlignment = Alignment.Center,
+            ) {
+                androidx.compose.material3.Text(n, fontSize = (side.value * 0.14f).sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = Color(0xFF4E463E))
+            }
+        }
+    }
+}
+
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.paperCircleBg(s: Float, o: androidx.compose.ui.geometry.Offset) {
     drawCircle(Color(0xFFFFFBF0), s * 0.5f, o + androidx.compose.ui.geometry.Offset(s / 2, s / 2))
 }
@@ -280,7 +327,7 @@ fun gamesFor(land: Land): List<PracticeKind> = when (land) {
     Land.LAGOON -> listOf(PracticeKind.BIG_SMALL, PracticeKind.SMALL_BIG, PracticeKind.FIRST_SOUND)
     Land.MARKET -> listOf(PracticeKind.COINS, PracticeKind.COUNT)
     Land.PEAKS -> listOf(PracticeKind.NEXT, PracticeKind.ODD)
-    Land.FACTORY -> listOf(PracticeKind.ROBOT_ARROWS, PracticeKind.ROBOT_TURNS)
+    Land.FACTORY -> listOf(PracticeKind.ROBOT_ARROWS, PracticeKind.PATH_STEPS, PracticeKind.ROBOT_TURNS)
     Land.CAVES -> listOf(PracticeKind.SOUND_OUT, PracticeKind.WHICH_WORD)
     Land.CLOUDS -> PracticeKind.entries.toList()
 }
@@ -369,6 +416,10 @@ fun PracticeGameScreen(kind: PracticeKind, nav: Nav) {
             PracticeKind.ROBOT_ARROWS -> {
                 val n = PracticeTest.solved ?: p.level("robot_easy")
                 val b = RoryGames.pathBoard(n, rnd)
+                Challenge.Robot(b.level(), "🍪", pale = b.decoys, buttons = RoryGames.pathButtons)
+            }
+            PracticeKind.PATH_STEPS -> {
+                val b = RoryGames.pathBoard(0, rnd)
                 Challenge.Robot(b.level(), "🍪", pale = b.decoys, buttons = RoryGames.pathButtons, ladder = true)
             }
             PracticeKind.ROBOT_TURNS -> {

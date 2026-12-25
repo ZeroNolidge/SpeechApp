@@ -248,7 +248,8 @@ internal fun RoryGameView(c: Challenge.Robot, area: String, mapTick: Int, miss: 
         }
     }
 
-    if (c.ladder && !car) {
+    // The screenshot hook "&rung=N" still opens that ladder rung directly.
+    if ((c.ladder || PathLadderShot.rung != null) && !car) {
         PathLadderView(area, miss, done)
         return
     }
@@ -298,14 +299,30 @@ internal fun RoryGameView(c: Challenge.Robot, area: String, mapTick: Int, miss: 
         } else {
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 board(Modifier.weight(1f).fillMaxHeight())
-                Column(Modifier.weight(1.1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    TryAgainSlot(if (running || won || shownWay) 0 else failures.coerceAtMost(1), Modifier.fillMaxWidth())
-                    PlanStrip(program, runningStep, car, Modifier.fillMaxWidth(), slot = if (screenH < 480.dp) 46.dp else 64.dp)
+                // t70e: on a phone on its side the two-row plan strip left too little height for
+                // Path's arrow cross, so only the up arrow showed. There the plan is one row of ten
+                // and an empty "try again" slot takes no room, so the whole cross fits.
+                val compact = !car && screenH < 480.dp
+                val tryStage = if (running || won || shownWay) 0 else failures.coerceAtMost(1)
+                Box(Modifier.weight(1.1f).fillMaxHeight()) {
+                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp)) {
+                    if (!compact) TryAgainSlot(tryStage, Modifier.fillMaxWidth())
+                    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        // One row of ten: slots shrink so the strip fits the panel's width.
+                        val slot = if (compact) minOf(40.dp, maxWidth / 13.4f) else if (screenH < 480.dp) 46.dp else 64.dp
+                        PlanStrip(program, runningStep, car, Modifier.fillMaxWidth(), slot = slot, rows = if (compact) 1 else 2)
+                    }
                     Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         if (car) {
                             val b = if (screenH < 480.dp) 88.dp else if (buttons.size == 3) 120.dp else 136.dp
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 buttons.forEach { cmd -> GameButton(cmd, b, hint == cmd, enabled) { tap(cmd) } }
+                            }
+                        } else if (compact) {
+                            // Shrink the cross (never under 64 dp a button) so all four arrows fit the height left.
+                            BoxWithConstraints {
+                                val fit = (maxHeight - 8.dp) / 3f
+                                ArrowCross(minOf(88.dp, fit).coerceAtLeast(64.dp), hint, enabled) { tap(it) }
                             }
                         } else {
                             ArrowCross(88.dp, hint, enabled) { tap(it) }
@@ -322,6 +339,9 @@ internal fun RoryGameView(c: Challenge.Robot, area: String, mapTick: Int, miss: 
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) { undoGo() }
                         }
                     }
+                }
+                // The "try again" chip floats over the top of the one-row plan, so it never pushes the pad down.
+                if (compact && tryStage > 0) TryAgainSlot(tryStage, Modifier.align(Alignment.TopCenter).fillMaxWidth())
                 }
             }
         }
@@ -386,7 +406,8 @@ internal fun UndoButton(size: Dp, enabled: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun PlanStrip(program: List<Cmd>, runningStep: Int, car: Boolean, modifier: Modifier, slot: Dp) {
+private fun PlanStrip(program: List<Cmd>, runningStep: Int, car: Boolean, modifier: Modifier, slot: Dp, rows: Int = 2) {
+    val perRow = 10 / rows
     Box(modifier.wrapContentSize()) {
         Column(
             Modifier
@@ -394,10 +415,10 @@ private fun PlanStrip(program: List<Cmd>, runningStep: Int, car: Boolean, modifi
                 .padding(slot * 0.25f),
             verticalArrangement = Arrangement.spacedBy(slot * 0.22f),
         ) {
-            for (r in 0 until 2) {
+            for (r in 0 until rows) {
                 Row(horizontalArrangement = Arrangement.spacedBy(slot * 0.3f)) {
-                    for (k in 0 until 5) {
-                        val i = r * 5 + k
+                    for (k in 0 until perRow) {
+                        val i = r * perRow + k
                         val cmd = program.getOrNull(i)
                         Canvas(Modifier.size(slot)) {
                             val s = this.size.width

@@ -17,7 +17,9 @@ class PathSceneryTest {
             for (it in sc.items) {
                 val clear = PathScenery.clearance(it.x, it.y, p.rows, p.cols, p.stones, p.choices)
                 assertTrue(clear >= it.radius - 1e-3f, "$rung/$n ${it.kind} at ${it.x},${it.y} r=${it.radius} clear=$clear")
-                assertTrue(it.radius <= PathScenery.MAX_RADIUS + 1e-4f)
+                // Only the sleeping snake may grow past the usual size, up to about 0.6 of a stone.
+                val cap = if (it.kind == DecorKind.SNAKE) PathScenery.SNAKE_MAX_RADIUS else PathScenery.MAX_RADIUS
+                assertTrue(it.radius <= cap + 1e-4f, "$rung/$n ${it.kind} r=${it.radius}")
                 checked++
             }
             for (i in sc.items.indices) for (j in i + 1 until sc.items.size) {
