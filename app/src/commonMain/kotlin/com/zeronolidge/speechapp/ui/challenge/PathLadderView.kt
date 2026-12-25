@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zeronolidge.speechapp.logic.Cell
@@ -337,7 +338,8 @@ private fun LadderStrip(program: List<Cmd>, slotsIn: Int, repeat: Boolean, ringI
                         if (bi >= shown) { Spacer(Modifier.size(slot)); continue }
                         val box = boxes.getOrNull(bi)
                         val ringed = box != null && ringIndex >= box.first && ringIndex < box.first + box.third
-                        Box(Modifier.size(slot).then(if (tappable && box != null) Modifier.clickable(remember { MutableInteractionSource() }, indication = null) { onSlot(box.first) } else Modifier)) {
+                        val badged = box != null && box.third > 1
+                        Box(Modifier.size(slot).zIndex(if (badged) 1f else 0f).then(if (tappable && box != null) Modifier.clickable(remember { MutableInteractionSource() }, indication = null) { onSlot(box.first) } else Modifier)) {
                             Canvas(Modifier.fillMaxSize()) {
                                 val s = size.width
                                 if (box == null) {
@@ -350,8 +352,13 @@ private fun LadderStrip(program: List<Cmd>, slotsIn: Int, repeat: Boolean, ringI
                                     style = Stroke(s * 0.07f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(s * 0.16f, s * 0.1f))),
                                 )
                             }
-                            if (box != null && box.third > 1) {
-                                Box(Modifier.align(Alignment.TopEnd).offset(x = -slot * 0.06f, y = slot * 0.06f).size(26.dp)) {
+                            if (badged) {
+                                // Normal boxes: the 26 dp badge is centred on the top-right corner, half of it
+                                // hanging outside onto the white strip. Small (~32 dp) landscape boxes: just above the box.
+                                val small = slot <= 34.dp
+                                val place = if (small) Modifier.align(Alignment.TopCenter).offset(y = -28.dp)
+                                else Modifier.align(Alignment.TopEnd).offset(x = 13.dp, y = -13.dp)
+                                Box(place.size(26.dp)) {
                                     Canvas(Modifier.fillMaxSize()) { drawCircle(Color.White); drawCircle(BadgePink, radius = size.minDimension / 2f - size.width * 0.06f, style = Stroke(size.width * 0.12f)) }
                                     Text("x${box.third}", Modifier.align(Alignment.Center), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF5E564E))
                                 }
@@ -471,9 +478,18 @@ private fun LadderBoard(
             Critter(com.zeronolidge.speechapp.logic.Species.ROBOT, Modifier.fillMaxSize(), RoryTan, mood = if (won) com.zeronolidge.speechapp.ui.art.Mood.CHEER else com.zeronolidge.speechapp.ui.art.Mood.HAPPY)
         }
         if (question) {
+            // Level with Rory's head, 6 dp to its right; on the right edge, on his left at the same height.
+            // Rory's box: left col*cell + 0.12 cell, top row*cell - 0.18 cell, size 0.76 cell.
+            // His head inside it: x 22..78 of 100, y (34..88) + 15 of 100.
             val qSize = cell * 0.36f
-            val qx = (cell * pos.col + cell * 0.62f).coerceIn(0.dp, cell * pz.cols - qSize)
-            val qy = (cell * pos.row - cell * 0.42f).coerceIn(0.dp, cell * pz.rows - qSize)
+            val robot = cell * 0.76f
+            val headRight = cell * pos.col + cell * 0.12f + robot * 0.78f
+            val headLeft = cell * pos.col + cell * 0.12f + robot * 0.22f
+            val headMid = cell * pos.row - cell * 0.18f + robot * 0.76f
+            val boardW = cell * pz.cols
+            val right = headRight + 6.dp
+            val qx = if (right + qSize <= boardW) right else (headLeft - 6.dp - qSize).coerceAtLeast(0.dp)
+            val qy = headMid - qSize / 2f
             Box(Modifier.offset(qx, qy).size(qSize)) {
                 Canvas(Modifier.fillMaxSize()) { drawCircle(Color.White); drawCircle(Orange, style = Stroke(size.width * 0.07f)) }
                 Text("?", Modifier.align(Alignment.Center), fontSize = (cell.value * 0.24f).sp, fontWeight = FontWeight.Bold, color = Orange)
