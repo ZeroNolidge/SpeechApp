@@ -258,6 +258,7 @@ internal fun RoryGameView(c: Challenge.Robot, area: String, mapTick: Int, miss: 
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val phone = maxWidth < 600.dp
+        val screenH = maxHeight
         val board: @Composable (Modifier) -> Unit = { m ->
             BoxWithConstraints(m, contentAlignment = Alignment.Center) {
                 val cell: Dp = minOf(maxWidth / level.cols, maxHeight / level.rows)
@@ -293,19 +294,26 @@ internal fun RoryGameView(c: Challenge.Robot, area: String, mapTick: Int, miss: 
                 board(Modifier.weight(1f).fillMaxHeight())
                 Column(Modifier.weight(1.1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     TryAgainSlot(if (running || won || shownWay) 0 else failures.coerceAtMost(1), Modifier.fillMaxWidth())
-                    PlanStrip(program, runningStep, car, Modifier.fillMaxWidth(), slot = 64.dp)
+                    PlanStrip(program, runningStep, car, Modifier.fillMaxWidth(), slot = if (screenH < 480.dp) 46.dp else 64.dp)
                     Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         if (car) {
-                            val b = if (buttons.size == 3) 120.dp else 136.dp
+                            val b = if (screenH < 480.dp) 88.dp else if (buttons.size == 3) 120.dp else 136.dp
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 buttons.forEach { cmd -> GameButton(cmd, b, hint == cmd, enabled) { tap(cmd) } }
                             }
                         } else {
                             ArrowCross(88.dp, hint, enabled) { tap(it) }
                         }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        // t70: on a short screen (a phone on its side) undo sits beside Go, so the
+                        // bigger undo button stays fully on screen.
+                        val undoGo: @Composable () -> Unit = {
                             UndoButton(60.dp, enabled && program.isNotEmpty()) { program.removeAt(program.lastIndex) }
                             PaperArrowButton(Kid.good, size = 96.dp, arrowColor = Color.White, enabled = enabled) { go() }
+                        }
+                        if (screenH < 480.dp) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { undoGo() }
+                        } else {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) { undoGo() }
                         }
                     }
                 }
@@ -338,15 +346,35 @@ private fun GameButton(cmd: Cmd, size: Dp, glow: Boolean, enabled: Boolean, onCl
 
 @Composable
 private fun UndoButton(size: Dp, enabled: Boolean, onClick: () -> Unit) {
-    PaperButton(Cream, Modifier.size(size), circle = true, enabled = enabled, onClick = onClick) {
-        Canvas(Modifier.fillMaxSize().padding(size * 0.26f)) {
+    // t70: at least 64 dp, so the tap target (the whole visible button) is big enough.
+    val side = maxOf(size, 64.dp)
+    PaperButton(Cream, Modifier.size(side), circle = true, enabled = enabled, onClick = onClick) {
+        Canvas(Modifier.fillMaxSize().padding(side * 0.24f)) {
             val w = this.size.width
-            val stroke = w * 0.14f
-            drawArc(Color(0xFF8A8078), 120f, 290f, false, Offset(stroke, stroke), Size(w - 2 * stroke, w - 2 * stroke), style = Stroke(stroke, cap = StrokeCap.Round))
+            val cx = w / 2f
+            val cy = w / 2f
+            // t70: about 3/4 of a circle, gap at the top, from the upper right (315 deg) clockwise
+            // round to the upper left (225 deg). The arrowhead sits on that left end.
+            val stroke = w * 0.17f
+            val head = stroke * 1.35f
+            val r = w / 2f - head - stroke * 0.1f
+            val col = Color(0xFF5E564E)
+            val startA = 315f
+            val sweep = 270f
+            drawArc(col, startA, sweep, false, Offset(cx - r, cy - r), Size(r * 2, r * 2), style = Stroke(stroke, cap = StrokeCap.Round))
+            // The end of the arc, and the tangent there, pointing the way an undo arrow goes.
+            val endA = ((startA + sweep) * PI / 180).toFloat()
+            val e = Offset(cx + r * cos(endA), cy + r * sin(endA))
+            // Undo runs the other way: the head points back along the arc's start, down and left.
+            val t = Offset(sin(endA), -cos(endA))
+            val n = Offset(cos(endA), sin(endA))
             val tip = Path().apply {
-                moveTo(w * 0.02f, w * 0.48f); lineTo(w * 0.36f, w * 0.52f); lineTo(w * 0.12f, w * 0.82f); close()
+                moveTo(e.x + t.x * head * 1.25f, e.y + t.y * head * 1.25f)
+                lineTo(e.x + n.x * head - t.x * stroke * 0.15f, e.y + n.y * head - t.y * stroke * 0.15f)
+                lineTo(e.x - n.x * head - t.x * stroke * 0.15f, e.y - n.y * head - t.y * stroke * 0.15f)
+                close()
             }
-            drawPath(tip, Color(0xFF8A8078))
+            drawPath(tip, col)
         }
     }
 }
