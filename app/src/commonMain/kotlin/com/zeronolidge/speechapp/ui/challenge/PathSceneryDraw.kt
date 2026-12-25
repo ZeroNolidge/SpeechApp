@@ -104,7 +104,8 @@ private fun DrawScope.drawDecor(item: DecorItem, cs: Float) {
             // A baby titanoboa from Titan Slither, curled up asleep: its own greens, light spots and
             // belly colour. A spiral coil with a darker stripe along its back, and a clear head
             // resting on the front of the coil with two closed sleepy eyes and a small sleepy smile.
-            val outline = Color(0xFF2F6B27)
+            // Slightly darker outline so the sleeping snake is easy to spot at full board size.
+            val outline = Color(0xFF1F4F1A)
             val stripe = Color(0xFF3E8A33)
             // Coil centre a little up and left, leaving room for the head at the lower right.
             val cx = x - r * 0.08f
@@ -126,7 +127,7 @@ private fun DrawScope.drawDecor(item: DecorItem, cs: Float) {
             val bodyW = r * 0.30f
             // Soft shadow, then a darker outline so the coil reads against the grass.
             translate(0f, r * 0.06f) { drawPath(coil, Color(0x26000000), style = Stroke(bodyW + r * 0.07f, cap = StrokeCap.Round)) }
-            drawPath(coil, outline, style = Stroke(bodyW + r * 0.06f, cap = StrokeCap.Round))
+            drawPath(coil, outline, style = Stroke(bodyW + r * 0.09f, cap = StrokeCap.Round))
             drawPath(coil, SnakeGreen, style = Stroke(bodyW, cap = StrokeCap.Round))
             // Darker stripe running along the coil.
             drawPath(coil, stripe, style = Stroke(bodyW * 0.30f, cap = StrokeCap.Round))
@@ -147,7 +148,7 @@ private fun DrawScope.drawDecor(item: DecorItem, cs: Float) {
             val hw = r * 0.78f
             val hh = r * 0.58f
             drawOval(Color(0x26000000), Offset(hc.x - hw / 2, hc.y - hh / 2 + r * 0.06f), Size(hw, hh))
-            drawOval(outline, Offset(hc.x - hw / 2 - r * 0.03f, hc.y - hh / 2 - r * 0.03f), Size(hw + r * 0.06f, hh + r * 0.06f))
+            drawOval(outline, Offset(hc.x - hw / 2 - r * 0.045f, hc.y - hh / 2 - r * 0.045f), Size(hw + r * 0.09f, hh + r * 0.09f))
             drawOval(SnakeGreen, Offset(hc.x - hw / 2, hc.y - hh / 2), Size(hw, hh))
             drawOval(SnakeBelly, Offset(hc.x - hw * 0.22f, hc.y + hh * 0.10f), Size(hw * 0.62f, hh * 0.34f))
             drawOval(SnakeSpot, Offset(hc.x - hw * 0.30f, hc.y - hh * 0.40f), Size(hw * 0.26f, hh * 0.16f))

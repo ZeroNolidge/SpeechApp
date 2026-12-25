@@ -84,6 +84,37 @@ object PathScenery {
         return best
     }
 
+    /** How far the soft edge of a drawn patch fades out past its ellipse (see drawScenery). */
+    const val PATCH_FADE = 1.24f
+    /** Clear grass kept between a light patch's faded edge and any stone's outline. */
+    const val LIGHT_PATCH_MARGIN = 0.10f
+
+    /** True when a light patch, including its soft faded edge, stays clear of every stone by the margin. */
+    fun lightPatchClearOfStones(p: GrassPatch, stones: Set<Cell>): Boolean {
+        val rx = p.rx * PATCH_FADE
+        val ry = p.ry * PATCH_FADE
+        val n = 72
+        for (s in stones) {
+            val cx = s.col + 0.5f
+            val cy = s.row + 0.5f
+            // Stone oval 0.8 x 0.62 plus its white outline, grown by the margin.
+            val sx = 0.435f + LIGHT_PATCH_MARGIN
+            val sy = 0.345f + LIGHT_PATCH_MARGIN
+            if (hypot((cx - p.x) / rx, (cy - p.y) / ry) <= 1f) return false
+            if (hypot((p.x - cx) / sx, (p.y - cy) / sy) <= 1f) return false
+            for (k in 0 until n) {
+                val a = k * 2f * PI.toFloat() / n
+                val x = p.x + rx * cos(a)
+                val y = p.y + ry * sin(a)
+                if (hypot((x - cx) / sx, (y - cy) / sy) <= 1f) return false
+                val x2 = cx + sx * cos(a)
+                val y2 = cy + sy * sin(a)
+                if (hypot((x2 - p.x) / rx, (y2 - p.y) / ry) <= 1f) return false
+            }
+        }
+        return true
+    }
+
     fun place(rows: Int, cols: Int, stones: Set<Cell>, rings: Collection<Cell>, seed: Int): Scenery {
         val rnd = kotlin.random.Random(seed)
         data class Cand(val x: Float, val y: Float, val r: Float)
@@ -124,14 +155,22 @@ object PathScenery {
             }
             items[i] = it0.copy(kind = DecorKind.SNAKE, radius = max(it0.radius, min(room, SNAKE_MAX_RADIUS)))
         }
-        // Soft grass patches: allowed anywhere on the grass, they are only shading.
+        // Soft grass patches. Darker ones are only shading and may go anywhere, but lighter ones
+        // stay out from under, and right next to, every stone (solid or pale), with a clear margin.
         val patches = mutableListOf<GrassPatch>()
         val nPatch = 4 + rnd.nextInt(3)
         for (i in 0 until nPatch) {
-            val px = rnd.nextFloat() * cols
-            val py = rnd.nextFloat() * rows
-            val rx = 0.45f + rnd.nextFloat() * 0.45f
-            patches += GrassPatch(px, py, rx, rx * 0.55f, i % 2 == 0)
+            val light = i % 2 == 0
+            for (attempt in 0 until 60) {
+                val px = rnd.nextFloat() * cols
+                val py = rnd.nextFloat() * rows
+                val rx = 0.45f + rnd.nextFloat() * 0.45f
+                val patch = GrassPatch(px, py, rx, rx * 0.55f, light)
+                if (!light || lightPatchClearOfStones(patch, stones)) {
+                    patches += patch
+                    break
+                }
+            }
         }
         return Scenery(items, patches)
     }

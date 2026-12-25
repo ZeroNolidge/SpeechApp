@@ -52,6 +52,45 @@ class PathSceneryTest {
     }
 
     @Test
+    fun lightGrassPatchesStayClearOfEveryStoneSolidOrPale() {
+        var light = 0
+        var paleBoards = 0
+        fun check(name: String, sc: Scenery, stones: Set<Cell>) {
+            for (p in sc.patches.filter { it.light }) {
+                light++
+                assertTrue(PathScenery.lightPatchClearOfStones(p, stones), "$name light patch at ${p.x},${p.y} rx=${p.rx} is under or next to a stone")
+                // Independent check: sample the patch (with its faded edge) and every stone (with its margin).
+                val rx = p.rx * PathScenery.PATCH_FADE
+                val ry = p.ry * PathScenery.PATCH_FADE
+                for (s in stones) {
+                    val cx = s.col + 0.5f; val cy = s.row + 0.5f
+                    for (i in 0..20) for (j in 0..20) {
+                        val u = i / 10f - 1f; val v = j / 10f - 1f
+                        if (u * u + v * v > 1f) continue
+                        val x = p.x + rx * u; val y = p.y + ry * v
+                        val dx = (x - cx) / (0.435f + PathScenery.LIGHT_PATCH_MARGIN)
+                        val dy = (y - cy) / (0.345f + PathScenery.LIGHT_PATCH_MARGIN)
+                        assertTrue(dx * dx + dy * dy > 1f, "$name light patch reaches stone $s")
+                    }
+                }
+            }
+        }
+        for (rung in PathRung.entries) for (n in 0 until 6) {
+            val p = PathLadder.puzzle(rung, n)
+            if (p.pale.isNotEmpty()) paleBoards++
+            check("$rung/$n", PathScenery.forLadder(p), p.stones + p.pale)
+        }
+        for (b in RoryGames.pathBoards) {
+            val level = b.level()
+            val open = (0 until level.rows).flatMap { r -> (0 until level.cols).map { c -> Cell(r, c) } }.filter { level.open(it) }.toSet()
+            if (b.decoys.isNotEmpty()) paleBoards++
+            check("path", PathScenery.forPath(level, b.decoys), open + b.decoys)
+        }
+        assertTrue(light > 0, "no light patches placed at all")
+        assertTrue(paleBoards > 0, "no boards with pale stones were checked")
+    }
+
+    @Test
     fun boardsGetFourToNineExtras() {
         for (rung in PathRung.entries) for (n in 0 until 2) {
             val count = PathScenery.forLadder(PathLadder.puzzle(rung, n)).items.size

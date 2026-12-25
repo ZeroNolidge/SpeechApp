@@ -391,10 +391,13 @@ private fun LadderBoard(
                     val pale = here in pz.pale
                     val w = cs * 0.8f; val hh = cs * 0.62f
                     val tl = ctr - Offset(w / 2f, hh / 2f)
-                    if (!pale) drawOval(Color.White, tl - Offset(cs * 0.035f, cs * 0.035f), Size(w + cs * 0.07f, hh + cs * 0.07f))
-                    drawOval(if (pale) Color(0x66FFFFFF) else Color(0xFF9C8A72), tl + Offset(0f, cs * 0.03f), Size(w, hh))
-                    drawOval(if (pale) Color(0xFFC9DDB4) else Color(0xFFD9C7AA), tl, Size(w, hh))
-                    drawOval(if (pale) Color(0x33FFFFFF) else Color(0xFFE8DAC2), tl + Offset(w * 0.15f, hh * 0.12f), Size(w * 0.5f, hh * 0.35f))
+                    // Pale stones get a thin white edge too, so they read as stones, just paler.
+                    if (pale) drawOval(Color(0xE6FFFFFF), tl - Offset(cs * 0.025f, cs * 0.025f), Size(w + cs * 0.05f, hh + cs * 0.05f))
+                    else drawOval(Color.White, tl - Offset(cs * 0.035f, cs * 0.035f), Size(w + cs * 0.07f, hh + cs * 0.07f))
+                    drawOval(if (pale) Color(0xFFCDBB9E) else Color(0xFF9C8A72), tl + Offset(0f, cs * 0.03f), Size(w, hh))
+                    // Pale stones: a bit more beige (was a greenish 0xFFC9DDB4 that faded into the grass).
+                    drawOval(if (pale) Color(0xFFE9DCC2) else Color(0xFFD9C7AA), tl, Size(w, hh))
+                    drawOval(if (pale) Color(0x66FFFFFF) else Color(0xFFE8DAC2), tl + Offset(w * 0.15f, hh * 0.12f), Size(w * 0.5f, hh * 0.35f))
                 }
                 if (here in pz.choices) drawOval(Color(0xFF4F8FE8), ctr - Offset(cs * 0.44f, cs * 0.35f), Size(cs * 0.88f, cs * 0.7f), style = Stroke(cs * 0.045f))
                 if (here == guess) drawOval(GuessYellow, ctr - Offset(cs * 0.47f, cs * 0.38f), Size(cs * 0.94f, cs * 0.76f), style = Stroke(cs * 0.09f))
