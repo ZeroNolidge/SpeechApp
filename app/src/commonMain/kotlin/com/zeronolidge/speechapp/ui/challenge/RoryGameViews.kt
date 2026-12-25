@@ -569,13 +569,17 @@ private fun PathBoardView(c: Challenge.Robot, cell: Dp, bumpAt: Cell?, won: Bool
                     val pale = here in c.pale
                     val w = cs * 0.8f; val hh = cs * 0.62f
                     val tl = ctr - Offset(w / 2f, hh / 2f)
-                    // Pale stones get a thin white edge too, so they read as stones, just paler.
-                    if (pale) drawOval(Color(0xE6FFFFFF), tl - Offset(cs * 0.025f, cs * 0.025f), Size(w + cs * 0.05f, hh + cs * 0.05f))
-                    else drawOval(Color.White, tl - Offset(cs * 0.035f, cs * 0.035f), Size(w + cs * 0.07f, hh + cs * 0.07f))
-                    drawOval(if (pale) Color(0xFFCDBB9E) else Color(0xFF9C8A72), tl + Offset(0f, cs * 0.03f), Size(w, hh))
-                    // Pale stones: a bit more beige (was a greenish 0xFFC9DDB4 that faded into the grass).
-                    drawOval(if (pale) Color(0xFFE9DCC2) else Color(0xFFD9C7AA), tl, Size(w, hh))
-                    drawOval(if (pale) Color(0x66FFFFFF) else Color(0xFFE8DAC2), tl + Offset(w * 0.15f, hh * 0.12f), Size(w * 0.5f, hh * 0.35f))
+                    if (pale) {
+                        // Faded stones: flat light cream with a thin white edge, no tan rim, shadow or
+                        // highlight, so they stay clearly different from the solid stones.
+                        drawOval(Color(0xE6FFFFFF), tl - Offset(cs * 0.025f, cs * 0.025f), Size(w + cs * 0.05f, hh + cs * 0.05f))
+                        drawOval(Color(0xFFF5EFE3), tl, Size(w, hh))
+                    } else {
+                        drawOval(Color.White, tl - Offset(cs * 0.035f, cs * 0.035f), Size(w + cs * 0.07f, hh + cs * 0.07f))
+                        drawOval(Color(0xFF9C8A72), tl + Offset(0f, cs * 0.03f), Size(w, hh))
+                        drawOval(Color(0xFFD9C7AA), tl, Size(w, hh))
+                        drawOval(Color(0xFFE8DAC2), tl + Offset(w * 0.15f, hh * 0.12f), Size(w * 0.5f, hh * 0.35f))
+                    }
                 }
                 if (here == bumpAt) drawCircle(Color(0xFFE84A7F), cs * 0.36f, ctr, style = Stroke(cs * 0.04f))
             }
