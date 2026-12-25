@@ -9,8 +9,8 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** Decorative extras on the green Path boards (Ruby's set). None of these names is a word card except see notes. */
-enum class DecorKind { CLOVER, FLOWERS_BLUE, FLOWERS_WHITE, FLOWERS_PINK, FERN, DANDELION_PUFF, BUTTERFLY }
+/** Decorative extras on the green Path boards (Ruby's set, plus a sleeping baby titanoboa on about 1 board in 3). */
+enum class DecorKind { CLOVER, FLOWERS_BLUE, FLOWERS_WHITE, FLOWERS_PINK, FERN, DANDELION_PUFF, BUTTERFLY, SNAKE }
 
 /**
  * One decoration. [x], [y] and [radius] are in board cells; the item's drawn shape stays inside
@@ -102,12 +102,18 @@ object PathScenery {
         val target = (4 + free / 220).coerceIn(4, 9)
         // Seeded order, favouring roomier spots a little.
         val order = cands.map { it to it.r + rnd.nextFloat() * 0.06f }.sortedByDescending { it.second }.map { it.first }
-        val kinds = DecorKind.entries.shuffled(rnd)
+        val kinds = DecorKind.entries.filter { it != DecorKind.SNAKE }.shuffled(rnd)
         val items = mutableListOf<DecorItem>()
         for (c in order) {
             if (items.size >= target) break
             if (items.any { hypot(it.x - c.x, it.y - c.y) < it.radius + c.r + 0.08f }) continue
             items += DecorItem(kinds[items.size % kinds.size], c.x, c.y, c.r, rnd.nextInt(3))
+        }
+        // A baby titanoboa, curled up asleep, on about 1 board in 3 (seeded). It takes one item's place,
+        // preferring a roomier spot, and there is never more than one.
+        if (items.isNotEmpty() && rnd.nextInt(3) == 0) {
+            val i = items.indices.maxByOrNull { items[it].radius } ?: 0
+            items[i] = items[i].copy(kind = DecorKind.SNAKE)
         }
         // Soft grass patches: allowed anywhere on the grass, they are only shading.
         val patches = mutableListOf<GrassPatch>()

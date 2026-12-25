@@ -5,6 +5,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import com.zeronolidge.speechapp.logic.DecorItem
@@ -28,6 +29,12 @@ private val FlowerMiddle = Color(0xFFF0E6BE)
 private val WingTop = Color(0xFF968CE1)
 private val WingBottom = Color(0xFF786EC8)
 private val ButterflyBody = Color(0xFF50465A)
+// Titan Slither's titanoboa colours.
+private val SnakeGreen = Color(0xFF5DAE4B)
+private val SnakeDark = Color(0xFF3E8A33)
+private val SnakeBelly = Color(0xFFD8ECB0)
+private val SnakeSpot = Color(0xFFB4DE95)
+private val SnakeSmile = Color(0xFF2E5E28)
 
 /** Grass shading and decorations, drawn on the grass before the stones and every gameplay layer. */
 internal fun DrawScope.drawScenery(scenery: Scenery, cs: Float) {
@@ -91,6 +98,33 @@ private fun DrawScope.drawDecor(item: DecorItem, cs: Float) {
                 drawLine(PuffWhite, Offset(x, y - s * 0.35f), Offset(x + s * 0.6f * cos(t), y - s * 0.35f + s * 0.6f * sin(t)), s * 0.06f, StrokeCap.Round)
             }
             drawCircle(PuffMiddle, s * 0.12f, Offset(x, y - s * 0.35f))
+        }
+        DecorKind.SNAKE -> {
+            // A baby titanoboa from Titan Slither, curled up asleep in a tight loop: its own greens,
+            // light spots and belly colour, closed eyes, no tongue.
+            val w = r * 0.34f
+            drawCircle(Color(0x22000000), r * 0.92f, Offset(x, y + r * 0.08f))
+            drawCircle(Color.White, r * 0.95f, Offset(x, y))
+            drawCircle(SnakeGreen, r * 0.88f, Offset(x, y))
+            // Inner coil: the body spiralling in, with the tail tip tucked in the middle.
+            drawCircle(SnakeDark, r * 0.56f, Offset(x, y + r * 0.04f), style = Stroke(w * 0.9f))
+            drawCircle(SnakeGreen, r * 0.56f, Offset(x, y + r * 0.04f), style = Stroke(w * 0.62f))
+            drawCircle(SnakeGreen, r * 0.2f, Offset(x + r * 0.02f, y + r * 0.06f))
+            // Light spots along the outer coil.
+            for (k in 0 until 7) {
+                val t = (200f + k * 40f) * PI.toFloat() / 180f
+                drawOval(SnakeSpot, Offset(x + r * 0.7f * cos(t) - r * 0.1f, y + r * 0.7f * sin(t) - r * 0.06f), Size(r * 0.2f, r * 0.12f))
+            }
+            // Head resting on the coil at the front, with the pale belly patch.
+            val hc = Offset(x + r * 0.05f, y + r * 0.42f)
+            drawOval(Color.White, Offset(hc.x - r * 0.5f, hc.y - r * 0.34f), Size(r * 1.0f, r * 0.68f))
+            drawOval(SnakeGreen, Offset(hc.x - r * 0.46f, hc.y - r * 0.3f), Size(r * 0.92f, r * 0.6f))
+            drawOval(SnakeBelly, Offset(hc.x - r * 0.26f, hc.y + r * 0.04f), Size(r * 0.52f, r * 0.2f))
+            // Closed, sleeping eyes and a small smile.
+            for (dx in listOf(-0.16f, 0.16f)) {
+                drawArc(SnakeDark, 20f, 140f, false, Offset(hc.x + r * dx - r * 0.1f, hc.y - r * 0.2f), Size(r * 0.2f, r * 0.14f), style = Stroke(r * 0.05f, cap = StrokeCap.Round))
+            }
+            drawArc(SnakeSmile, 20f, 140f, false, Offset(hc.x - r * 0.1f, hc.y - r * 0.02f), Size(r * 0.2f, r * 0.14f), style = Stroke(r * 0.045f, cap = StrokeCap.Round))
         }
         DecorKind.BUTTERFLY -> {
             val s = r / 1.0f

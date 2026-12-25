@@ -57,3 +57,40 @@ class PathSceneryTest {
         }
     }
 }
+
+class PathScenerySnakeTest {
+    private fun boards(): List<Scenery> {
+        val out = mutableListOf<Scenery>()
+        for (rung in PathRung.entries) for (n in 0 until 6) out += PathScenery.forLadder(PathLadder.puzzle(rung, n))
+        for (b in RoryGames.pathBoards) out += PathScenery.forPath(b.level(), b.decoys)
+        return out
+    }
+
+    @Test
+    fun butterflyIsBackAndSnakeIsTheOnlyOtherAnimal() {
+        assertEquals(
+            setOf("CLOVER", "FLOWERS_BLUE", "FLOWERS_WHITE", "FLOWERS_PINK", "FERN", "DANDELION_PUFF", "BUTTERFLY", "SNAKE"),
+            DecorKind.entries.map { it.name }.toSet(),
+        )
+    }
+
+    @Test
+    fun atMostOneSleepingSnakeAndOnAboutOneBoardInThree() {
+        val all = boards()
+        for (sc in all) assertTrue(sc.items.count { it.kind == DecorKind.SNAKE } <= 1, "more than one snake on a board")
+        val withSnake = all.count { sc -> sc.items.any { it.kind == DecorKind.SNAKE } }
+        val share = withSnake.toFloat() / all.size
+        assertTrue(share in 0.15f..0.5f, "snake on $withSnake of ${all.size} boards")
+    }
+
+    @Test
+    fun snakeKeepsTheSamePlacementRules() {
+        for (rung in PathRung.entries) for (n in 0 until 6) {
+            val p = PathLadder.puzzle(rung, n)
+            for (it in PathScenery.forLadder(p).items.filter { it.kind == DecorKind.SNAKE }) {
+                val clear = PathScenery.clearance(it.x, it.y, p.rows, p.cols, p.stones, p.choices)
+                assertTrue(clear >= it.radius - 1e-3f, "$rung/$n snake clear=$clear r=${it.radius}")
+            }
+        }
+    }
+}
