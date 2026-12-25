@@ -1,0 +1,59 @@
+package com.zeronolidge.speechapp.logic
+
+import kotlin.math.hypot
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class PathSceneryTest {
+    private fun boards(): List<Triple<String, Scenery, Pair<LadderPuzzle?, RobotLevel?>>> = emptyList()
+
+    @Test
+    fun sceneryNeverOverlapsStonesOrItems() {
+        var checked = 0
+        for (rung in PathRung.entries) for (n in 0 until 4) {
+            val p = PathLadder.puzzle(rung, n)
+            val sc = PathScenery.forLadder(p)
+            for (it in sc.items) {
+                val clear = PathScenery.clearance(it.x, it.y, p.rows, p.cols, p.stones, p.choices)
+                assertTrue(clear >= it.radius - 1e-3f, "$rung/$n ${it.kind} at ${it.x},${it.y} r=${it.radius} clear=$clear")
+                assertTrue(it.radius <= PathScenery.MAX_RADIUS + 1e-4f)
+                checked++
+            }
+            for (i in sc.items.indices) for (j in i + 1 until sc.items.size) {
+                val a = sc.items[i]; val b = sc.items[j]
+                assertTrue(hypot(a.x - b.x, a.y - b.y) >= a.radius + b.radius, "$rung/$n items overlap")
+            }
+        }
+        for (b in RoryGames.pathBoards) {
+            val level = b.level()
+            val sc = PathScenery.forPath(level, emptySet())
+            val stones = (0 until level.rows).flatMap { r -> (0 until level.cols).map { c -> Cell(r, c) } }.filter { level.open(it) }.toSet()
+            for (it in sc.items) {
+                val clear = PathScenery.clearance(it.x, it.y, level.rows, level.cols, stones, emptyList())
+                assertTrue(clear >= it.radius - 1e-3f, "path ${it.kind} clear=$clear r=${it.radius}")
+                checked++
+            }
+        }
+        assertTrue(checked > 0)
+    }
+
+    @Test
+    fun sceneryIsStableForASeedAndVariesBetweenPuzzles() {
+        for (rung in PathRung.entries) {
+            val p = PathLadder.puzzle(rung, 0)
+            assertEquals(PathScenery.forLadder(p), PathScenery.forLadder(p))
+            assertEquals(PathScenery.forLadder(p), PathScenery.forLadder(p.copy()))
+        }
+        val layouts = PathRung.entries.flatMap { r -> (0 until 2).map { n -> PathScenery.forLadder(PathLadder.puzzle(r, n)).items.map { it.x to it.y } } }
+        assertTrue(layouts.toSet().size >= layouts.size - 2, "puzzles should get different scenery")
+    }
+
+    @Test
+    fun boardsGetFourToNineExtras() {
+        for (rung in PathRung.entries) for (n in 0 until 2) {
+            val count = PathScenery.forLadder(PathLadder.puzzle(rung, n)).items.size
+            assertTrue(count in 4..9, "$rung/$n has $count extras")
+        }
+    }
+}

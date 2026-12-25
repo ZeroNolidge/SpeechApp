@@ -49,6 +49,7 @@ import com.zeronolidge.speechapp.logic.LadderOutcome
 import com.zeronolidge.speechapp.logic.LadderProgress
 import com.zeronolidge.speechapp.logic.LadderPuzzle
 import com.zeronolidge.speechapp.logic.PathLadder
+import com.zeronolidge.speechapp.logic.PathScenery
 import com.zeronolidge.speechapp.logic.PathRung
 import com.zeronolidge.speechapp.logic.RoryGames
 import com.zeronolidge.speechapp.logic.StopWhy
@@ -376,11 +377,13 @@ private fun LadderBoard(
     pz: LadderPuzzle, cell: Dp, pos: Cell, prints: List<Pair<Cell, Cmd>>, sparkle: List<Cell>, question: Boolean,
     berryTaken: Boolean, keyTaken: Boolean, guess: Cell?, won: Boolean, onStone: (Cell) -> Unit,
 ) {
+    val scenery = remember(pz) { PathScenery.forLadder(pz) }
     Box(Modifier.size(cell * pz.cols, cell * pz.rows)) {
         Canvas(Modifier.fillMaxSize()) {
             val cs = size.width / pz.cols
             drawRoundRect(Color.White, Offset(-6f, -6f), Size(size.width + 12f, size.height + 12f), CornerRadius(cs * 0.22f))
             drawRoundRect(Color(0xFF8CCB5E), Offset.Zero, size, CornerRadius(cs * 0.18f))
+            drawScenery(scenery, cs)
             for (r in 0 until pz.rows) for (col in 0 until pz.cols) {
                 val here = Cell(r, col)
                 val ctr = Offset((col + 0.5f) * cs, (r + 0.5f) * cs)

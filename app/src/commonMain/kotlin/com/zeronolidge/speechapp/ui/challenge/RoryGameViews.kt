@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.zeronolidge.speechapp.logic.PathScenery
 import com.zeronolidge.speechapp.logic.Cell
 import com.zeronolidge.speechapp.logic.Challenge
 import com.zeronolidge.speechapp.logic.Cmd
@@ -518,6 +519,7 @@ private fun hash(r: Int, c: Int, k: Int = 0) = ((r * 73856093) xor (c * 19349663
 @Composable
 private fun PathBoardView(c: Challenge.Robot, cell: Dp, bumpAt: Cell?, won: Boolean, prints: List<Pair<Cell, Cmd>>, px: Float, py: Float, hop: Float) {
     val level = c.level
+    val scenery = remember(c) { PathScenery.forPath(level, c.pale) }
     Box(Modifier.size(cell * level.cols, cell * level.rows)) {
         Canvas(Modifier.fillMaxSize()) {
             val cs = size.width / level.cols
@@ -538,6 +540,7 @@ private fun PathBoardView(c: Challenge.Robot, cell: Dp, bumpAt: Cell?, won: Bool
                 }
             }
             }
+            drawScenery(scenery, cs)
             for (r in 0 until level.rows) for (col in 0 until level.cols) {
                 val here = Cell(r, col)
                 val ctr = Offset((col + 0.5f) * cs, (r + 0.5f) * cs)
@@ -549,19 +552,6 @@ private fun PathBoardView(c: Challenge.Robot, cell: Dp, bumpAt: Cell?, won: Bool
                     drawOval(if (pale) Color(0x66FFFFFF) else Color(0xFF9C8A72), tl + Offset(0f, cs * 0.03f), Size(w, hh))
                     drawOval(if (pale) Color(0xFFC9DDB4) else Color(0xFFD9C7AA), tl, Size(w, hh))
                     drawOval(if (pale) Color(0x33FFFFFF) else Color(0xFFE8DAC2), tl + Offset(w * 0.15f, hh * 0.12f), Size(w * 0.5f, hh * 0.35f))
-                } else if (hash(r, col, 9) % 3 == 0) {
-                    // A little clover bush or a flower where there is no stone.
-                    if (hash(r, col, 5) % 2 == 0) {
-                        drawCircle(Color(0xFF4E8F3A), cs * 0.1f, ctr + Offset(-cs * 0.08f, 0f))
-                        drawCircle(Color(0xFF4E8F3A), cs * 0.1f, ctr + Offset(cs * 0.08f, 0f))
-                        drawCircle(Color(0xFF5FA247), cs * 0.1f, ctr + Offset(0f, -cs * 0.09f))
-                    } else {
-                        for (k in 0 until 5) {
-                            val a = k * 2 * PI.toFloat() / 5
-                            drawCircle(Color(0xFFF7A1C4), cs * 0.05f, ctr + Offset(cos(a) * cs * 0.06f, sin(a) * cs * 0.06f))
-                        }
-                        drawCircle(Color(0xFFFFD54F), cs * 0.035f, ctr)
-                    }
                 }
                 if (here == bumpAt) drawCircle(Color(0xFFE84A7F), cs * 0.36f, ctr, style = Stroke(cs * 0.04f))
             }
