@@ -49,6 +49,8 @@ sealed interface Challenge {
         val pale: Set<Cell> = emptySet(),
         /** Rory's Car (test67): the buttons on offer (GO + right wheel early on). */
         val buttons: List<Cmd> = RoryGames.buttons(level),
+        /** t70: Rory's Path practice plays the logic ladder. */
+        val ladder: Boolean = false,
     ) : Challenge {
         override val subject get() = Subject.ROBOT
     }

@@ -195,6 +195,12 @@ private fun testStart(hash: String): Screen? {
                         }
                     }
                 }
+                // t70: "&rung=N" (1-8) opens that rung of Rory's Path ladder; "&rungsolved=N" plays
+                // as if N puzzles of it were done (the variant).
+                Regex("&rung=(\\d+)").find(hash)?.groupValues?.get(1)?.toIntOrNull()?.let { com.zeronolidge.speechapp.ui.challenge.PathLadderShot.rung = it }
+                Regex("&rungsolved=(\\d+)").find(hash)?.groupValues?.get(1)?.toIntOrNull()?.let { com.zeronolidge.speechapp.ui.challenge.PathLadderShot.solved = it }
+                Regex("&guess=(\\d)(\\d)").find(hash)?.let { com.zeronolidge.speechapp.ui.challenge.PathLadderShot.guess = com.zeronolidge.speechapp.logic.Cell(it.groupValues[1].toInt(), it.groupValues[2].toInt()) }
+                if (hash.contains("&played=1")) com.zeronolidge.speechapp.ui.challenge.PathLadderShot.played = true
                 Regex("&steps=(\\d+)").find(hash)?.groupValues?.get(1)?.toIntOrNull()?.let { com.zeronolidge.speechapp.ui.challenge.RoryGameShot.steps = it }
                 Screen.PracticeGame(PracticeKind.valueOf(v))
             }

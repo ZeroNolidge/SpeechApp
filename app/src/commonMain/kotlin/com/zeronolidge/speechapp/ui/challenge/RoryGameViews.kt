@@ -247,6 +247,11 @@ internal fun RoryGameView(c: Challenge.Robot, area: String, mapTick: Int, miss: 
         }
     }
 
+    if (c.ladder && !car) {
+        PathLadderView(area, miss, done)
+        return
+    }
+
     val enabled = !running && !won
     fun tap(cmd: Cmd) {
         hint = null
@@ -345,7 +350,7 @@ private fun GameButton(cmd: Cmd, size: Dp, glow: Boolean, enabled: Boolean, onCl
 }
 
 @Composable
-private fun UndoButton(size: Dp, enabled: Boolean, onClick: () -> Unit) {
+internal fun UndoButton(size: Dp, enabled: Boolean, onClick: () -> Unit) {
     // t70: at least 64 dp, so the tap target (the whole visible button) is big enough.
     val side = maxOf(size, 64.dp)
     PaperButton(Cream, Modifier.size(side), circle = true, enabled = enabled, onClick = onClick) {
@@ -409,7 +414,7 @@ private fun PlanStrip(program: List<Cmd>, runningStep: Int, car: Boolean, modifi
     }
 }
 
-private fun Modifier.androidxShadowCard(): Modifier = this.drawBehind {
+internal fun Modifier.androidxShadowCard(): Modifier = this.drawBehind {
     drawRoundRect(Color(0x22000000), Offset(0f, 6f), size, CornerRadius(28f))
     drawRoundRect(Color.White, Offset.Zero, size, CornerRadius(28f))
 }

@@ -369,7 +369,7 @@ fun PracticeGameScreen(kind: PracticeKind, nav: Nav) {
             PracticeKind.ROBOT_ARROWS -> {
                 val n = PracticeTest.solved ?: p.level("robot_easy")
                 val b = RoryGames.pathBoard(n, rnd)
-                Challenge.Robot(b.level(), "🍪", pale = b.decoys, buttons = RoryGames.pathButtons)
+                Challenge.Robot(b.level(), "🍪", pale = b.decoys, buttons = RoryGames.pathButtons, ladder = true)
             }
             PracticeKind.ROBOT_TURNS -> {
                 val n = PracticeTest.solved ?: p.level("robot_turn")
