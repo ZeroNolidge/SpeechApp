@@ -334,6 +334,7 @@ fun KidScreen(
     onBack: (() -> Unit)? = null,
     /** Optional extra control(s) in the top bar right next to the title chip (e.g. step stone button). */
     topExtra: (@Composable RowScope.() -> Unit)? = null,
+    hideTitleWhenTight: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     SpeakOnOpen(spoken)
@@ -349,12 +350,14 @@ fun KidScreen(
                 }
             } else {
                 BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    val tight = maxWidth < 130.dp
+                    val tight = maxWidth < 165.dp
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(if (tight) 4.dp else 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(if (tight) 6.dp else 10.dp),
                     ) {
-                        PaperChip(title, fontSize = (if (tight) 18 else 22).sp, maxLines = 1, horizontalPadding = if (tight) 6.dp else 12.dp)
+                        if (!(hideTitleWhenTight && tight)) {
+                            PaperChip(title, fontSize = (if (tight) 18 else 22).sp, maxLines = 1, horizontalPadding = if (tight) 6.dp else 12.dp)
+                        }
                         topExtra()
                     }
                 }

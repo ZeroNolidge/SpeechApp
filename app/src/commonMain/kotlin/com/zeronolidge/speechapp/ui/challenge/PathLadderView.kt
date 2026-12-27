@@ -298,7 +298,7 @@ internal fun PathLadderView(area: String, miss: () -> Unit, done: (revealed: Boo
 }
 
 @Composable
-private fun LadderCross(btn: Dp, enabled: Boolean, onTap: (Cmd) -> Unit) {
+internal fun LadderCross(btn: Dp, enabled: Boolean, onTap: (Cmd) -> Unit) {
     @Composable
     fun b(cmd: Cmd) {
         PaperButton(Cream, Modifier.size(btn), corner = 18.dp, enabled = enabled, onClick = { onTap(cmd) }) {
@@ -314,7 +314,7 @@ private fun LadderCross(btn: Dp, enabled: Boolean, onTap: (Cmd) -> Unit) {
 
 /** The plan strip: [slots] boxes; on the repeat rung, runs of one arrow share a box with an x2/x3 badge. */
 @Composable
-private fun LadderStrip(program: List<Cmd>, slotsIn: Int, repeat: Boolean, ringIndex: Int, tappable: Boolean, slotIn: Dp, tight: Boolean = false, oneRow: Boolean = false, fixShort: Boolean = false, onSlot: (Int) -> Unit) {
+internal fun LadderStrip(program: List<Cmd>, slotsIn: Int, repeat: Boolean, ringIndex: Int, tappable: Boolean, slotIn: Dp, tight: Boolean = false, oneRow: Boolean = false, fixShort: Boolean = false, onSlot: (Int) -> Unit) {
     // boxes: list of (first program index, cmd, count)
     // Fix it on a short landscape screen: show only as many boxes as the plan needs (at least 5),
     // in one row, so the 64 dp boxes stay tappable and the down arrow stays on screen.

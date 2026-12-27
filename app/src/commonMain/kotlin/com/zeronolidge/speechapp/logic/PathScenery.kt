@@ -47,6 +47,10 @@ object PathScenery {
     fun forLadder(p: LadderPuzzle): Scenery =
         place(p.rows, p.cols, p.stones, p.choices, seedOf(p.rows, p.cols, p.stones, p.choices, p.rung.ordinal + 1))
 
+    /** Flower Path boards: no decorative flowers (only clover, ferns, butterfly, grass patches and sleeping snake). */
+    fun forFlower(rows: Int, cols: Int, stones: Set<Cell>, salt: Int): Scenery =
+        place(rows, cols, stones, emptyList(), seedOf(rows, cols, stones, salt = 200 + salt), allowFlowers = false)
+
     fun forPath(level: RobotLevel, pale: Set<Cell>): Scenery {
         val stones = (0 until level.rows).flatMap { r -> (0 until level.cols).map { c -> Cell(r, c) } }.filter { level.open(it) }.toSet() + pale
         return place(level.rows, level.cols, stones, emptyList(), seedOf(level.rows, level.cols, stones, salt = 50))
@@ -115,7 +119,7 @@ object PathScenery {
         return true
     }
 
-    fun place(rows: Int, cols: Int, stones: Set<Cell>, rings: Collection<Cell>, seed: Int): Scenery {
+    fun place(rows: Int, cols: Int, stones: Set<Cell>, rings: Collection<Cell>, seed: Int, allowFlowers: Boolean = true): Scenery {
         val rnd = kotlin.random.Random(seed)
         data class Cand(val x: Float, val y: Float, val r: Float)
         val cands = mutableListOf<Cand>()
@@ -135,7 +139,8 @@ object PathScenery {
         val target = (4 + free / 220).coerceIn(4, 9)
         // Seeded order, favouring roomier spots a little.
         val order = cands.map { it to it.r + rnd.nextFloat() * 0.06f }.sortedByDescending { it.second }.map { it.first }
-        val kinds = DecorKind.entries.filter { it != DecorKind.SNAKE }.shuffled(rnd)
+        val flowerDecor = setOf(DecorKind.FLOWERS_BLUE, DecorKind.FLOWERS_WHITE, DecorKind.FLOWERS_PINK, DecorKind.DANDELION_PUFF)
+        val kinds = DecorKind.entries.filter { it != DecorKind.SNAKE && (allowFlowers || it !in flowerDecor) }.shuffled(rnd)
         val items = mutableListOf<DecorItem>()
         for (c in order) {
             if (items.size >= target) break

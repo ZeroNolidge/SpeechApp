@@ -101,6 +101,7 @@ enum class PracticeKind(val emoji: String, val label: String, val spoken: String
     ROBOT_TURNS("🚗", RoryGames.CAR_TITLE, "Rory's Car!", Color(0xFFA9B4F2)),
     // The logic ladder, its own game next to the original Rory's Path (which stays as it was before t70).
     PATH_STEPS("👣", "Rory's Path Steps", "Rory's Path Steps!", Color(0xFFF7C6A3)),
+    FLOWER_PATH("🌻", com.zeronolidge.speechapp.logic.FlowerPath.TITLE, com.zeronolidge.speechapp.logic.FlowerPath.SPOKEN_TITLE, Color(0xFFB5E6A2)),
     COINS("💰", "Market", "Let's pay with coins at the market!", Kid.numbers),
 }
 
@@ -146,7 +147,7 @@ fun PracticeMenu(nav: Nav) {
                             val i = r * cols + c
                             Box(Modifier.size(side).popIn(i, (i * 25).coerceAtMost(400)), contentAlignment = Alignment.Center) {
                                 val locked = t.kind == PracticeKind.ROBOT_TURNS && carLocked
-                                PracticeGridTile(t.emoji, t.label, t.color, t.framed, side, rory = t.kind?.takeIf { it == PracticeKind.ROBOT_ARROWS || it == PracticeKind.ROBOT_TURNS || it == PracticeKind.PATH_STEPS }, locked = locked) {
+                                PracticeGridTile(t.emoji, t.label, t.color, t.framed, side, rory = t.kind?.takeIf { it == PracticeKind.ROBOT_ARROWS || it == PracticeKind.ROBOT_TURNS || it == PracticeKind.PATH_STEPS || it == PracticeKind.FLOWER_PATH }, locked = locked) {
                                     if (locked) {
                                         app.speaker.say(RoryGames.LOCKED_LINE)
                                     } else {
@@ -176,6 +177,7 @@ private fun PracticeGridTile(emoji: String, label: String, color: Color, framed:
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 when {
                     rory == PracticeKind.PATH_STEPS -> StepsTilePicture(side * 0.56f)
+                    rory == PracticeKind.FLOWER_PATH -> com.zeronolidge.speechapp.ui.challenge.FlowerTilePicture(side * 0.56f)
                     rory != null -> RoryTilePicture(rory == PracticeKind.ROBOT_TURNS, side * 0.56f)
                     framed -> FramedPicture(side * 0.5f)
                     else -> EmojiPic(emoji, pic)
@@ -183,12 +185,21 @@ private fun PracticeGridTile(emoji: String, label: String, color: Color, framed:
                 if (locked) Box(Modifier.align(Alignment.TopEnd).size(side * 0.26f)) { Padlock() }
             }
             // "Rory's Path Steps" breaks after "Path", so "Steps" is never cut off by the two-line limit.
-            val steps = rory == PracticeKind.PATH_STEPS
-            val shown = if (steps) "Rory's\nPath Steps" else label
+            val steps = rory == PracticeKind.PATH_STEPS || rory == PracticeKind.FLOWER_PATH
+            val shown = when (rory) {
+                PracticeKind.PATH_STEPS -> "Rory's\nPath Steps"
+                PracticeKind.FLOWER_PATH -> "Rory's\nFlower Path"
+                else -> label
+            }
+            val fitSample = when (rory) {
+                PracticeKind.PATH_STEPS -> "Path Steps"
+                PracticeKind.FLOWER_PATH -> "Flower Path"
+                else -> label
+            }
             Text(
                 shown,
-                // Smaller type on the Steps tile so "Path Steps" fits on one line of a small tile.
-                fontSize = fittingFontSize(if (steps) "Path Steps" else label, side - 12.dp, max = if (steps) (side.value * 0.12f).coerceIn(12f, 18f) else (side.value * 0.15f).coerceIn(13f, 20f)),
+                // Smaller type on the Steps / Flower tiles so the second line fits on one line of a small tile.
+                fontSize = fittingFontSize(fitSample, side - 12.dp, max = if (steps) (side.value * 0.12f).coerceIn(12f, 18f) else (side.value * 0.15f).coerceIn(13f, 20f)),
                 fontWeight = FontWeight.ExtraBold,
                 color = PaperStyle.ink,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -327,7 +338,7 @@ fun gamesFor(land: Land): List<PracticeKind> = when (land) {
     Land.LAGOON -> listOf(PracticeKind.BIG_SMALL, PracticeKind.SMALL_BIG, PracticeKind.FIRST_SOUND)
     Land.MARKET -> listOf(PracticeKind.COINS, PracticeKind.COUNT)
     Land.PEAKS -> listOf(PracticeKind.NEXT, PracticeKind.ODD)
-    Land.FACTORY -> listOf(PracticeKind.ROBOT_ARROWS, PracticeKind.PATH_STEPS, PracticeKind.ROBOT_TURNS)
+    Land.FACTORY -> listOf(PracticeKind.ROBOT_ARROWS, PracticeKind.PATH_STEPS, PracticeKind.FLOWER_PATH, PracticeKind.ROBOT_TURNS)
     Land.CAVES -> listOf(PracticeKind.SOUND_OUT, PracticeKind.WHICH_WORD)
     Land.CLOUDS -> PracticeKind.entries.toList()
 }
@@ -422,6 +433,10 @@ fun PracticeGameScreen(kind: PracticeKind, nav: Nav) {
                 val b = RoryGames.pathBoard(0, rnd)
                 Challenge.Robot(b.level(), "🍪", pale = b.decoys, buttons = RoryGames.pathButtons, ladder = true)
             }
+            PracticeKind.FLOWER_PATH -> {
+                val b = RoryGames.pathBoard(0, rnd)
+                Challenge.Robot(b.level(), "🌻", pale = b.decoys, buttons = RoryGames.pathButtons, flower = true)
+            }
             PracticeKind.ROBOT_TURNS -> {
                 val n = PracticeTest.solved ?: p.level("robot_turn")
                 Challenge.Robot(RoryGames.carBoard(n, rnd).level(), "🍪", buttons = RoryGames.carButtons(n))
@@ -429,19 +444,37 @@ fun PracticeGameScreen(kind: PracticeKind, nav: Nav) {
             PracticeKind.COINS -> Challenge.Coins(Coins.make(p.chapter, rnd))
         }
     }
-    var pickerOpen by remember { mutableStateOf(com.zeronolidge.speechapp.ui.challenge.PathLadderShot.picker) }
     val isSteps = kind == PracticeKind.PATH_STEPS
+    val isFlower = kind == PracticeKind.FLOWER_PATH
+    val hasPicker = isSteps || isFlower
+    var pickerOpen by remember {
+        mutableStateOf(
+            if (isFlower) com.zeronolidge.speechapp.ui.challenge.FlowerPathShot.picker
+            else com.zeronolidge.speechapp.ui.challenge.PathLadderShot.picker
+        )
+    }
+    val vaseFlowers = remember(roundNo) { androidx.compose.runtime.mutableStateListOf<com.zeronolidge.speechapp.logic.FlowerSpec>() }
+    val stepCount = if (isFlower) com.zeronolidge.speechapp.logic.FlowerRung.entries.size else com.zeronolidge.speechapp.logic.PathRung.entries.size
+    val stepPrefix = if (isFlower) "flower_rung" else "path_rung"
     val stepProg = remember(roundNo, pickerOpen) {
-        val shot = com.zeronolidge.speechapp.ui.challenge.PathLadderShot.rung
-        if (shot != null) com.zeronolidge.speechapp.logic.LadderProgress((shot - 1).coerceIn(0, 7), passedMask = (1 shl (shot - 1).coerceIn(0, 7)) - 1)
-        else com.zeronolidge.speechapp.ui.challenge.readLadderProgress(p, "path_rung", com.zeronolidge.speechapp.logic.PathRung.entries.lastIndex)
+        val shot = if (isFlower) com.zeronolidge.speechapp.ui.challenge.FlowerPathShot.rung else com.zeronolidge.speechapp.ui.challenge.PathLadderShot.rung
+        val maxR = stepCount - 1
+        if (shot != null) com.zeronolidge.speechapp.logic.LadderProgress((shot - 1).coerceIn(0, maxR), passedMask = (1 shl (shot - 1).coerceIn(0, maxR)) - 1)
+        else com.zeronolidge.speechapp.ui.challenge.readLadderProgress(p, stepPrefix, maxR)
     }
     Box(Modifier.fillMaxSize()) {
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.zeronolidge.speechapp.ui.challenge.LocalFlowerVaseAdd provides { spec -> vaseFlowers += spec }
+    ) {
     KidScreen(
         kind.emoji, nav.home, kind.spoken, onBack = nav.back,
-        topExtra = if (isSteps) {
+        hideTitleWhenTight = isFlower,
+        topExtra = if (hasPicker) {
             {
                 com.zeronolidge.speechapp.ui.challenge.StepPickerButton(stepProg.rung + 1) { pickerOpen = true }
+                if (isFlower) {
+                    com.zeronolidge.speechapp.ui.challenge.FlowerVase(vaseFlowers)
+                }
             }
         } else null,
     ) {
@@ -472,14 +505,16 @@ fun PracticeGameScreen(kind: PracticeKind, nav: Nav) {
             }
         } }
     }
-    if (isSteps && pickerOpen) {
+    }
+    if (hasPicker && pickerOpen) {
         com.zeronolidge.speechapp.ui.challenge.StepPickerSheet(
-            count = com.zeronolidge.speechapp.logic.PathRung.entries.size,
+            count = stepCount,
             currentRung = stepProg.rung,
             passedMask = stepProg.passedMask,
             onPick = { target ->
-                com.zeronolidge.speechapp.ui.challenge.PathLadderShot.rung = null
-                com.zeronolidge.speechapp.ui.challenge.writeLadderProgress(p, "path_rung", stepProg.pick(target))
+                if (isFlower) com.zeronolidge.speechapp.ui.challenge.FlowerPathShot.rung = null
+                else com.zeronolidge.speechapp.ui.challenge.PathLadderShot.rung = null
+                com.zeronolidge.speechapp.ui.challenge.writeLadderProgress(p, stepPrefix, stepProg.pick(target, maxRung = stepCount - 1))
                 pickerOpen = false
                 roundNo++
             },

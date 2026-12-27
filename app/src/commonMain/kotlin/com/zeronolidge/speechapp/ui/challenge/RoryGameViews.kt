@@ -249,6 +249,11 @@ internal fun RoryGameView(c: Challenge.Robot, area: String, mapTick: Int, miss: 
     }
 
     // The screenshot hook "&rung=N" still opens that ladder rung directly.
+    if ((c.flower || FlowerPathShot.rung != null) && !car) {
+        val addVase = LocalFlowerVaseAdd.current
+        FlowerPathView(area, miss, addVase, done)
+        return
+    }
     if ((c.ladder || PathLadderShot.rung != null) && !car) {
         PathLadderView(area, miss, done)
         return

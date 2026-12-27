@@ -51,6 +51,8 @@ sealed interface Challenge {
         val buttons: List<Cmd> = RoryGames.buttons(level),
         /** t70: Rory's Path practice plays the logic ladder. */
         val ladder: Boolean = false,
+        /** t71: Rory's Flower Path (7-rung flower ladder). */
+        val flower: Boolean = false,
     ) : Challenge {
         override val subject get() = Subject.ROBOT
     }
