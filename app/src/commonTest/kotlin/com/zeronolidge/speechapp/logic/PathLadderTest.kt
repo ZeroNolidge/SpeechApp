@@ -130,20 +130,68 @@ class PathLadderTest {
         var s = LadderProgress()
         s = s.solved(true).solved(true)
         assertEquals(0, s.rung)
+        assertTrue(s.passed(0))
         s = s.solved(true)
+        assertEquals(1, s.rung)
+        assertTrue(s.passed(0))
+        // Gentler drop-back: takes 3 misses in a row to drop a rung.
+        s = s.missed()
         assertEquals(1, s.rung)
         s = s.missed()
         assertEquals(1, s.rung)
         s = s.missed()
         assertEquals(0, s.rung)
-        s = s.missed().missed()
+        s = s.missed().missed().missed()
         assertEquals(0, s.rung, "never below the first rung")
         var top = LadderProgress(7)
         top = top.solved(true).solved(true).solved(true)
         assertEquals(7, top.rung, "never above the last rung")
-        // A long-way win is not easy: it doesn't move up.
-        var l = LadderProgress(1).solved(false).solved(false).solved(false)
+        // A long-way win is not easy: it doesn't move up, and preserves any in-progress easy streak.
+        var l = LadderProgress(1, easy = 2).solved(false)
         assertEquals(1, l.rung)
-        assertFalse(l.easy > 0)
+        assertEquals(2, l.easy)
+        assertTrue(l.passed(1))
+        // A single miss doesn't wipe an in-progress streak; a second miss steps it back by at most 1.
+        var m = LadderProgress(1, easy = 2).missed()
+        assertEquals(2, m.easy)
+        assertEquals(1, m.misses)
+        m = m.missed()
+        assertEquals(1, m.easy)
+        assertEquals(2, m.misses)
+        // Picking a rung jumps straight there, sets the floor so auto-drop never goes below it, and keeps passed checks.
+        var picked = s.pick(3)
+        assertEquals(3, picked.rung)
+        assertEquals(3, picked.floor)
+        assertTrue(picked.passed(0))
+        picked = picked.missed().missed().missed()
+        assertEquals(3, picked.rung, "never drops below the picked rung")
+    }
+
+    @Test
+    fun plainExploratoryGoIsNotARealMiss() {
+        val berry = puzzle(PathRung.BERRY, 0)
+        // Single-arrow exploratory tap on a 4-step puzzle is not a real miss.
+        val shortPlan = listOf(Cmd.RIGHT)
+        val shortOut = PathLadder.run(berry, shortPlan) as LadderOutcome.Stopped
+        assertFalse(PathLadder.isRealAttempt(berry, shortPlan, shortOut))
+        // Multi-step short attempt or hitting the cookie without berry IS a real attempt.
+        val twoSteps = listOf(Cmd.RIGHT, Cmd.DOWN)
+        val twoOut = PathLadder.run(berry, twoSteps) as LadderOutcome.Stopped
+        assertTrue(PathLadder.isRealAttempt(berry, twoSteps, twoOut))
+        val noBerry = listOf(Cmd.RIGHT, Cmd.RIGHT, Cmd.DOWN, Cmd.DOWN)
+        val noBerryOut = PathLadder.run(berry, noBerry) as LadderOutcome.Stopped
+        assertTrue(PathLadder.isRealAttempt(berry, noBerry, noBerryOut))
+        // Fix it: tapping Go without changing the prefilled broken plan is not a miss.
+        val fix = puzzle(PathRung.FIX, 0)
+        val unchanged = PathLadder.run(fix, fix.prefill) as LadderOutcome.Stopped
+        assertFalse(PathLadder.isRealAttempt(fix, fix.prefill, unchanged))
+    }
+
+    @Test
+    fun eachRungHasFourDistinctVariants() {
+        for (r in PathRung.entries) {
+            val boards = (0..3).map { puzzle(r, it) }.toSet()
+            assertEquals(4, boards.size, "$r should have 4 distinct boards, got ${boards.size}")
+        }
     }
 }

@@ -1,6 +1,7 @@
 package com.zeronolidge.speechapp.ui.challenge
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -66,7 +67,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** Test hook (#test=ROBOT_ARROWS&rung=N...): open one rung of the ladder for screenshots. */
-object PathLadderShot { var rung: Int? = null; var solved: Int? = null; var guess: Cell? = null; var played = false }
+object PathLadderShot { var rung: Int? = null; var solved: Int? = null; var guess: Cell? = null; var played = false; var picker = false }
 
 private val Cream = Color(0xFFFFF6E3)
 private val RoryTan = Color(0xFFFFCC80)
@@ -86,8 +87,8 @@ internal fun PathLadderView(area: String, miss: () -> Unit, done: (revealed: Boo
     val shot = PathLadderShot.rung
     var prog by remember {
         mutableStateOf(
-            if (shot != null) LadderProgress((shot - 1).coerceIn(0, 7))
-            else LadderProgress(p.level("path_rung").coerceIn(0, 7), p.level("path_rung_easy"), p.level("path_rung_miss")),
+            if (shot != null) LadderProgress((shot - 1).coerceIn(0, 7), passedMask = (1 shl (shot - 1).coerceIn(0, 7)) - 1)
+            else readLadderProgress(p, "path_rung", PathRung.entries.lastIndex),
         )
     }
     val rung = PathRung.entries[prog.rung]
@@ -108,20 +109,16 @@ internal fun PathLadderView(area: String, miss: () -> Unit, done: (revealed: Boo
     var tried by remember(puzzle) { mutableStateOf(false) }
     var finished by remember(puzzle) { mutableStateOf(false) }
 
-    fun save(np: LadderProgress) {
-        prog = np
-        if (shot == null) {
-            p.setLevel("path_rung", np.rung)
-            p.setLevel("path_rung_easy", np.easy)
-            p.setLevel("path_rung_miss", np.misses)
-        }
+    fun persist(np: LadderProgress) {
+        if (shot == null) writeLadderProgress(p, "path_rung", np)
     }
 
     fun finish(easy: Boolean, line: String?) {
         if (finished) return
         finished = true
         won = true
-        save(prog.solved(easy))
+        // Save next progress without swapping the current board mid-celebration; done() opens the next round.
+        persist(prog.solved(easy))
         if (shot == null) p.setLevel("path_rung_n${rung.ordinal}", visits + 1)
         scope.launch {
             if (line != null) { app.speaker.say(line); delay(1600) }
@@ -129,9 +126,13 @@ internal fun PathLadderView(area: String, miss: () -> Unit, done: (revealed: Boo
         }
     }
 
-    fun calmMiss() {
+    fun calmMiss(realAttempt: Boolean) {
+        if (!realAttempt) return
         tried = true
-        save(prog.missed())
+        val np = prog.missed()
+        persist(np)
+        // Update streak/miss counters without yanking the current board away mid-play.
+        prog = prog.copy(easy = np.easy, misses = np.misses)
     }
 
     fun go() {
@@ -190,7 +191,7 @@ internal fun PathLadderView(area: String, miss: () -> Unit, done: (revealed: Boo
                         val good = PathLadder.solve(puzzle.copy(prefill = emptyList()))
                         ringIndex = plan.indices.firstOrNull { i -> good == null || i >= good.size || good[i] != plan[i] } ?: puzzle.wrongIndex
                     }
-                    calmMiss()
+                    calmMiss(PathLadder.isRealAttempt(puzzle, plan, outcome))
 
                 }
             }
@@ -392,10 +393,7 @@ private fun LadderBoard(
                     val w = cs * 0.8f; val hh = cs * 0.62f
                     val tl = ctr - Offset(w / 2f, hh / 2f)
                     if (pale) {
-                        // Faded stones: flat light cream with a thin white edge, no tan rim, shadow or
-                        // highlight, so they stay clearly different from the solid stones.
-                        drawOval(Color(0xE6FFFFFF), tl - Offset(cs * 0.025f, cs * 0.025f), Size(w + cs * 0.05f, hh + cs * 0.05f))
-                        drawOval(Color(0xFFF5EFE3), tl, Size(w, hh))
+                        drawPaleStone(tl, w, hh, cs, r * 7 + col)
                     } else {
                         drawOval(Color.White, tl - Offset(cs * 0.035f, cs * 0.035f), Size(w + cs * 0.07f, hh + cs * 0.07f))
                         drawOval(Color(0xFF9C8A72), tl + Offset(0f, cs * 0.03f), Size(w, hh))
@@ -519,5 +517,185 @@ private fun UsedMark(cell: Dp) {
         val w = r * 0.2f
         drawLine(g, Offset(r * 0.5f, r * 1.02f), Offset(r * 0.86f, r * 1.38f), w, StrokeCap.Round)
         drawLine(g, Offset(r * 0.86f, r * 1.38f), Offset(r * 1.5f, r * 0.66f), w, StrokeCap.Round)
+    }
+}
+
+
+// ---------------------------------------------------------------- shared ladder helpers & step picker
+
+internal fun readLadderProgress(p: com.zeronolidge.speechapp.state.Progress, prefix: String, maxRung: Int): LadderProgress =
+    LadderProgress(
+        rung = p.level(prefix).coerceIn(0, maxRung),
+        easy = p.level("${prefix}_easy"),
+        misses = p.level("${prefix}_miss"),
+        floor = p.level("${prefix}_floor").coerceIn(0, maxRung),
+        passedMask = p.level("${prefix}_passed"),
+    )
+
+internal fun writeLadderProgress(p: com.zeronolidge.speechapp.state.Progress, prefix: String, np: LadderProgress) {
+    p.setLevel(prefix, np.rung)
+    p.setLevel("${prefix}_easy", np.easy)
+    p.setLevel("${prefix}_miss", np.misses)
+    p.setLevel("${prefix}_floor", np.floor)
+    p.setLevel("${prefix}_passed", np.passedMask)
+}
+
+/**
+ * Top-bar stone button showing the current step number (1-based), at least 64 dp.
+ * Tapping opens [StepPickerSheet].
+ */
+@Composable
+internal fun StepPickerButton(stepNumber: Int, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(64.dp)
+            .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val w = size.width * 0.90f
+            val h = size.height * 0.72f
+            val tl = Offset((size.width - w) / 2f, (size.height - h) / 2f)
+            // Soft drop shadow
+            drawOval(Color(0x33000000), tl + Offset(0f, size.height * 0.09f), Size(w, h))
+            // White edge
+            drawOval(Color.White, tl - Offset(3f, 3f), Size(w + 6f, h + 6f))
+            // Raised tan lower rim
+            drawOval(Color(0xFF9C8A72), tl + Offset(0f, 4f), Size(w, h))
+            // Stone top
+            drawOval(Color(0xFFD9C7AA), tl, Size(w, h))
+            // Highlight
+            drawOval(Color(0xFFE8DAC2), tl + Offset(w * 0.16f, h * 0.12f), Size(w * 0.48f, h * 0.32f))
+        }
+        Text(
+            "$stepNumber",
+            fontSize = 24.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = Color(0xFF3E352D),
+        )
+    }
+}
+
+/**
+ * Modal sheet with [count] numbered stones in a 4x2 grid (each >= 64 dp).
+ * Passed rungs are faded with a gray check (never green); the current rung is raised with a shadow.
+ * Every stone is tappable.
+ */
+@Composable
+internal fun StepPickerSheet(
+    count: Int,
+    currentRung: Int,
+    passedMask: Int,
+    onPick: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            .zIndex(20f)
+            .background(Color(0x772A2218))
+            .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
+        contentAlignment = Alignment.Center,
+    ) {
+        val short = maxHeight < 440.dp
+        val narrow = maxWidth < 420.dp
+        val stoneW = when {
+            short -> 72.dp
+            narrow -> 72.dp
+            else -> 92.dp
+        }
+        val stoneH = when {
+            short -> 64.dp
+            narrow -> 66.dp
+            else -> 76.dp
+        }
+        val gap = if (narrow || short) 10.dp else 16.dp
+        val pad = if (narrow || short) 16.dp else 24.dp
+        Box(
+            Modifier
+                .androidxShadowCard()
+                .clickable(remember { MutableInteractionSource() }, indication = null) {}
+                .padding(pad),
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(gap),
+            ) {
+                for (row in 0 until 2) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                        for (col in 0 until 4) {
+                            val idx = row * 4 + col
+                            if (idx >= count) {
+                                Spacer(Modifier.size(stoneW, stoneH))
+                                continue
+                            }
+                            val isCurrent = idx == currentRung
+                            val isPassed = (passedMask and (1 shl idx)) != 0
+                            Box(
+                                Modifier
+                                    .size(stoneW, stoneH)
+                                    .clickable(remember { MutableInteractionSource() }, indication = null) { onPick(idx) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Canvas(Modifier.fillMaxSize()) {
+                                    val w = size.width * 0.92f
+                                    val h = size.height * 0.80f
+                                    val tl = Offset((size.width - w) / 2f, (size.height - h) / 2f)
+                                    when {
+                                        isCurrent -> {
+                                            // Raised with drop shadow + bright white edge
+                                            drawOval(Color(0x40000000), tl + Offset(0f, size.height * 0.12f), Size(w, h))
+                                            drawOval(Color.White, tl - Offset(4f, 4f), Size(w + 8f, h + 8f))
+                                            drawOval(Color(0xFF9C8A72), tl + Offset(0f, 4.5f), Size(w, h))
+                                            drawOval(Color(0xFFD9C7AA), tl, Size(w, h))
+                                            drawOval(Color(0xFFE8DAC2), tl + Offset(w * 0.15f, h * 0.12f), Size(w * 0.50f, h * 0.34f))
+                                        }
+                                        isPassed -> {
+                                            // Faded stone, no shadow, soft border (gray check drawn below, never green)
+                                            drawOval(Color(0xFFD8D3C8), tl, Size(w, h))
+                                            drawOval(Color(0xFFEAE6DC), tl + Offset(2f, 2f), Size(w - 4f, h - 4f))
+                                        }
+                                        else -> {
+                                            // Unpassed stone: gentle stone without raised shadow
+                                            drawOval(Color(0xFFB5A48A), tl + Offset(0f, 2f), Size(w, h))
+                                            drawOval(Color(0xFFE3D5BE), tl, Size(w, h))
+                                            drawOval(Color(0xFFEDE2CE), tl + Offset(w * 0.16f, h * 0.14f), Size(w * 0.44f, h * 0.28f))
+                                        }
+                                    }
+                                }
+                                Text(
+                                    "${idx + 1}",
+                                    fontSize = if (short || narrow) 22.sp else 26.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (isPassed && !isCurrent) Color(0xFF8B867E) else Color(0xFF3E352D),
+                                )
+                                if (isPassed && !isCurrent) {
+                                    // Small gray check badge at top-right (never green)
+                                    Box(
+                                        Modifier
+                                            .align(Alignment.TopEnd)
+                                            .offset(x = (-2).dp, y = 2.dp)
+                                            .size(22.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Canvas(Modifier.fillMaxSize()) {
+                                            drawCircle(Color(0xFFE0DDD6))
+                                            drawCircle(Color(0xFF9E9A92), style = Stroke(size.width * 0.08f))
+                                            val w = size.width; val h = size.height
+                                            val ck = Path().apply {
+                                                moveTo(w * 0.27f, h * 0.52f)
+                                                lineTo(w * 0.44f, h * 0.70f)
+                                                lineTo(w * 0.74f, h * 0.32f)
+                                            }
+                                            drawPath(ck, Color(0xFF6E6A63), style = Stroke(w * 0.13f, cap = StrokeCap.Round))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }

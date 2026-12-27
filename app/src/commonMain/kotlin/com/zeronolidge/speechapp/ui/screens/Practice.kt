@@ -429,7 +429,22 @@ fun PracticeGameScreen(kind: PracticeKind, nav: Nav) {
             PracticeKind.COINS -> Challenge.Coins(Coins.make(p.chapter, rnd))
         }
     }
-    KidScreen(kind.emoji, nav.home, kind.spoken, onBack = nav.back) {
+    var pickerOpen by remember { mutableStateOf(com.zeronolidge.speechapp.ui.challenge.PathLadderShot.picker) }
+    val isSteps = kind == PracticeKind.PATH_STEPS
+    val stepProg = remember(roundNo, pickerOpen) {
+        val shot = com.zeronolidge.speechapp.ui.challenge.PathLadderShot.rung
+        if (shot != null) com.zeronolidge.speechapp.logic.LadderProgress((shot - 1).coerceIn(0, 7), passedMask = (1 shl (shot - 1).coerceIn(0, 7)) - 1)
+        else com.zeronolidge.speechapp.ui.challenge.readLadderProgress(p, "path_rung", com.zeronolidge.speechapp.logic.PathRung.entries.lastIndex)
+    }
+    Box(Modifier.fillMaxSize()) {
+    KidScreen(
+        kind.emoji, nav.home, kind.spoken, onBack = nav.back,
+        topExtra = if (isSteps) {
+            {
+                com.zeronolidge.speechapp.ui.challenge.StepPickerButton(stepProg.rung + 1) { pickerOpen = true }
+            }
+        } else null,
+    ) {
         // key: a new round always starts fresh, even if it happens to look like the last one.
         key(roundNo) { ChallengeView(challenge, Modifier.fillMaxSize(), sayTwice = reviewNow[0]?.sayTwice == true) { firstTry, revealed ->
             val missed = !firstTry || revealed
@@ -456,6 +471,21 @@ fun PracticeGameScreen(kind: PracticeKind, nav: Nav) {
                 else -> roundNo++
             }
         } }
+    }
+    if (isSteps && pickerOpen) {
+        com.zeronolidge.speechapp.ui.challenge.StepPickerSheet(
+            count = com.zeronolidge.speechapp.logic.PathRung.entries.size,
+            currentRung = stepProg.rung,
+            passedMask = stepProg.passedMask,
+            onPick = { target ->
+                com.zeronolidge.speechapp.ui.challenge.PathLadderShot.rung = null
+                com.zeronolidge.speechapp.ui.challenge.writeLadderProgress(p, "path_rung", stepProg.pick(target))
+                pickerOpen = false
+                roundNo++
+            },
+            onDismiss = { pickerOpen = false },
+        )
+    }
     }
 }
 

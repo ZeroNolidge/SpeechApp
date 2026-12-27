@@ -163,32 +163,54 @@ object PathLadder {
     private fun c(r: Int, col: Int) = Cell(r, col)
     private fun all(rows: Int, cols: Int) = (0 until rows).flatMap { r -> (0 until cols).map { c(r, it) } }.toSet()
 
-    /** The puzzle for [rung]; [n] picks a variant so later visits aren't identical. */
+    /** The puzzle for [rung]; [n] picks one of 4 distinct variants so boards vary instead of alternating two. */
     fun puzzle(rung: PathRung, n: Int = 0): LadderPuzzle {
-        val v = ((n % 2) + 2) % 2
+        val v = ((n % 4) + 4) % 4
         return when (rung) {
-            PathRung.BERRY -> if (v == 0) LadderPuzzle(
-                rung, 3, 3, c(0, 0), c(2, 2), all(3, 3), berry = c(1, 1),
-            ) else LadderPuzzle(
-                rung, 3, 4, c(2, 0), c(0, 3), all(3, 4), berry = c(1, 2),
-            )
-            PathRung.TWO_WAYS -> if (v == 0) LadderPuzzle(
-                rung, 3, 4, c(0, 0), c(0, 3),
-                stones = setOf(c(0, 0), c(0, 1), c(0, 2), c(0, 3), c(1, 0), c(1, 3), c(2, 0), c(2, 1), c(2, 2), c(2, 3)),
-                pale = setOf(c(1, 0), c(1, 3), c(2, 0), c(2, 1), c(2, 2), c(2, 3)),
-            ) else LadderPuzzle(
-                rung, 3, 3, c(0, 0), c(0, 2),
-                stones = all(3, 3),
-                pale = setOf(c(1, 0), c(1, 1), c(1, 2), c(2, 0), c(2, 1), c(2, 2)),
-            )
+            PathRung.BERRY -> when (v) {
+                0 -> LadderPuzzle(rung, 3, 3, c(0, 0), c(2, 2), all(3, 3), berry = c(1, 1))
+                1 -> LadderPuzzle(rung, 3, 4, c(2, 0), c(0, 3), all(3, 4), berry = c(1, 2))
+                2 -> LadderPuzzle(rung, 3, 3, c(2, 0), c(0, 2), all(3, 3), berry = c(0, 1))
+                else -> LadderPuzzle(rung, 3, 4, c(0, 0), c(2, 3), all(3, 4), berry = c(2, 1))
+            }
+            PathRung.TWO_WAYS -> when (v) {
+                0 -> LadderPuzzle(
+                    rung, 3, 4, c(0, 0), c(0, 3),
+                    stones = setOf(c(0, 0), c(0, 1), c(0, 2), c(0, 3), c(1, 0), c(1, 3), c(2, 0), c(2, 1), c(2, 2), c(2, 3)),
+                    pale = setOf(c(1, 0), c(1, 3), c(2, 0), c(2, 1), c(2, 2), c(2, 3)),
+                )
+                1 -> LadderPuzzle(
+                    rung, 3, 3, c(0, 0), c(0, 2),
+                    stones = all(3, 3),
+                    pale = setOf(c(1, 0), c(1, 1), c(1, 2), c(2, 0), c(2, 1), c(2, 2)),
+                )
+                2 -> LadderPuzzle(
+                    rung, 3, 4, c(2, 0), c(2, 3),
+                    stones = setOf(c(0, 0), c(0, 1), c(0, 2), c(0, 3), c(1, 0), c(1, 3), c(2, 0), c(2, 1), c(2, 2), c(2, 3)),
+                    pale = setOf(c(0, 0), c(0, 1), c(0, 2), c(0, 3), c(1, 0), c(1, 3)),
+                )
+                else -> LadderPuzzle(
+                    rung, 3, 4, c(0, 0), c(1, 3),
+                    stones = setOf(c(0, 0), c(0, 1), c(0, 2), c(0, 3), c(1, 3), c(1, 0), c(2, 0), c(2, 1), c(2, 2), c(2, 3)),
+                    pale = setOf(c(1, 0), c(2, 0), c(2, 1), c(2, 2), c(2, 3)),
+                )
+            }
             PathRung.FIX -> {
-                val base = LadderPuzzle(rung, 3, 3, c(0, 0), c(2, 2), all(3, 3))
+                val base = when (v) {
+                    0 -> LadderPuzzle(rung, 3, 3, c(0, 0), c(2, 2), all(3, 3))
+                    1 -> LadderPuzzle(rung, 3, 3, c(0, 0), c(2, 2), all(3, 3))
+                    2 -> LadderPuzzle(rung, 3, 4, c(2, 0), c(0, 3), all(3, 4))
+                    else -> LadderPuzzle(rung, 3, 4, c(0, 0), c(2, 3), all(3, 4))
+                }
                 val good = solve(base)!!
-                // One wrong arrow near the end: swap it for a turn that ends beside the cookie.
-                val idx = if (v == 0) good.size - 1 else 1
+                val idx = when (v) {
+                    0 -> good.size - 1
+                    1 -> 1
+                    2 -> good.size - 2
+                    else -> 0
+                }.coerceIn(0, good.lastIndex)
                 fun endOfPlan(plan: List<Cmd>) = run(base, plan).let { o -> when (o) { is LadderOutcome.Won -> o.path.last(); is LadderOutcome.Stopped -> o.path.last() } }
                 fun beside(e: Cell) = e != base.goal && kotlin.math.abs(e.row - base.goal.row) + kotlin.math.abs(e.col - base.goal.col) == 1
-                // Prefer a wrong arrow that leaves Rory right beside the cookie.
                 val wrong = arrows.firstOrNull { w -> w != good[idx] && beside(endOfPlan(good.toMutableList().also { it[idx] = w })) }
                     ?: arrows.first { w ->
                         w != good[idx] && run(base, good.toMutableList().also { it[idx] = w }).let { o ->
@@ -197,42 +219,78 @@ object PathLadder {
                     }
                 base.copy(prefill = good.toMutableList().also { it[idx] = wrong }, wrongIndex = idx)
             }
-            PathRung.PLAN_GO -> if (v == 0) LadderPuzzle(
-                rung, 3, 3, c(0, 0), c(2, 2), setOf(c(0, 0), c(0, 1), c(1, 1), c(2, 1), c(2, 2)),
-            ) else LadderPuzzle(
-                rung, 3, 3, c(2, 0), c(0, 2), all(3, 3),
-            )
+            PathRung.PLAN_GO -> when (v) {
+                0 -> LadderPuzzle(rung, 3, 3, c(0, 0), c(2, 2), setOf(c(0, 0), c(0, 1), c(1, 1), c(2, 1), c(2, 2)))
+                1 -> LadderPuzzle(rung, 3, 3, c(2, 0), c(0, 2), all(3, 3))
+                2 -> LadderPuzzle(rung, 3, 4, c(0, 0), c(2, 3), setOf(c(0, 0), c(1, 0), c(1, 1), c(1, 2), c(2, 2), c(2, 3)))
+                else -> LadderPuzzle(rung, 3, 4, c(2, 0), c(0, 3), setOf(c(2, 0), c(2, 1), c(1, 1), c(0, 1), c(0, 2), c(0, 3)))
+            }
             PathRung.BOXES -> {
-                val b = if (v == 0) LadderPuzzle(
-                    rung, 3, 4, c(0, 0), c(1, 3),
-                    stones = setOf(c(0, 0), c(0, 1), c(0, 2), c(1, 2), c(1, 3), c(1, 0), c(2, 0), c(2, 1), c(2, 2), c(2, 3), c(2, 3)),
-                    pale = setOf(c(1, 0), c(2, 0), c(2, 1), c(2, 2), c(2, 3)),
-                ) else LadderPuzzle(
-                    rung, 3, 4, c(0, 0), c(0, 3),
-                    stones = setOf(c(0, 0), c(0, 1), c(0, 2), c(0, 3), c(1, 0), c(1, 3), c(2, 0), c(2, 1), c(2, 2), c(2, 3)),
-                    pale = setOf(c(1, 0), c(1, 3), c(2, 0), c(2, 1), c(2, 2), c(2, 3)),
-                )
-                // Grow slowly: later visits get one spare box.
+                val b = when (v) {
+                    0 -> LadderPuzzle(
+                        rung, 3, 4, c(0, 0), c(1, 3),
+                        stones = setOf(c(0, 0), c(0, 1), c(0, 2), c(1, 2), c(1, 3), c(1, 0), c(2, 0), c(2, 1), c(2, 2), c(2, 3)),
+                        pale = setOf(c(1, 0), c(2, 0), c(2, 1), c(2, 2), c(2, 3)),
+                    )
+                    1 -> LadderPuzzle(
+                        rung, 3, 4, c(0, 0), c(0, 3),
+                        stones = setOf(c(0, 0), c(0, 1), c(0, 2), c(0, 3), c(1, 0), c(1, 3), c(2, 0), c(2, 1), c(2, 2), c(2, 3)),
+                        pale = setOf(c(1, 0), c(1, 3), c(2, 0), c(2, 1), c(2, 2), c(2, 3)),
+                    )
+                    2 -> LadderPuzzle(
+                        rung, 3, 4, c(2, 0), c(2, 3),
+                        stones = setOf(c(0, 0), c(0, 1), c(0, 2), c(0, 3), c(1, 0), c(1, 3), c(2, 0), c(2, 1), c(2, 2), c(2, 3)),
+                        pale = setOf(c(0, 0), c(0, 1), c(0, 2), c(0, 3), c(1, 0), c(1, 3)),
+                    )
+                    else -> LadderPuzzle(
+                        rung, 3, 3, c(0, 0), c(0, 2),
+                        stones = all(3, 3),
+                        pale = setOf(c(1, 0), c(1, 1), c(1, 2), c(2, 0), c(2, 1), c(2, 2)),
+                    )
+                }
                 b.copy(boxes = solve(b)!!.size + if (n >= 2) 1 else 0)
             }
-            PathRung.KEY_GATE -> if (v == 0) LadderPuzzle(
-                rung, 2, 4, c(0, 0), c(0, 3), all(2, 4) - c(1, 0) - c(1, 3), key = c(1, 1), gate = c(0, 2),
-            ).let { it.copy(stones = it.stones + c(1, 2) + c(1, 3)) } else LadderPuzzle(
-                rung, 3, 4, c(0, 0), c(0, 3), all(3, 4), key = c(2, 1), gate = c(0, 2),
-            )
+            PathRung.KEY_GATE -> when (v) {
+                0 -> LadderPuzzle(rung, 2, 4, c(0, 0), c(0, 3), all(2, 4) - c(1, 0) - c(1, 3), key = c(1, 1), gate = c(0, 2))
+                    .let { it.copy(stones = it.stones + c(1, 2) + c(1, 3)) }
+                1 -> LadderPuzzle(rung, 3, 4, c(0, 0), c(0, 3), all(3, 4), key = c(2, 1), gate = c(0, 2))
+                2 -> LadderPuzzle(rung, 3, 4, c(2, 0), c(2, 3), all(3, 4), key = c(0, 1), gate = c(2, 2))
+                else -> LadderPuzzle(rung, 3, 4, c(0, 0), c(2, 3), all(3, 4), key = c(2, 0), gate = c(1, 3))
+            }
             PathRung.LAND -> {
-                val b = if (v == 0) LadderPuzzle(rung, 3, 3, c(0, 0), c(2, 1), all(3, 3), prefill = listOf(Cmd.RIGHT, Cmd.DOWN, Cmd.DOWN))
-                else LadderPuzzle(rung, 3, 4, c(2, 0), c(1, 3), all(3, 4), prefill = listOf(Cmd.RIGHT, Cmd.RIGHT, Cmd.UP))
+                val b = when (v) {
+                    0 -> LadderPuzzle(rung, 3, 3, c(0, 0), c(2, 1), all(3, 3), prefill = listOf(Cmd.RIGHT, Cmd.DOWN, Cmd.DOWN))
+                    1 -> LadderPuzzle(rung, 3, 4, c(2, 0), c(1, 3), all(3, 4), prefill = listOf(Cmd.RIGHT, Cmd.RIGHT, Cmd.UP))
+                    2 -> LadderPuzzle(rung, 3, 3, c(2, 2), c(0, 1), all(3, 3), prefill = listOf(Cmd.UP, Cmd.LEFT, Cmd.UP))
+                    else -> LadderPuzzle(rung, 3, 4, c(0, 0), c(1, 2), all(3, 4), prefill = listOf(Cmd.DOWN, Cmd.RIGHT, Cmd.RIGHT))
+                }
                 val end = endOf(b, b.prefill)
                 val others = b.stones.filter { it != end && it != b.start }.sortedBy { distance(b, end, it) ?: 99 }.take(2)
                 b.copy(choices = (listOf(end) + others).sortedWith(compareBy({ it.row }, { it.col })))
             }
-            PathRung.REPEAT -> if (v == 0) LadderPuzzle(
-                rung, 3, 4, c(0, 0), c(1, 3), setOf(c(0, 0), c(0, 1), c(0, 2), c(0, 3), c(1, 3)),
-            ) else LadderPuzzle(
-                rung, 3, 4, c(2, 0), c(0, 2), setOf(c(2, 0), c(2, 1), c(2, 2), c(1, 2), c(0, 2)),
-            )
+            PathRung.REPEAT -> when (v) {
+                0 -> LadderPuzzle(rung, 3, 4, c(0, 0), c(1, 3), setOf(c(0, 0), c(0, 1), c(0, 2), c(0, 3), c(1, 3)))
+                1 -> LadderPuzzle(rung, 3, 4, c(2, 0), c(0, 2), setOf(c(2, 0), c(2, 1), c(2, 2), c(1, 2), c(0, 2)))
+                2 -> LadderPuzzle(rung, 3, 4, c(0, 0), c(2, 2), setOf(c(0, 0), c(1, 0), c(2, 0), c(2, 1), c(2, 2)))
+                else -> LadderPuzzle(rung, 3, 4, c(2, 3), c(0, 0), setOf(c(2, 3), c(2, 2), c(2, 1), c(2, 0), c(1, 0), c(0, 0)))
+            }
         }
+    }
+
+    /**
+     * Plain exploratory Go taps shouldn't count as a miss unless it was a real attempt:
+     * - Fix it: tapping Go without changing Rory's broken plan is just watching what goes wrong.
+     * - Short 1-arrow test on a 3+ step puzzle isn't a real attempt either.
+     */
+    fun isRealAttempt(p: LadderPuzzle, plan: List<Cmd>, outcome: LadderOutcome.Stopped): Boolean {
+        if (plan.isEmpty()) return false
+        if (p.rung == PathRung.FIX && plan == p.prefill) return false
+        if (p.rung == PathRung.LAND) return outcome.why == StopWhy.WRONG_LANDING
+        if (outcome.why == StopWhy.SHORT) {
+            val best = solve(p)?.size ?: 0
+            if (plan.size < 2 && best >= 3) return false
+        }
+        return true
     }
 
     fun endOf(p: LadderPuzzle, plan: List<Cmd>): Cell {
@@ -295,18 +353,43 @@ object PathLadder {
     }
 }
 
-/** Adaptive ladder: up a rung after 3 easy solves in a row, quietly back after 2 misses in a row. */
-data class LadderProgress(val rung: Int = 0, val easy: Int = 0, val misses: Int = 0) {
-    fun solved(wasEasy: Boolean): LadderProgress {
-        if (!wasEasy) return copy(easy = 0, misses = 0)
+/**
+ * Adaptive ladder with gentler pacing:
+ * - Up a rung after 3 easy solves in a row.
+ * - A non-easy win (e.g. exploring the long path on Two Ways) still marks the rung passed and clears
+ *   misses without wiping an in-progress streak.
+ * - Drop back only after 3 real misses in a row, and never below [floor] (the rung the child picked).
+ * - A single miss preserves an in-progress level-up streak; a second miss steps it back by at most 1.
+ */
+data class LadderProgress(
+    val rung: Int = 0,
+    val easy: Int = 0,
+    val misses: Int = 0,
+    val floor: Int = 0,
+    val passedMask: Int = 0,
+) {
+    fun passed(r: Int): Boolean = (passedMask and (1 shl r)) != 0
+
+    fun solved(wasEasy: Boolean, maxRung: Int = PathRung.entries.lastIndex): LadderProgress {
+        val mask = passedMask or (1 shl rung)
+        if (!wasEasy) return copy(misses = 0, passedMask = mask)
         val e = easy + 1
-        return if (e >= 3 && rung < PathRung.entries.size - 1) LadderProgress(rung + 1, 0, 0)
-        else copy(easy = if (e >= 3) 0 else e, misses = 0)
+        return if (e >= 3 && rung < maxRung) LadderProgress(rung + 1, 0, 0, floor, mask)
+        else copy(easy = if (e >= 3) 0 else e, misses = 0, passedMask = mask)
     }
 
     fun missed(): LadderProgress {
         val m = misses + 1
-        return if (m >= 2 && rung > 0) LadderProgress(rung - 1, 0, 0)
-        else copy(misses = if (m >= 2) 0 else m, easy = 0)
+        return when {
+            m >= 3 && rung > floor -> LadderProgress(rung - 1, 0, 0, floor, passedMask)
+            m >= 3 -> copy(misses = 0, easy = 0)
+            m == 2 -> copy(misses = 2, easy = (easy - 1).coerceAtLeast(0))
+            else -> copy(misses = 1)
+        }
+    }
+
+    fun pick(target: Int, maxRung: Int = PathRung.entries.lastIndex): LadderProgress {
+        val r = target.coerceIn(0, maxRung)
+        return LadderProgress(rung = r, easy = 0, misses = 0, floor = r, passedMask = passedMask)
     }
 }

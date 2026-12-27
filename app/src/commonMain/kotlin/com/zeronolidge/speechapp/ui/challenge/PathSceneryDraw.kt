@@ -179,3 +179,34 @@ private fun DrawScope.drawDecor(item: DecorItem, cs: Float) {
         }
     }
 }
+
+
+/**
+ * B85 faded / alternative stone: sunken beige stone at 85% opacity with a soft rim, highlight,
+ * no drop shadow, no white edge, and small grass blades overlapping the bottom edge.
+ */
+internal fun DrawScope.drawPaleStone(tl: Offset, w: Float, hh: Float, cs: Float, seed: Int) {
+    val ctr = tl + Offset(w / 2f, hh / 2f)
+    val a = 0.85f
+    drawOval(Color(0xFF8E8168).copy(alpha = 0.55f * a), tl, Size(w, hh), style = Stroke(cs * 0.018f))
+    drawOval(Color(0xFFD2C0A2).copy(alpha = a), tl, Size(w, hh))
+    drawOval(Color(0xFFE2D4BA).copy(alpha = a), tl + Offset(w * 0.15f, hh * 0.12f), Size(w * 0.5f, hh * 0.35f))
+    fun blade(bx: Float, by: Float, lean: Float, len: Float, col: Color) {
+        val tip = Offset(bx + lean * len, by - len)
+        val path = androidx.compose.ui.graphics.Path().apply {
+            moveTo(bx, by)
+            quadraticTo(bx + lean * len * 0.2f, by - len * 0.6f, tip.x, tip.y)
+        }
+        drawPath(path, col, style = Stroke(cs * 0.022f, cap = StrokeCap.Round))
+    }
+    val base = tl.y + hh
+    val spots = listOf(-0.30f to 0.00f, -0.18f to 0.03f, -0.05f to 0.01f, 0.08f to 0.035f, 0.22f to 0.005f, 0.33f to 0.02f)
+    spots.forEachIndexed { i, (fx, fy) ->
+        val bx = ctr.x + fx * w
+        val by = base + fy * hh + cs * 0.01f
+        val lean = if ((i + seed) % 2 == 0) -0.35f else 0.35f
+        val len = cs * (0.09f + 0.025f * ((i + seed) % 3))
+        blade(bx + cs * 0.006f, by + cs * 0.006f, lean, len, Color(0xFF4F8532))
+        blade(bx, by, lean, len, Color(0xFF6FA646))
+    }
+}

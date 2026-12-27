@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -331,6 +332,8 @@ fun KidScreen(
     spoken: String,
     /** Set where back goes somewhere other than the map (e.g. from a game back to the games). */
     onBack: (() -> Unit)? = null,
+    /** Optional extra control(s) in the top bar right next to the title chip (e.g. step stone button). */
+    topExtra: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     SpeakOnOpen(spoken)
@@ -339,9 +342,22 @@ fun KidScreen(
         onBack = onBack,
         // t69: the title shrinks to fit between the corner buttons (a phone cut "Practice" short).
         top = {
-            BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                val fit = ((maxWidth.value - 30f) / (title.length.coerceAtLeast(4) * 0.62f)).coerceIn(14f, 26f)
-                PaperChip(title, fontSize = fit.sp, maxLines = 1)
+            if (topExtra == null) {
+                BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    val fit = ((maxWidth.value - 30f) / (title.length.coerceAtLeast(4) * 0.62f)).coerceIn(14f, 26f)
+                    PaperChip(title, fontSize = fit.sp, maxLines = 1)
+                }
+            } else {
+                BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    val tight = maxWidth < 130.dp
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(if (tight) 4.dp else 10.dp),
+                    ) {
+                        PaperChip(title, fontSize = (if (tight) 18 else 22).sp, maxLines = 1, horizontalPadding = if (tight) 6.dp else 12.dp)
+                        topExtra()
+                    }
+                }
             }
         },
         content = content,

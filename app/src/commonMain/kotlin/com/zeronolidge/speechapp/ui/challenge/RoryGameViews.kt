@@ -570,10 +570,7 @@ private fun PathBoardView(c: Challenge.Robot, cell: Dp, bumpAt: Cell?, won: Bool
                     val w = cs * 0.8f; val hh = cs * 0.62f
                     val tl = ctr - Offset(w / 2f, hh / 2f)
                     if (pale) {
-                        // Faded stones: flat light cream with a thin white edge, no tan rim, shadow or
-                        // highlight, so they stay clearly different from the solid stones.
-                        drawOval(Color(0xE6FFFFFF), tl - Offset(cs * 0.025f, cs * 0.025f), Size(w + cs * 0.05f, hh + cs * 0.05f))
-                        drawOval(Color(0xFFF5EFE3), tl, Size(w, hh))
+                        drawPaleStone(tl, w, hh, cs, r * 7 + col)
                     } else {
                         drawOval(Color.White, tl - Offset(cs * 0.035f, cs * 0.035f), Size(w + cs * 0.07f, hh + cs * 0.07f))
                         drawOval(Color(0xFF9C8A72), tl + Offset(0f, cs * 0.03f), Size(w, hh))
