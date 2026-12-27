@@ -47,9 +47,9 @@ object PathScenery {
     fun forLadder(p: LadderPuzzle): Scenery =
         place(p.rows, p.cols, p.stones, p.choices, seedOf(p.rows, p.cols, p.stones, p.choices, p.rung.ordinal + 1))
 
-    /** Flower Path boards: no decorative flowers (only clover, ferns, butterfly, grass patches and sleeping snake). */
+    /** Flower Path boards: no decorative flowers, no snake (word card), at most 1 butterfly (clover, ferns, grass patches + <=1 butterfly). */
     fun forFlower(rows: Int, cols: Int, stones: Set<Cell>, salt: Int): Scenery =
-        place(rows, cols, stones, emptyList(), seedOf(rows, cols, stones, salt = 200 + salt), allowFlowers = false)
+        place(rows, cols, stones, emptyList(), seedOf(rows, cols, stones, salt = 200 + salt), allowFlowers = false, allowSnake = false, maxButterflies = 1)
 
     fun forPath(level: RobotLevel, pale: Set<Cell>): Scenery {
         val stones = (0 until level.rows).flatMap { r -> (0 until level.cols).map { c -> Cell(r, c) } }.filter { level.open(it) }.toSet() + pale
@@ -119,7 +119,7 @@ object PathScenery {
         return true
     }
 
-    fun place(rows: Int, cols: Int, stones: Set<Cell>, rings: Collection<Cell>, seed: Int, allowFlowers: Boolean = true): Scenery {
+    fun place(rows: Int, cols: Int, stones: Set<Cell>, rings: Collection<Cell>, seed: Int, allowFlowers: Boolean = true, allowSnake: Boolean = true, maxButterflies: Int = Int.MAX_VALUE): Scenery {
         val rnd = kotlin.random.Random(seed)
         data class Cand(val x: Float, val y: Float, val r: Float)
         val cands = mutableListOf<Cand>()
@@ -141,15 +141,22 @@ object PathScenery {
         val order = cands.map { it to it.r + rnd.nextFloat() * 0.06f }.sortedByDescending { it.second }.map { it.first }
         val flowerDecor = setOf(DecorKind.FLOWERS_BLUE, DecorKind.FLOWERS_WHITE, DecorKind.FLOWERS_PINK, DecorKind.DANDELION_PUFF)
         val kinds = DecorKind.entries.filter { it != DecorKind.SNAKE && (allowFlowers || it !in flowerDecor) }.shuffled(rnd)
+        val nonButterflyKinds = kinds.filter { it != DecorKind.BUTTERFLY }.ifEmpty { kinds }
+        var butterflies = 0
         val items = mutableListOf<DecorItem>()
         for (c in order) {
             if (items.size >= target) break
             if (items.any { hypot(it.x - c.x, it.y - c.y) < it.radius + c.r + 0.08f }) continue
-            items += DecorItem(kinds[items.size % kinds.size], c.x, c.y, c.r, rnd.nextInt(3))
+            var kind = kinds[items.size % kinds.size]
+            if (kind == DecorKind.BUTTERFLY && butterflies >= maxButterflies) {
+                kind = nonButterflyKinds[items.size % nonButterflyKinds.size]
+            }
+            if (kind == DecorKind.BUTTERFLY) butterflies++
+            items += DecorItem(kind, c.x, c.y, c.r, rnd.nextInt(3))
         }
         // A baby titanoboa, curled up asleep, on about 1 board in 3 (seeded). It takes one item's place,
         // preferring a roomier spot, and there is never more than one.
-        if (items.isNotEmpty() && rnd.nextInt(3) == 0) {
+        if (allowSnake && items.isNotEmpty() && rnd.nextInt(3) == 0) {
             val i = items.indices.maxByOrNull { items[it].radius } ?: 0
             // On open grass the snake may grow to about 0.6 of a stone (stone width 0.8 cell),
             // as long as it keeps the same clearance from stones, Rory, the edge and other items.

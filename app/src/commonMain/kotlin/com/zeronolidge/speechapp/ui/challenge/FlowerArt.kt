@@ -82,6 +82,7 @@ internal fun DrawScope.drawFlower(
     center: Offset,
     radius: Float,
     picked: Boolean = false,
+    faded: Boolean = false,
 ) {
     val scale = when (spec.size) {
         FlowerSize.BIG -> 1.18f
@@ -89,8 +90,9 @@ internal fun DrawScope.drawFlower(
         FlowerSize.NORMAL -> 1.0f
     }
     val r = radius * scale
-    val stemCol = if (picked) Color(0xFFA6A29B) else Color(0xFF3E8E35)
-    val leafCol = if (picked) Color(0xFFB2AEA7) else Color(0xFF4CA341)
+    val muted = picked || faded
+    val stemCol = if (muted) Color(0xFFC2BEB7) else Color(0xFF3E8E35)
+    val leafCol = if (muted) Color(0xFFCCC8C1) else Color(0xFF4CA341)
     val baseY = center.y + r * 0.82f
 
     when (spec.kind) {
@@ -100,8 +102,8 @@ internal fun DrawScope.drawFlower(
             drawLine(stemCol, Offset(head.x, head.y + r * 0.35f), Offset(head.x, baseY), strokeWidth = r * 0.14f, cap = StrokeCap.Round)
             drawOval(leafCol, Offset(head.x + r * 0.02f, head.y + r * 0.44f), Size(r * 0.42f, r * 0.22f))
             // 12 golden petals
-            val petFill = flowerFillColor(FlowerColor.YELLOW, picked)
-            val petEdge = flowerDarkColor(FlowerColor.YELLOW, picked)
+            val petFill = flowerFillColor(FlowerColor.YELLOW, muted)
+            val petEdge = flowerDarkColor(FlowerColor.YELLOW, muted)
             val pr = r * 0.56f
             for (k in 0 until 12) {
                 val deg = k * 30f
@@ -111,8 +113,8 @@ internal fun DrawScope.drawFlower(
                 }
             }
             // Big rich brown center
-            val ctrCol = if (picked) Color(0xFF8C8880) else Color(0xFF6B3E1E)
-            val ctrHi = if (picked) Color(0xFFA09C94) else Color(0xFF87522B)
+            val ctrCol = if (muted) Color(0xFF8C8880) else Color(0xFF6B3E1E)
+            val ctrHi = if (muted) Color(0xFFA09C94) else Color(0xFF87522B)
             drawCircle(ctrCol, r * 0.34f, head)
             drawCircle(ctrHi, r * 0.18f, head - Offset(r * 0.06f, r * 0.06f))
         }
@@ -140,9 +142,9 @@ internal fun DrawScope.drawFlower(
             // Little green ovary / calyx cap at the top of the hanging bell
             drawOval(stemCol, Offset(bellTop.x - r * 0.12f, bellTop.y - r * 0.06f), Size(r * 0.24f, r * 0.20f))
             // Hanging white bell (3 drooping white petals curving down into a bell silhouette)
-            val whiteFill = if (picked) Color(0xFFD2CEC7) else Color(0xFFFFFFFF)
-            val bellEdge = if (picked) Color(0xFF96928B) else Color(0xFFB5B2AA)
-            val innerTip = if (picked) Color(0xFFA6A29B) else Color(0xFF81C784)
+            val whiteFill = if (muted) Color(0xFFD2CEC7) else Color(0xFFFFFFFF)
+            val bellEdge = if (muted) Color(0xFF96928B) else Color(0xFFB5B2AA)
+            val innerTip = if (muted) Color(0xFFA6A29B) else Color(0xFF81C784)
             val bellY = bellTop.y + r * 0.10f
             // Center inner bell skirt with soft green tip
             val innerBell = Path().apply {
@@ -180,9 +182,9 @@ internal fun DrawScope.drawFlower(
             val head = Offset(center.x, center.y - r * 0.16f)
             drawLine(stemCol, Offset(head.x, head.y + r * 0.35f), Offset(head.x, baseY), strokeWidth = r * 0.13f, cap = StrokeCap.Round)
             drawOval(leafCol, Offset(head.x + r * 0.02f, head.y + r * 0.44f), Size(r * 0.40f, r * 0.20f))
-            val fill = flowerFillColor(spec.color, picked)
-            val dark = flowerDarkColor(spec.color, picked)
-            val hi = if (picked) Color(0xFFD0CCC5) else Color(0xFFF46D78)
+            val fill = flowerFillColor(spec.color, muted)
+            val dark = flowerDarkColor(spec.color, muted)
+            val hi = if (muted) Color(0xFFD0CCC5) else Color(0xFFF46D78)
             // Outer scalloped rose bloom
             for (k in 0 until 5) {
                 val a = k * 2f * PI.toFloat() / 5f
@@ -201,8 +203,8 @@ internal fun DrawScope.drawFlower(
             val head = Offset(center.x, center.y - r * 0.16f)
             drawLine(stemCol, Offset(head.x, head.y + r * 0.35f), Offset(head.x, baseY), strokeWidth = r * 0.12f, cap = StrokeCap.Round)
             drawOval(leafCol, Offset(head.x + r * 0.02f, head.y + r * 0.46f), Size(r * 0.38f, r * 0.19f))
-            val petFill = if (picked) Color(0xFFD2CEC7) else Color(0xFFFFFFFF)
-            val petEdge = if (picked) Color(0xFF96928B) else Color(0xFFC4C0B8)
+            val petFill = if (muted) Color(0xFFD2CEC7) else Color(0xFFFFFFFF)
+            val petEdge = if (muted) Color(0xFF96928B) else Color(0xFFC4C0B8)
             for (k in 0 until 8) {
                 val deg = k * 45f
                 rotate(deg, head) {
@@ -210,8 +212,8 @@ internal fun DrawScope.drawFlower(
                     drawOval(petEdge, Offset(head.x - r * 0.15f, head.y - r * 0.64f), Size(r * 0.30f, r * 0.48f), style = Stroke(r * 0.03f))
                 }
             }
-            val yellowCtr = if (picked) Color(0xFFA8A49C) else Color(0xFFFFCA28)
-            val yellowRim = if (picked) Color(0xFF8C8880) else Color(0xFFE09F18)
+            val yellowCtr = if (muted) Color(0xFFA8A49C) else Color(0xFFFFCA28)
+            val yellowRim = if (muted) Color(0xFF8C8880) else Color(0xFFE09F18)
             drawCircle(yellowCtr, r * 0.25f, head)
             drawCircle(yellowRim, r * 0.25f, head, style = Stroke(r * 0.03f))
         }
@@ -220,8 +222,8 @@ internal fun DrawScope.drawFlower(
             val head = Offset(center.x, center.y - r * 0.16f)
             drawLine(stemCol, Offset(head.x, head.y + r * 0.34f), Offset(head.x, baseY), strokeWidth = r * 0.13f, cap = StrokeCap.Round)
             drawOval(leafCol, Offset(head.x + r * 0.02f, head.y + r * 0.44f), Size(r * 0.40f, r * 0.20f))
-            val fill = flowerFillColor(spec.color, picked)
-            val dark = flowerDarkColor(spec.color, picked)
+            val fill = flowerFillColor(spec.color, muted)
+            val dark = flowerDarkColor(spec.color, muted)
             val cup = Path().apply {
                 moveTo(head.x - r * 0.42f, head.y - r * 0.46f)
                 lineTo(head.x - r * 0.16f, head.y - r * 0.18f)
@@ -310,7 +312,8 @@ internal fun FlowerTilePicture(side: Dp) {
 /** Picture card above the board showing Rory's current request (no reading needed). */
 @Composable
 internal fun FlowerRequestCard(puzzle: FlowerPuzzle, compact: Boolean = false, modifier: Modifier = Modifier) {
-    val cardH = if (compact) 54.dp else 66.dp
+    val isTwoRules = puzzle.request is FlowerRequest.TwoRules
+    val cardH = if (isTwoRules) (if (compact) 58.dp else 74.dp) else (if (compact) 54.dp else 66.dp)
     val shape = RoundedCornerShape(16.dp)
     Box(
         modifier
@@ -396,15 +399,37 @@ internal fun FlowerRequestCard(puzzle: FlowerPuzzle, compact: Boolean = false, m
                 }
             }
             is FlowerRequest.TwoRules -> {
+                val wantBig = req.size == FlowerSize.BIG
+                val dotSize = cardH - 22.dp
+                val bigBox = cardH - 10.dp
+                val smallBox = cardH - 16.dp
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Canvas(Modifier.size(cardH - 16.dp)) {
+                    // Rule 1: Color dot
+                    Canvas(Modifier.size(dotSize)) {
                         val col = flowerFillColor(req.color, false)
                         val edge = flowerDarkColor(req.color, false)
-                        drawCircle(col, size.minDimension * 0.38f, center)
-                        drawCircle(edge, size.minDimension * 0.38f, center, style = Stroke(size.minDimension * 0.07f))
+                        drawCircle(col, size.minDimension * 0.40f, center)
+                        drawCircle(edge, size.minDimension * 0.40f, center, style = Stroke(size.minDimension * 0.075f))
                     }
-                    Canvas(Modifier.size(cardH - 12.dp)) {
-                        drawFlower(req.preview, center, size.minDimension * 0.40f)
+                    // Subtle vertical separator between color rule and size rule
+                    Box(Modifier.width(1.5.dp).height(cardH - 22.dp).background(Color(0xFFE2D8C8)))
+                    // Rule 2: Big flower beside small flower; requested size ringed, other faded
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
+                        Canvas(Modifier.size(bigBox)) {
+                            if (wantBig) {
+                                drawCircle(Color(0xFFFFF8E1), size.minDimension * 0.47f, center)
+                                drawCircle(Color(0xFFF2B33D), size.minDimension * 0.47f, center, style = Stroke(size.minDimension * 0.075f))
+                            }
+                            drawFlower(req.preview.copy(size = FlowerSize.NORMAL), center, size.minDimension * 0.39f, faded = !wantBig)
+                        }
+                        Canvas(Modifier.size(smallBox)) {
+                            val sc = Offset(center.x, center.y + size.height * 0.08f)
+                            if (!wantBig) {
+                                drawCircle(Color(0xFFFFF8E1), size.minDimension * 0.45f, sc)
+                                drawCircle(Color(0xFFF2B33D), size.minDimension * 0.45f, sc, style = Stroke(size.minDimension * 0.08f))
+                            }
+                            drawFlower(req.preview.copy(size = FlowerSize.NORMAL), sc, size.minDimension * 0.23f, faded = wantBig)
+                        }
                     }
                 }
             }
@@ -412,7 +437,7 @@ internal fun FlowerRequestCard(puzzle: FlowerPuzzle, compact: Boolean = false, m
     }
 }
 
-/** Wooden BIG and SMALL sorting baskets for Rung 6. */
+/** Wooden BIG and SMALL sorting baskets for Rung 6: big basket is ~1.5x wider & taller than small, both >= 64dp tap targets. */
 @Composable
 internal fun FlowerBasketsRow(
     bigFlowers: List<FlowerSpec>,
@@ -421,16 +446,20 @@ internal fun FlowerBasketsRow(
     compact: Boolean = false,
     onPick: (FlowerSize) -> Unit,
 ) {
-    val bw = if (compact) 92.dp else 112.dp
-    val bh = if (compact) 56.dp else 66.dp
-    Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 18.dp), verticalAlignment = Alignment.CenterVertically) {
+    // Big basket ~1.5x wider & taller visually; small basket still keeps >= 64dp tap target.
+    val bigW = if (compact) 114.dp else 132.dp
+    val bigH = if (compact) 78.dp else 92.dp
+    val smallW = if (compact) 74.dp else 86.dp
+    val smallH = 64.dp
+    Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 14.dp else 20.dp), verticalAlignment = Alignment.Bottom) {
         BasketCard(
             sizeKind = FlowerSize.BIG,
             emblem = FlowerSpec(FlowerKind.SUNFLOWER, FlowerColor.YELLOW, FlowerSize.BIG),
             collected = bigFlowers,
             highlight = awaitingBasket,
-            bw = bw,
-            bh = bh,
+            bw = bigW,
+            bh = bigH,
+            visualHeightFrac = 0.72f,
             onClick = { onPick(FlowerSize.BIG) },
         )
         BasketCard(
@@ -438,8 +467,9 @@ internal fun FlowerBasketsRow(
             emblem = FlowerSpec(FlowerKind.DAISY, FlowerColor.WHITE, FlowerSize.SMALL),
             collected = smallFlowers,
             highlight = awaitingBasket,
-            bw = bw,
-            bh = bh,
+            bw = smallW,
+            bh = smallH,
+            visualHeightFrac = 0.58f,
             onClick = { onPick(FlowerSize.SMALL) },
         )
     }
@@ -453,6 +483,7 @@ private fun BasketCard(
     highlight: Boolean,
     bw: Dp,
     bh: Dp,
+    visualHeightFrac: Float,
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(14.dp)
@@ -462,30 +493,33 @@ private fun BasketCard(
             .then(if (highlight) Modifier.shadow(4.dp, shape).border(3.dp, Color(0xFFF2B33D), shape) else Modifier)
             .clip(shape)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
-        contentAlignment = Alignment.Center,
+        contentAlignment = Alignment.BottomCenter,
     ) {
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
+            val bodyH = h * visualHeightFrac
+            val topY = h - bodyH - h * 0.04f
             // Collected flowers peeking above basket rim
             val shown = collected.takeLast(3)
             shown.forEachIndexed { idx, spec ->
                 val fx = w * (0.28f + 0.22f * idx)
-                drawFlower(spec.copy(size = FlowerSize.NORMAL), Offset(fx, h * 0.24f), h * 0.24f)
+                drawFlower(spec.copy(size = FlowerSize.NORMAL), Offset(fx, topY - h * 0.04f), bodyH * 0.34f)
             }
-            // Wooden woven basket body
-            val topY = h * 0.34f
-            val bodyH = h * 0.60f
-            drawRoundRect(Color(0xFFB57C47), Offset(w * 0.06f, topY), Size(w * 0.88f, bodyH), CornerRadius(12f, 12f))
+            // Wooden woven basket body (bottom-aligned so big vs small height difference is unmistakable)
+            val left = w * 0.05f
+            val bodyW = w * 0.90f
+            drawRoundRect(Color(0xFFB57C47), Offset(left, topY), Size(bodyW, bodyH), CornerRadius(12f, 12f))
             // Vertical slats
-            for (k in 1..5) {
-                val x = w * (0.06f + 0.88f * k / 6f)
+            val slats = if (sizeKind == FlowerSize.BIG) 6 else 4
+            for (k in 1 until slats) {
+                val x = left + bodyW * k / slats
                 drawLine(Color(0xFF966132), Offset(x, topY + 3f), Offset(x, topY + bodyH - 3f), strokeWidth = 2f)
             }
-            drawRoundRect(Color(0xFF7D4E24), Offset(w * 0.06f, topY), Size(w * 0.88f, bodyH), CornerRadius(12f, 12f), style = Stroke(3.5f))
-            // Size emblem centered on basket front (big flower vs small flower)
-            val er = if (sizeKind == FlowerSize.BIG) h * 0.24f else h * 0.16f
-            drawFlower(emblem.copy(size = FlowerSize.NORMAL), Offset(w * 0.5f, topY + bodyH * 0.50f), er)
+            drawRoundRect(Color(0xFF7D4E24), Offset(left, topY), Size(bodyW, bodyH), CornerRadius(12f, 12f), style = Stroke(3.5f))
+            // Size-matched flower emblem centered on basket front (big sunflower vs small daisy)
+            val er = if (sizeKind == FlowerSize.BIG) bodyH * 0.42f else bodyH * 0.28f
+            drawFlower(emblem.copy(size = FlowerSize.NORMAL), Offset(w * 0.5f, topY + bodyH * 0.52f), er)
         }
     }
 }

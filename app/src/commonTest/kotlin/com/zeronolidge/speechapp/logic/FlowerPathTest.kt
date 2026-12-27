@@ -79,6 +79,8 @@ class FlowerPathTest {
                 val p = FlowerPath.puzzle(rung, v)
                 val sc = PathScenery.forFlower(p.rows, p.cols, p.stones, rung.ordinal * 10 + v)
                 assertTrue(sc.items.none { it.kind in forbidden }, "$rung v$v scenery must not contain decorative flowers")
+                assertTrue(sc.items.none { it.kind == DecorKind.SNAKE }, "$rung v$v flower board must not contain a snake")
+                assertTrue(sc.items.count { it.kind == DecorKind.BUTTERFLY } <= 1, "$rung v$v flower board must have at most 1 butterfly")
             }
         }
     }
