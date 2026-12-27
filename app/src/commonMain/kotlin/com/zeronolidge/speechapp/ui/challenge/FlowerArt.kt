@@ -440,6 +440,7 @@ internal fun FlowerRequestCard(puzzle: FlowerPuzzle, compact: Boolean = false, m
 /** Wooden BIG and SMALL sorting baskets for Rung 6: big basket is ~1.5x wider & taller than small, both >= 64dp tap targets. */
 @Composable
 internal fun FlowerBasketsRow(
+    emblemFlower: FlowerSpec,
     bigFlowers: List<FlowerSpec>,
     smallFlowers: List<FlowerSpec>,
     awaitingBasket: Boolean,
@@ -454,7 +455,7 @@ internal fun FlowerBasketsRow(
     Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 14.dp else 20.dp), verticalAlignment = Alignment.Bottom) {
         BasketCard(
             sizeKind = FlowerSize.BIG,
-            emblem = FlowerSpec(FlowerKind.SUNFLOWER, FlowerColor.YELLOW, FlowerSize.BIG),
+            emblem = emblemFlower.copy(size = FlowerSize.BIG),
             collected = bigFlowers,
             highlight = awaitingBasket,
             bw = bigW,
@@ -464,7 +465,7 @@ internal fun FlowerBasketsRow(
         )
         BasketCard(
             sizeKind = FlowerSize.SMALL,
-            emblem = FlowerSpec(FlowerKind.DAISY, FlowerColor.WHITE, FlowerSize.SMALL),
+            emblem = emblemFlower.copy(size = FlowerSize.SMALL),
             collected = smallFlowers,
             highlight = awaitingBasket,
             bw = smallW,

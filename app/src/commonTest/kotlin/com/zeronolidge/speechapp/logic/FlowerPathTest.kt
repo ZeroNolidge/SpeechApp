@@ -50,6 +50,8 @@ class FlowerPathTest {
             assertEquals(2, FlowerPath.correctAnswerCount(FlowerPath.puzzle(FlowerRung.ORDER, v)), "ORDER v$v")
             assertEquals(1, FlowerPath.correctAnswerCount(FlowerPath.puzzle(FlowerRung.PATTERN, v)), "PATTERN v$v")
             val bsk = FlowerPath.puzzle(FlowerRung.BASKETS, v)
+            assertEquals(1, bsk.flowers.map { it.spec.kind }.toSet().size, "BASKETS v$v all flowers must share one type")
+            assertEquals(1, bsk.flowers.map { it.spec.color }.toSet().size, "BASKETS v$v all flowers must share one color")
             assertTrue(bsk.flowers.any { it.spec.size == FlowerSize.BIG } && bsk.flowers.any { it.spec.size == FlowerSize.SMALL }, "BASKETS v$v has both big and small")
             assertEquals(1, FlowerPath.correctAnswerCount(FlowerPath.puzzle(FlowerRung.TWO_RULES, v)), "TWO_RULES v$v has exactly 1 match")
         }

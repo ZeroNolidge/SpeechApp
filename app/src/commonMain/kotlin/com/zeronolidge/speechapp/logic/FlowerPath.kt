@@ -385,11 +385,12 @@ object FlowerPath {
             }
 
             FlowerRung.BASKETS -> when (v) {
+                // Size is the ONLY sorting rule: every flower on a board shares one flower type & color.
                 0 -> FlowerPuzzle(
                     rung, v, 3, 4, LOOP_4X3, emptySet(), Cell(0, 0),
                     listOf(
-                        PlacedFlower(Cell(0, 3), FlowerSpec(FlowerKind.SUNFLOWER, FlowerColor.YELLOW, FlowerSize.BIG)),
-                        PlacedFlower(Cell(2, 1), FlowerSpec(FlowerKind.SUNFLOWER, FlowerColor.YELLOW, FlowerSize.BIG)),
+                        PlacedFlower(Cell(0, 3), FlowerSpec(FlowerKind.DAISY, FlowerColor.WHITE, FlowerSize.BIG)),
+                        PlacedFlower(Cell(2, 1), FlowerSpec(FlowerKind.DAISY, FlowerColor.WHITE, FlowerSize.BIG)),
                         PlacedFlower(Cell(2, 0), FlowerSpec(FlowerKind.DAISY, FlowerColor.WHITE, FlowerSize.SMALL)),
                     ),
                     FlowerRequest.SortBaskets,
@@ -398,9 +399,9 @@ object FlowerPath {
                 1 -> FlowerPuzzle(
                     rung, v, 3, 4, LOOP_4X3, setOf(Cell(1, 0), Cell(2, 0)), Cell(0, 0),
                     listOf(
-                        PlacedFlower(Cell(0, 2), FlowerSpec(FlowerKind.ROSE, FlowerColor.RED, FlowerSize.BIG)),
-                        PlacedFlower(Cell(2, 3), FlowerSpec(FlowerKind.SNOWDROP, FlowerColor.WHITE, FlowerSize.SMALL)),
-                        PlacedFlower(Cell(2, 1), FlowerSpec(FlowerKind.TULIP, FlowerColor.YELLOW, FlowerSize.SMALL)),
+                        PlacedFlower(Cell(0, 2), FlowerSpec(FlowerKind.TULIP, FlowerColor.RED, FlowerSize.BIG)),
+                        PlacedFlower(Cell(2, 3), FlowerSpec(FlowerKind.TULIP, FlowerColor.RED, FlowerSize.SMALL)),
+                        PlacedFlower(Cell(2, 1), FlowerSpec(FlowerKind.TULIP, FlowerColor.RED, FlowerSize.SMALL)),
                     ),
                     FlowerRequest.SortBaskets,
                     "Sort the flowers! Big ones in the big basket, small ones in the small basket.",
@@ -408,8 +409,8 @@ object FlowerPath {
                 2 -> FlowerPuzzle(
                     rung, v, 3, 4, LOOP_4X3_CROSS, setOf(Cell(1, 1), Cell(1, 2)), Cell(0, 0),
                     listOf(
-                        PlacedFlower(Cell(0, 3), FlowerSpec(FlowerKind.TULIP, FlowerColor.RED, FlowerSize.BIG)),
-                        PlacedFlower(Cell(2, 0), FlowerSpec(FlowerKind.SNOWDROP, FlowerColor.WHITE, FlowerSize.SMALL)),
+                        PlacedFlower(Cell(0, 3), FlowerSpec(FlowerKind.SUNFLOWER, FlowerColor.YELLOW, FlowerSize.BIG)),
+                        PlacedFlower(Cell(2, 0), FlowerSpec(FlowerKind.SUNFLOWER, FlowerColor.YELLOW, FlowerSize.SMALL)),
                         PlacedFlower(Cell(2, 3), FlowerSpec(FlowerKind.SUNFLOWER, FlowerColor.YELLOW, FlowerSize.BIG)),
                     ),
                     FlowerRequest.SortBaskets,
@@ -418,8 +419,8 @@ object FlowerPath {
                 else -> FlowerPuzzle(
                     rung, v, 3, 4, LOOP_4X3, emptySet(), Cell(2, 0),
                     listOf(
-                        PlacedFlower(Cell(0, 1), FlowerSpec(FlowerKind.DAISY, FlowerColor.WHITE, FlowerSize.SMALL)),
-                        PlacedFlower(Cell(0, 3), FlowerSpec(FlowerKind.SUNFLOWER, FlowerColor.YELLOW, FlowerSize.BIG)),
+                        PlacedFlower(Cell(0, 1), FlowerSpec(FlowerKind.ROSE, FlowerColor.RED, FlowerSize.SMALL)),
+                        PlacedFlower(Cell(0, 3), FlowerSpec(FlowerKind.ROSE, FlowerColor.RED, FlowerSize.BIG)),
                         PlacedFlower(Cell(2, 2), FlowerSpec(FlowerKind.ROSE, FlowerColor.RED, FlowerSize.SMALL)),
                     ),
                     FlowerRequest.SortBaskets,

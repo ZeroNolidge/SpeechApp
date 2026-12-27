@@ -256,7 +256,7 @@ internal fun FlowerPathView(
                     FlowerBoardCanvas(puzzle, cell, bumpAt, pickedCells.toSet(), rx.value, ry.value, hop.value)
                 }
                 if (rung == FlowerRung.BASKETS) {
-                    FlowerBasketsRow(bigBasket, smallBasket, pendingBasket != null, compact = tight, onPick = ::pickBasket)
+                    FlowerBasketsRow(puzzle.flowers.first().spec, bigBasket, smallBasket, pendingBasket != null, compact = tight, onPick = ::pickBasket)
                 }
             }
         }
