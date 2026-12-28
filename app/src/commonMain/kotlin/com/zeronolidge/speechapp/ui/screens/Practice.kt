@@ -490,7 +490,7 @@ fun PracticeGameScreen(kind: PracticeKind, nav: Nav) {
     KidScreen(
         kind.emoji, nav.home, kind.spoken, onBack = nav.back,
         hideTitleWhenTight = showFlowerVase || isOdd || isSigns,
-        titleContent = if (isFlower) { { com.zeronolidge.speechapp.ui.challenge.NeutralFlowerChip() } } else null,
+        titleContent = if (isFlower) { { com.zeronolidge.speechapp.ui.challenge.NeutralFlowerChip() } } else if (isSigns) { { com.zeronolidge.speechapp.ui.challenge.SignsChip() } } else null,
         topExtra = if (hasPicker) {
             {
                 com.zeronolidge.speechapp.ui.challenge.StepPickerButton(stepProg.rung + 1) { pickerOpen = true }

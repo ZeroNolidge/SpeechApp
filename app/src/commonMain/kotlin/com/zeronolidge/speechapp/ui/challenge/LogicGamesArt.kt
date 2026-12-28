@@ -1,5 +1,12 @@
 package com.zeronolidge.speechapp.ui.challenge
 
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -351,6 +358,42 @@ internal fun SignsTilePicture(side: Dp) {
         }
         Box(Modifier.align(Alignment.Center).offset(x = -side * 0.18f, y = side * 0.06f).size(side * 0.42f)) {
             Critter(Species.ROBOT, Modifier.fillMaxSize(), Color(0xFFFFCC80), animate = false)
+        }
+    }
+}
+
+/** Top-bar chip for Rory's Signs: a drawn signpost (the 🪧 emoji is not in the app's emoji font and showed as a "0"). */
+@Composable
+internal fun SignsChip(modifier: Modifier = Modifier) {
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(999.dp)
+    Box(
+        modifier
+            .height(40.dp)
+            .shadow(2.dp, shape)
+            .clip(shape)
+            .background(Color(0xFFFFFBF2))
+            .border(1.5.dp, Color(0xFFE0D4BE), shape)
+            .padding(horizontal = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.size(28.dp)) {
+            val s = size.minDimension
+            val post = Color(0xFF8A6A45)
+            drawLine(post, Offset(s * 0.5f, s * 0.2f), Offset(s * 0.5f, s * 0.95f), s * 0.09f, StrokeCap.Round)
+            // Upper sign pointing right
+            val a = Path().apply {
+                moveTo(s * 0.12f, s * 0.14f); lineTo(s * 0.72f, s * 0.14f); lineTo(s * 0.9f, s * 0.29f)
+                lineTo(s * 0.72f, s * 0.44f); lineTo(s * 0.12f, s * 0.44f); close()
+            }
+            drawPath(a, Color(0xFF6EA5EB))
+            drawPath(a, Color(0xFF3E6FB0), style = Stroke(s * 0.04f))
+            // Lower sign pointing left
+            val b = Path().apply {
+                moveTo(s * 0.88f, s * 0.52f); lineTo(s * 0.28f, s * 0.52f); lineTo(s * 0.1f, s * 0.67f)
+                lineTo(s * 0.28f, s * 0.82f); lineTo(s * 0.88f, s * 0.82f); close()
+            }
+            drawPath(b, Color(0xFFF5D76E))
+            drawPath(b, Color(0xFFB89A3A), style = Stroke(s * 0.04f))
         }
     }
 }
