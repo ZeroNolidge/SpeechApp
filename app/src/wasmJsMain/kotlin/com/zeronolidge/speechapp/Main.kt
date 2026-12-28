@@ -197,7 +197,21 @@ private fun testStart(hash: String): Screen? {
                 }
                 // t70: "&rung=N" (1-8) opens that rung of Rory's Path ladder; "&rungsolved=N" plays
                 // as if N puzzles of it were done (the variant).
-                if (v == "FLOWER_PATH") {
+                if (v == "ODD_ONE_OUT" || v == "SIGNS") {
+                    val odd = v == "ODD_ONE_OUT"
+                    Regex("&rung=(\\d+)").find(hash)?.groupValues?.get(1)?.toIntOrNull()?.let {
+                        if (odd) com.zeronolidge.speechapp.ui.challenge.OddShot.rung = it else com.zeronolidge.speechapp.ui.challenge.SignsShot.rung = it
+                    }
+                    Regex("&rungsolved=(\\d+)").find(hash)?.groupValues?.get(1)?.toIntOrNull()?.let {
+                        if (odd) com.zeronolidge.speechapp.ui.challenge.OddShot.solved = it else com.zeronolidge.speechapp.ui.challenge.SignsShot.solved = it
+                    }
+                    if (hash.contains("&picker=1")) {
+                        if (odd) com.zeronolidge.speechapp.ui.challenge.OddShot.picker = true else com.zeronolidge.speechapp.ui.challenge.SignsShot.picker = true
+                    }
+                    if (hash.contains("&played=1")) {
+                        if (odd) com.zeronolidge.speechapp.ui.challenge.OddShot.played = true else com.zeronolidge.speechapp.ui.challenge.SignsShot.played = true
+                    }
+                } else if (v == "FLOWER_PATH") {
                     Regex("&rung=(\\d+)").find(hash)?.groupValues?.get(1)?.toIntOrNull()?.let { com.zeronolidge.speechapp.ui.challenge.FlowerPathShot.rung = it }
                     Regex("&rungsolved=(\\d+)").find(hash)?.groupValues?.get(1)?.toIntOrNull()?.let { com.zeronolidge.speechapp.ui.challenge.FlowerPathShot.solved = it }
                     if (hash.contains("&picker=1")) com.zeronolidge.speechapp.ui.challenge.FlowerPathShot.picker = true

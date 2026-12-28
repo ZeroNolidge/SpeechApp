@@ -53,6 +53,10 @@ sealed interface Challenge {
         val ladder: Boolean = false,
         /** t71: Rory's Flower Path (7-rung flower ladder). */
         val flower: Boolean = false,
+        /** Odd One Out logic game. */
+        val odd: Boolean = false,
+        /** Rory's Signs logic game. */
+        val signs: Boolean = false,
     ) : Challenge {
         override val subject get() = Subject.ROBOT
     }

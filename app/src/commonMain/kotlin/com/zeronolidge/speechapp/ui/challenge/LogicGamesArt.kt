@@ -1,0 +1,356 @@
+package com.zeronolidge.speechapp.ui.challenge
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.zeronolidge.speechapp.logic.Cmd
+import com.zeronolidge.speechapp.logic.FlowerColor
+import com.zeronolidge.speechapp.logic.FlowerKind
+import com.zeronolidge.speechapp.logic.FlowerSize
+import com.zeronolidge.speechapp.logic.FlowerSpec
+import com.zeronolidge.speechapp.logic.OddShape
+import com.zeronolidge.speechapp.logic.OddThing
+import com.zeronolidge.speechapp.logic.OddTint
+import com.zeronolidge.speechapp.logic.RoryGames
+import com.zeronolidge.speechapp.logic.SignColor
+import com.zeronolidge.speechapp.logic.SignRule
+import com.zeronolidge.speechapp.logic.Species
+import com.zeronolidge.speechapp.ui.art.Critter
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+internal fun oddTintColor(t: OddTint): Color = when (t) {
+    OddTint.RED -> Color(0xFFE53946)
+    OddTint.BLUE -> Color(0xFF4F8FE8)
+    OddTint.YELLOW -> Color(0xFFFFCA28)
+    OddTint.PINK -> Color(0xFFF078B6)
+    OddTint.GREEN -> Color(0xFF5AA84A)
+    OddTint.PURPLE -> Color(0xFF8E5BD0)
+    OddTint.ORANGE -> Color(0xFFF28C28)
+    OddTint.WHITE -> Color(0xFFFFFFFF)
+}
+
+internal fun signColor(c: SignColor): Color = when (c) {
+    SignColor.BLUE -> Color(0xFF6EA5EB)
+    SignColor.RED -> Color(0xFFEB7878)
+    SignColor.YELLOW -> Color(0xFFF5D76E)
+}
+
+private fun darker(c: Color, k: Float = 0.72f) = Color(c.red * k, c.green * k, c.blue * k, 1f)
+
+/** One Odd One Out thing, centred at [ctr], about [r] big. */
+internal fun DrawScope.drawOddThing(t: OddThing, ctr: Offset, r: Float) {
+    val scale = when (t.size) {
+        FlowerSize.BIG -> 1.2f
+        FlowerSize.SMALL -> 0.58f
+        FlowerSize.NORMAL -> 1f
+    }
+    if (t.count > 1) {
+        val rr = r * 0.5f
+        val spots = when (t.count) {
+            2 -> listOf(Offset(-0.5f, 0f), Offset(0.5f, 0f))
+            else -> listOf(Offset(-0.55f, 0.35f), Offset(0.55f, 0.35f), Offset(0f, -0.45f))
+        }
+        for (s in spots) drawOneThing(t, ctr + Offset(s.x * r, s.y * r), rr)
+        return
+    }
+    drawOneThing(t, ctr, r * scale)
+}
+
+private fun DrawScope.drawOneThing(t: OddThing, c: Offset, r: Float) {
+    val col = oddTintColor(t.tint)
+    when (t.shape) {
+        OddShape.TULIP, OddShape.DAISY, OddShape.SUNFLOWER -> {
+            val kind = when (t.shape) { OddShape.TULIP -> FlowerKind.TULIP; OddShape.DAISY -> FlowerKind.DAISY; else -> FlowerKind.SUNFLOWER }
+            val fc = when (t.tint) {
+                OddTint.RED -> FlowerColor.RED
+                OddTint.PINK -> FlowerColor.PINK
+                OddTint.YELLOW -> FlowerColor.YELLOW
+                OddTint.WHITE -> FlowerColor.WHITE
+                else -> null
+            }
+            if (fc != null) {
+                drawFlower(FlowerSpec(kind, fc), c, r)
+            } else {
+                // Blue flower: the same tulip/daisy shape, painted blue.
+                drawStem(c, r)
+                if (kind == FlowerKind.DAISY) {
+                    for (k in 0 until 8) {
+                        val a = k * PI.toFloat() / 4f
+                        drawCircle(col, r * 0.34f, c + Offset(cos(a) * r * 0.5f, sin(a) * r * 0.5f))
+                    }
+                    drawCircle(Color(0xFFFFCA28), r * 0.3f, c)
+                } else {
+                    val cup = Path().apply {
+                        moveTo(c.x - r * 0.55f, c.y - r * 0.35f)
+                        lineTo(c.x - r * 0.3f, c.y - r * 0.05f)
+                        lineTo(c.x - r * 0.18f, c.y - r * 0.5f)
+                        lineTo(c.x, c.y - r * 0.1f)
+                        lineTo(c.x + r * 0.18f, c.y - r * 0.5f)
+                        lineTo(c.x + r * 0.3f, c.y - r * 0.05f)
+                        lineTo(c.x + r * 0.55f, c.y - r * 0.35f)
+                        quadraticTo(c.x + r * 0.55f, c.y + r * 0.5f, c.x, c.y + r * 0.5f)
+                        quadraticTo(c.x - r * 0.55f, c.y + r * 0.5f, c.x - r * 0.55f, c.y - r * 0.35f)
+                        close()
+                    }
+                    drawPath(cup, col)
+                    drawPath(cup, darker(col), style = Stroke(r * 0.06f))
+                }
+            }
+        }
+        OddShape.SNAKE -> drawAwakeSnake(c, r, col)
+        OddShape.FROG -> drawFrog(c, r, col)
+        OddShape.APPLE -> drawApple(c, r, col)
+        OddShape.BERRIES -> drawBerry(c, r, col)
+        OddShape.STAR -> drawStar(c, r, col)
+    }
+}
+
+private fun DrawScope.drawStem(c: Offset, r: Float) {
+    drawLine(Color(0xFF3E8E35), Offset(c.x, c.y + r * 0.3f), Offset(c.x, c.y + r * 1.0f), r * 0.1f, StrokeCap.Round)
+    drawOval(Color(0xFF4CA341), Offset(c.x + r * 0.02f, c.y + r * 0.55f), Size(r * 0.45f, r * 0.2f))
+}
+
+/** A friendly awake snake, coiled, with open eyes (the scenery snake sleeps and is not used here). */
+internal fun DrawScope.drawAwakeSnake(c: Offset, r: Float, col: Color) {
+    val outline = darker(col, 0.5f)
+    val body = Path().apply {
+        moveTo(c.x - r * 0.8f, c.y + r * 0.6f)
+        cubicTo(c.x - r * 0.2f, c.y + r * 0.95f, c.x + r * 0.75f, c.y + r * 0.8f, c.x + r * 0.45f, c.y + r * 0.3f)
+        cubicTo(c.x + r * 0.2f, c.y - r * 0.1f, c.x - r * 0.55f, c.y + r * 0.35f, c.x - r * 0.15f, c.y - r * 0.05f)
+        cubicTo(c.x + r * 0.05f, c.y - r * 0.25f, c.x + r * 0.1f, c.y - r * 0.3f, c.x + r * 0.2f, c.y - r * 0.45f)
+    }
+    drawPath(body, outline, style = Stroke(r * 0.36f, cap = StrokeCap.Round))
+    drawPath(body, col, style = Stroke(r * 0.26f, cap = StrokeCap.Round))
+    val head = Offset(c.x + r * 0.28f, c.y - r * 0.55f)
+    drawOval(outline, head - Offset(r * 0.36f, r * 0.28f), Size(r * 0.72f, r * 0.56f))
+    drawOval(col, head - Offset(r * 0.31f, r * 0.23f), Size(r * 0.62f, r * 0.46f))
+    for (dx in listOf(-0.12f, 0.14f)) {
+        drawCircle(Color.White, r * 0.1f, head + Offset(r * dx, -r * 0.06f))
+        drawCircle(Color(0xFF202020), r * 0.05f, head + Offset(r * dx, -r * 0.06f))
+    }
+    drawLine(Color(0xFFE53946), Offset(head.x + r * 0.3f, head.y + r * 0.05f), Offset(head.x + r * 0.55f, head.y + r * 0.05f), r * 0.05f, StrokeCap.Round)
+}
+
+internal fun DrawScope.drawFrog(c: Offset, r: Float, col: Color) {
+    val outline = darker(col, 0.55f)
+    drawOval(col, Offset(c.x - r * 0.8f, c.y - r * 0.25f), Size(r * 1.6f, r * 1.05f))
+    drawOval(outline, Offset(c.x - r * 0.8f, c.y - r * 0.25f), Size(r * 1.6f, r * 1.05f), style = Stroke(r * 0.06f))
+    for (dx in listOf(-0.38f, 0.38f)) {
+        drawCircle(outline, r * 0.3f, Offset(c.x + r * dx, c.y - r * 0.35f))
+        drawCircle(col, r * 0.26f, Offset(c.x + r * dx, c.y - r * 0.35f))
+        drawCircle(Color.White, r * 0.15f, Offset(c.x + r * dx, c.y - r * 0.37f))
+        drawCircle(Color(0xFF202020), r * 0.08f, Offset(c.x + r * dx, c.y - r * 0.37f))
+    }
+    val smile = Path().apply {
+        moveTo(c.x - r * 0.35f, c.y + r * 0.2f)
+        quadraticTo(c.x, c.y + r * 0.55f, c.x + r * 0.35f, c.y + r * 0.2f)
+    }
+    drawPath(smile, outline, style = Stroke(r * 0.07f, cap = StrokeCap.Round))
+}
+
+internal fun DrawScope.drawApple(c: Offset, r: Float, col: Color) {
+    drawCircle(col, r * 0.62f, Offset(c.x - r * 0.22f, c.y + r * 0.12f))
+    drawCircle(col, r * 0.62f, Offset(c.x + r * 0.22f, c.y + r * 0.12f))
+    drawCircle(col, r * 0.66f, Offset(c.x, c.y + r * 0.2f))
+    drawLine(Color(0xFF6E4A2A), Offset(c.x, c.y - r * 0.35f), Offset(c.x + r * 0.08f, c.y - r * 0.8f), r * 0.09f, StrokeCap.Round)
+    drawOval(Color(0xFF4CA341), Offset(c.x + r * 0.08f, c.y - r * 0.85f), Size(r * 0.45f, r * 0.22f))
+    drawOval(Color(0x55FFFFFF), Offset(c.x - r * 0.5f, c.y - r * 0.15f), Size(r * 0.22f, r * 0.36f))
+}
+
+internal fun DrawScope.drawBerry(c: Offset, r: Float, col: Color) {
+    drawCircle(col, r * 0.7f, c + Offset(0f, r * 0.1f))
+    drawCircle(darker(col), r * 0.7f, c + Offset(0f, r * 0.1f), style = Stroke(r * 0.06f))
+    for (k in 0 until 5) {
+        val a = -PI.toFloat() / 2f + (k - 2) * 0.5f
+        drawLine(Color(0xFF4CA341), c + Offset(0f, -r * 0.5f), c + Offset(cos(a) * r * 0.45f, -r * 0.5f + sin(a) * r * 0.3f), r * 0.1f, StrokeCap.Round)
+    }
+    drawCircle(Color(0x55FFFFFF), r * 0.14f, c + Offset(-r * 0.25f, -r * 0.1f))
+}
+
+internal fun DrawScope.drawStar(c: Offset, r: Float, col: Color) {
+    val p = Path()
+    for (k in 0 until 10) {
+        val a = -PI.toFloat() / 2f + k * PI.toFloat() / 5f
+        val rad = if (k % 2 == 0) r * 0.9f else r * 0.4f
+        val q = c + Offset(cos(a) * rad, sin(a) * rad)
+        if (k == 0) p.moveTo(q.x, q.y) else p.lineTo(q.x, q.y)
+    }
+    p.close()
+    drawPath(p, col)
+    drawPath(p, darker(col, 0.75f), style = Stroke(r * 0.06f))
+}
+
+/** Solid colored rule stone with the same raised look as the other stones. [free] = open dashed look (NOT rung blue). */
+internal fun DrawScope.drawRuleStone(ctr: Offset, cs: Float, color: Color, free: Boolean) {
+    val w = cs * 0.8f
+    val hh = cs * 0.62f
+    val tl = ctr - Offset(w / 2f, hh / 2f)
+    drawOval(darker(color, 0.7f), tl + Offset(0f, cs * 0.03f), Size(w, hh))
+    drawOval(Color.White, tl - Offset(cs * 0.035f, cs * 0.035f), Size(w + cs * 0.07f, hh + cs * 0.07f))
+    drawOval(darker(color, 0.7f), tl + Offset(0f, cs * 0.03f), Size(w, hh))
+    drawOval(color, tl, Size(w, hh))
+    drawOval(Color(color.red + (1f - color.red) * 0.35f, color.green + (1f - color.green) * 0.35f, color.blue + (1f - color.blue) * 0.35f), tl + Offset(w * 0.15f, hh * 0.12f), Size(w * 0.5f, hh * 0.35f))
+    if (free) {
+        // Free choice: a soft open dashed ring, no rule.
+        drawOval(
+            Color.White.copy(alpha = 0.95f), tl + Offset(w * 0.08f, hh * 0.1f), Size(w * 0.84f, hh * 0.8f),
+            style = Stroke(cs * 0.035f, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(cs * 0.08f, cs * 0.06f))),
+        )
+    }
+}
+
+internal fun DrawScope.drawCheckOrX(ctr: Offset, cs: Float, yes: Boolean) {
+    val s = cs * 0.42f
+    val col = if (yes) Color(0xFF3E78C8) else Color(0xFFE07B1F)
+    drawRoundRect(Color.White, ctr - Offset(s / 2f, s / 2f), Size(s, s), CornerRadius(s * 0.22f))
+    drawRoundRect(col, ctr - Offset(s / 2f, s / 2f), Size(s, s), CornerRadius(s * 0.22f), style = Stroke(s * 0.08f))
+    val w = s * 0.13f
+    if (yes) {
+        drawLine(col, ctr + Offset(-s * 0.26f, 0f), ctr + Offset(-s * 0.06f, s * 0.22f), w, StrokeCap.Round)
+        drawLine(col, ctr + Offset(-s * 0.06f, s * 0.22f), ctr + Offset(s * 0.28f, -s * 0.22f), w, StrokeCap.Round)
+    } else {
+        drawLine(col, ctr + Offset(-s * 0.22f, -s * 0.22f), ctr + Offset(s * 0.22f, s * 0.22f), w, StrokeCap.Round)
+        drawLine(col, ctr + Offset(-s * 0.22f, s * 0.22f), ctr + Offset(s * 0.22f, -s * 0.22f), w, StrokeCap.Round)
+    }
+}
+
+/** Picture rule cards: color dot (slashed if NOT), then-arrow, direction arrow in its arrow-card color. */
+@Composable
+internal fun RuleCards(rules: List<SignRule>, question: Boolean, height: Dp, dot: Boolean = true) {
+    val parts: Float = if (question) (if (dot) 2f else 1f) else rules.size * 3f + (rules.size - 1) * 0.3f
+    val w = height * (parts * 0.8f + 0.3f)
+    Canvas(Modifier.size(w, height)) {
+        val h = size.height
+        drawRoundRect(Color(0xFFDCCDB4), Offset(0f, h * 0.05f), size, CornerRadius(h * 0.22f))
+        drawRoundRect(Color.White, Offset.Zero, Size(size.width, h * 0.95f), CornerRadius(h * 0.22f))
+        drawRoundRect(Color(0xFFDCCDB4), Offset.Zero, Size(size.width, h * 0.95f), CornerRadius(h * 0.22f), style = Stroke(h * 0.04f))
+        val tw = h * 0.8f
+        var x = h * 0.15f
+        val mid = h * 0.47f
+        fun dot(color: Color, slash: Boolean) {
+            val r = tw * 0.32f
+            val c = Offset(x + tw / 2f, mid)
+            drawCircle(color, r, c)
+            drawCircle(darker(color), r, c, style = Stroke(r * 0.1f))
+            if (slash) drawLine(Color(0xFF463223), Offset(c.x - r * 1.15f, c.y + r * 1.15f), Offset(c.x + r * 1.15f, c.y - r * 1.15f), r * 0.28f, StrokeCap.Round)
+            x += tw
+        }
+        if (question) {
+            if (dot) { if (rules.isNotEmpty()) dot(signColor(rules[0].color), false) else dot(signColor(SignColor.BLUE), false) }
+            // drawn ? via strokes
+            val c = Offset(x + tw / 2f, mid)
+            val q = Path().apply {
+                moveTo(c.x - tw * 0.14f, c.y - tw * 0.12f)
+                quadraticTo(c.x - tw * 0.14f, c.y - tw * 0.3f, c.x, c.y - tw * 0.3f)
+                quadraticTo(c.x + tw * 0.16f, c.y - tw * 0.3f, c.x + tw * 0.14f, c.y - tw * 0.12f)
+                quadraticTo(c.x + tw * 0.1f, c.y, c.x, c.y + tw * 0.04f)
+                lineTo(c.x, c.y + tw * 0.1f)
+            }
+            drawPath(q, Color(0xFF6E5A46), style = Stroke(tw * 0.08f, cap = StrokeCap.Round))
+            drawCircle(Color(0xFF6E5A46), tw * 0.05f, Offset(c.x, c.y + tw * 0.24f))
+            return@Canvas
+        }
+        rules.forEachIndexed { i, rule ->
+            if (i > 0) {
+                drawLine(Color(0xFFDCCDB4), Offset(x + tw * 0.15f, h * 0.18f), Offset(x + tw * 0.15f, h * 0.78f), h * 0.035f)
+                x += tw * 0.3f
+            }
+            dot(signColor(rule.color), rule.negated)
+            // then arrow
+            val c = Offset(x + tw / 2f, mid)
+            val tc = Color(0xFF8C7864)
+            drawLine(tc, Offset(c.x - tw * 0.25f, c.y), Offset(c.x + tw * 0.2f, c.y), tw * 0.08f, StrokeCap.Round)
+            drawLine(tc, Offset(c.x + tw * 0.05f, c.y - tw * 0.16f), Offset(c.x + tw * 0.22f, c.y), tw * 0.08f, StrokeCap.Round)
+            drawLine(tc, Offset(c.x + tw * 0.05f, c.y + tw * 0.16f), Offset(c.x + tw * 0.22f, c.y), tw * 0.08f, StrokeCap.Round)
+            x += tw
+            // direction arrow card
+            val col = Color(RoryGames.color(rule.arrow))
+            drawRoundRect(col, Offset(x + tw * 0.08f, mid - tw * 0.4f), Size(tw * 0.84f, tw * 0.8f), CornerRadius(tw * 0.16f))
+            drawArrowShape(Offset(x + tw / 2f, mid), tw * 0.28f, rule.arrow)
+            x += tw
+        }
+    }
+}
+
+private fun DrawScope.drawArrowShape(c: Offset, s: Float, cmd: Cmd) {
+    val ang = when (cmd) { Cmd.RIGHT -> 0f; Cmd.DOWN -> 90f; Cmd.LEFT -> 180f; else -> 270f }
+    val a = ang * PI.toFloat() / 180f
+    val pts = listOf(1f to 0f, 0f to -0.8f, 0f to -0.35f, -1f to -0.35f, -1f to 0.35f, 0f to 0.35f, 0f to 0.8f)
+    val p = Path()
+    pts.forEachIndexed { i, (px, py) ->
+        val x = c.x + (px * cos(a) - py * sin(a)) * s
+        val y = c.y + (px * sin(a) + py * cos(a)) * s
+        if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
+    }
+    p.close()
+    drawPath(p, Color.White)
+}
+
+/** Odd One Out prompt card: a calm "?". */
+@Composable
+internal fun OddPromptCard(height: Dp) {
+    RuleCards(emptyList(), question = true, height = height, dot = false)
+}
+
+@Composable
+internal fun OddTilePicture(side: Dp) {
+    Box(Modifier.size(side), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val s = size.minDimension
+            val o = Offset((size.width - s) / 2, (size.height - s) / 2)
+            fun p(x: Float, y: Float) = o + Offset(x * s, y * s)
+            drawCircle(Color(0xFFFFFBF0), s * 0.5f, p(0.5f, 0.5f))
+            drawCircle(Color(0xFF8CCB5E), s * 0.47f, p(0.5f, 0.5f))
+            for ((x, y) in listOf(0.62f to 0.3f, 0.84f to 0.55f, 0.62f to 0.8f)) {
+                drawOval(Color(0xFF9C8A72), p(x, y) - Offset(s * 0.13f, s * 0.05f), Size(s * 0.26f, s * 0.13f))
+                drawOval(Color(0xFFD9C7AA), p(x, y) - Offset(s * 0.13f, s * 0.07f), Size(s * 0.26f, s * 0.13f))
+            }
+            drawOddThing(OddThing(OddShape.TULIP, OddTint.RED), p(0.62f, 0.27f), s * 0.1f)
+            drawOddThing(OddThing(OddShape.TULIP, OddTint.RED), p(0.62f, 0.77f), s * 0.1f)
+            drawOddThing(OddThing(OddShape.TULIP, OddTint.BLUE), p(0.84f, 0.52f), s * 0.1f)
+        }
+        Box(Modifier.align(Alignment.Center).offset(x = -side * 0.18f, y = side * 0.02f).size(side * 0.42f)) {
+            Critter(Species.ROBOT, Modifier.fillMaxSize(), Color(0xFFFFCC80), animate = false)
+        }
+    }
+}
+
+@Composable
+internal fun SignsTilePicture(side: Dp) {
+    Box(Modifier.size(side), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val s = size.minDimension
+            val o = Offset((size.width - s) / 2, (size.height - s) / 2)
+            fun p(x: Float, y: Float) = o + Offset(x * s, y * s)
+            drawCircle(Color(0xFFFFFBF0), s * 0.5f, p(0.5f, 0.5f))
+            drawCircle(Color(0xFF8CCB5E), s * 0.47f, p(0.5f, 0.5f))
+            drawRuleStone(p(0.66f, 0.72f), s * 0.42f, signColor(SignColor.BLUE), false)
+            // sign post with a rule card
+            drawLine(Color(0xFF8A6A45), p(0.8f, 0.62f), p(0.8f, 0.2f), s * 0.035f, StrokeCap.Round)
+            drawRoundRect(Color.White, p(0.5f, 0.12f), Size(s * 0.44f, s * 0.2f), CornerRadius(s * 0.04f))
+            drawCircle(signColor(SignColor.BLUE), s * 0.055f, p(0.6f, 0.22f))
+            drawRoundRect(Color(RoryGames.color(Cmd.UP)), p(0.72f, 0.15f), Size(s * 0.15f, s * 0.14f), CornerRadius(s * 0.03f))
+            drawArrowShape(p(0.795f, 0.22f), s * 0.05f, Cmd.UP)
+        }
+        Box(Modifier.align(Alignment.Center).offset(x = -side * 0.18f, y = side * 0.06f).size(side * 0.42f)) {
+            Critter(Species.ROBOT, Modifier.fillMaxSize(), Color(0xFFFFCC80), animate = false)
+        }
+    }
+}
