@@ -17,18 +17,30 @@ class FlowerPathTest {
                 assertTrue(p.flowers.all { it.cell in p.stones }, "$rung v$v every flower must sit on a stone")
                 assertEquals(p.flowers.map { it.cell }.toSet().size, p.flowers.size, "$rung v$v flowers must be on distinct stones")
                 if (rung == FlowerRung.BASKETS) {
-                    // Verify every flower can be reached and sorted sequentially
+                    // Verify full alternating big/small target-basket sequence solves every flower and ends in Won
                     var from = p.start
                     val sorted = mutableSetOf<Cell>()
-                    repeat(p.flowers.size) {
-                        val plan = FlowerPath.solve(p, from, sorted)
-                        assertNotNull(plan, "$rung v$v flower #${sorted.size + 1} must be reachable from $from")
-                        val out = FlowerPath.run(p, plan, from, sorted)
-                        assertTrue(out is FlowerOutcome.PickedForBasket, "$rung v$v expected PickedForBasket")
-                        sorted += out.flower.cell
-                        from = out.flower.cell
+                    var lastSize: FlowerSize? = null
+                    repeat(p.flowers.size) { stepIdx ->
+                        val target = FlowerPath.nextBasketTarget(p, sorted, lastSize)
+                        assertNotNull(target, "$rung v$v step $stepIdx target must not be null")
+                        val plan = FlowerPath.solve(p, from, sorted, target)
+                        assertNotNull(plan, "$rung v$v flower #${stepIdx + 1} ($target) must be reachable from $from")
+                        val out = FlowerPath.run(p, plan, from, sorted, target)
+                        if (stepIdx < p.flowers.size - 1) {
+                            assertTrue(out is FlowerOutcome.SortedIntoBasket, "$rung v$v step $stepIdx expected SortedIntoBasket, got $out")
+                            assertEquals(target, out.flower.spec.size)
+                            sorted += out.flower.cell
+                            from = out.flower.cell
+                            lastSize = out.flower.spec.size
+                        } else {
+                            assertTrue(out is FlowerOutcome.Won, "$rung v$v final step expected Won, got $out")
+                            assertEquals(target, out.picked.single().spec.size)
+                            sorted += out.picked.single().cell
+                        }
                     }
                     assertEquals(p.flowers.size, sorted.size)
+                    assertEquals(null, FlowerPath.nextBasketTarget(p, sorted, lastSize))
                 } else {
                     val plan = FlowerPath.solve(p)
                     assertNotNull(plan, "$rung v$v must have a winning BFS plan")
@@ -105,5 +117,54 @@ class FlowerPathTest {
         val p = FlowerPath.puzzle(FlowerRung.GET_ONE, 0)
         val out = FlowerPath.run(p, listOf(Cmd.RIGHT)) as FlowerOutcome.Stopped
         assertFalse(FlowerPath.isRealAttempt(p, listOf(Cmd.RIGHT), out))
+    }
+
+    @Test
+    fun rung6WrongSizeStopsWithWrongSizeAndLeavesFlowerPut() {
+        val p = FlowerPath.puzzle(FlowerRung.BASKETS, 0) // BIG at (0,3),(2,1), SMALL at (2,0)
+        // Target is BIG, but route ends on SMALL at (2,0)
+        val planToSmall = listOf(Cmd.DOWN, Cmd.DOWN)
+        val out = FlowerPath.run(p, planToSmall, from = p.start, alreadySorted = emptySet(), targetSize = FlowerSize.BIG)
+        assertTrue(out is FlowerOutcome.Stopped, "Expected Stopped, got $out")
+        assertEquals(FlowerStopWhy.WRONG_SIZE, out.why)
+        assertEquals(FlowerSize.SMALL, out.wrongFlower?.spec?.size)
+        assertTrue(out.picked.isEmpty(), "Wrong-size flower must not be picked")
+        assertEquals(
+            "That's a small daisy. Let's find a big one!",
+            FlowerPath.wrongSizeLine(out.wrongFlower!!.spec.kind, out.wrongFlower!!.spec.size),
+        )
+    }
+
+    @Test
+    fun rung6PassingOverFlowerWithoutStoppingIsAllowed() {
+        val p = FlowerPath.puzzle(FlowerRung.BASKETS, 0) // start (0,0), SMALL at (2,0), BIG at (2,1)
+        // Walk DOWN, DOWN (passing over SMALL at (2,0)), RIGHT (ending on BIG at (2,1))
+        val plan = listOf(Cmd.DOWN, Cmd.DOWN, Cmd.RIGHT)
+        val out = FlowerPath.run(p, plan, from = p.start, alreadySorted = emptySet(), targetSize = FlowerSize.BIG)
+        assertTrue(out is FlowerOutcome.SortedIntoBasket, "Passing over small flower to land on big must sort big, got $out")
+        assertEquals(Cell(2, 1), out.flower.cell)
+        assertEquals("A big daisy!", FlowerPath.sortedLine(out.flower.spec.kind, out.flower.spec.size))
+    }
+
+    @Test
+    fun rung6SolveWorksFromEveryReachableState() {
+        for (v in 0..3) {
+            val p = FlowerPath.puzzle(FlowerRung.BASKETS, v)
+            val n = p.flowers.size
+            // Test every proper subset of alreadySorted flowers and every stone Rory could stand on
+            for (mask in 0 until ((1 shl n) - 1)) {
+                val sorted = p.flowers.indices.filter { (mask and (1 shl it)) != 0 }.map { p.flowers[it].cell }.toSet()
+                val remSizes = p.flowers.filter { it.cell !in sorted }.map { it.spec.size }.toSet()
+                val starts = listOf(p.start) + sorted.toList()
+                for (from in starts) {
+                    for (target in remSizes) {
+                        val plan = FlowerPath.solve(p, from, sorted, target)
+                        assertNotNull(plan, "BASKETS v$v must be solvable from $from with sorted=$sorted target=$target")
+                        val out = FlowerPath.run(p, plan, from, sorted, target)
+                        assertTrue(out is FlowerOutcome.SortedIntoBasket || out is FlowerOutcome.Won, "BASKETS v$v plan must succeed, got $out")
+                    }
+                }
+            }
+        }
     }
 }

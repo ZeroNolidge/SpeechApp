@@ -201,6 +201,7 @@ private fun testStart(hash: String): Screen? {
                     Regex("&rung=(\\d+)").find(hash)?.groupValues?.get(1)?.toIntOrNull()?.let { com.zeronolidge.speechapp.ui.challenge.FlowerPathShot.rung = it }
                     Regex("&rungsolved=(\\d+)").find(hash)?.groupValues?.get(1)?.toIntOrNull()?.let { com.zeronolidge.speechapp.ui.challenge.FlowerPathShot.solved = it }
                     if (hash.contains("&picker=1")) com.zeronolidge.speechapp.ui.challenge.FlowerPathShot.picker = true
+                    Regex("&stage=([a-z]+)").find(hash)?.groupValues?.get(1)?.let { com.zeronolidge.speechapp.ui.challenge.FlowerPathShot.stage = it }
                 } else {
                     Regex("&rung=(\\d+)").find(hash)?.groupValues?.get(1)?.toIntOrNull()?.let { com.zeronolidge.speechapp.ui.challenge.PathLadderShot.rung = it }
                     Regex("&rungsolved=(\\d+)").find(hash)?.groupValues?.get(1)?.toIntOrNull()?.let { com.zeronolidge.speechapp.ui.challenge.PathLadderShot.solved = it }

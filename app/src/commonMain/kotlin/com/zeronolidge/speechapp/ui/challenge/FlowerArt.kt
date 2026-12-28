@@ -3,8 +3,6 @@ package com.zeronolidge.speechapp.ui.challenge
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,9 +17,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
@@ -437,41 +435,76 @@ internal fun FlowerRequestCard(puzzle: FlowerPuzzle, compact: Boolean = false, m
     }
 }
 
-/** Wooden BIG and SMALL sorting baskets for Rung 6: big basket is ~1.5x wider & taller than small, both >= 64dp tap targets. */
+/** Neutral 5-petal blossom badge for the Flower Path top bar (not a sunflower or any specific game flower). */
+@Composable
+internal fun NeutralFlowerChip(modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(999.dp)
+    Box(
+        modifier
+            .height(40.dp)
+            .shadow(2.dp, shape)
+            .clip(shape)
+            .background(Color(0xFFFFFBF2))
+            .border(1.5.dp, Color(0xFFE0D4BE), shape)
+            .padding(horizontal = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.size(26.dp)) {
+            val r = size.minDimension * 0.46f
+            val petFill = Color(0xFFC9B6E4) // soft neutral pastel lavender blossom
+            val petEdge = Color(0xFF9B84BC)
+            for (k in 0 until 5) {
+                val a = (k * 72f - 90f) * PI.toFloat() / 180f
+                val pc = center + Offset(cos(a) * r * 0.52f, sin(a) * r * 0.52f)
+                drawCircle(petFill, r * 0.36f, pc)
+                drawCircle(petEdge, r * 0.36f, pc, style = Stroke(r * 0.08f))
+            }
+            drawCircle(Color(0xFFFFF7E6), r * 0.28f, center)
+            drawCircle(Color(0xFFB59F7E), r * 0.28f, center, style = Stroke(r * 0.07f))
+        }
+    }
+}
+
+/**
+ * Wooden BIG and SMALL sorting baskets for Rung 6 (display-only, no basket tap):
+ * - Big basket is ~1.5x wider & taller than small basket, with size-matched emblems of the board's flower type.
+ * - The active target basket has a STEADY warm glow (no pulsing/flashing); the inactive basket is dimmed.
+ */
 @Composable
 internal fun FlowerBasketsRow(
     emblemFlower: FlowerSpec,
     bigFlowers: List<FlowerSpec>,
     smallFlowers: List<FlowerSpec>,
-    awaitingBasket: Boolean,
+    activeTarget: FlowerSize?,
     compact: Boolean = false,
-    onPick: (FlowerSize) -> Unit,
 ) {
-    // Big basket ~1.5x wider & taller visually; small basket still keeps >= 64dp tap target.
-    val bigW = if (compact) 114.dp else 132.dp
-    val bigH = if (compact) 78.dp else 92.dp
-    val smallW = if (compact) 74.dp else 86.dp
-    val smallH = 64.dp
-    Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 14.dp else 20.dp), verticalAlignment = Alignment.Bottom) {
+    val bigW = if (compact) 100.dp else 132.dp
+    val bigH = if (compact) 60.dp else 88.dp
+    val smallW = if (compact) 66.dp else 88.dp
+    val smallH = if (compact) 42.dp else 62.dp
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 14.dp else 20.dp),
+        verticalAlignment = Alignment.Bottom,
+    ) {
         BasketCard(
             sizeKind = FlowerSize.BIG,
             emblem = emblemFlower.copy(size = FlowerSize.BIG),
             collected = bigFlowers,
-            highlight = awaitingBasket,
+            glow = activeTarget == FlowerSize.BIG,
+            dimmed = activeTarget != null && activeTarget != FlowerSize.BIG,
             bw = bigW,
             bh = bigH,
             visualHeightFrac = 0.72f,
-            onClick = { onPick(FlowerSize.BIG) },
         )
         BasketCard(
             sizeKind = FlowerSize.SMALL,
             emblem = emblemFlower.copy(size = FlowerSize.SMALL),
             collected = smallFlowers,
-            highlight = awaitingBasket,
+            glow = activeTarget == FlowerSize.SMALL,
+            dimmed = activeTarget != null && activeTarget != FlowerSize.SMALL,
             bw = smallW,
             bh = smallH,
-            visualHeightFrac = 0.58f,
-            onClick = { onPick(FlowerSize.SMALL) },
+            visualHeightFrac = 0.68f,
         )
     }
 }
@@ -481,46 +514,65 @@ private fun BasketCard(
     sizeKind: FlowerSize,
     emblem: FlowerSpec,
     collected: List<FlowerSpec>,
-    highlight: Boolean,
+    glow: Boolean,
+    dimmed: Boolean,
     bw: Dp,
     bh: Dp,
     visualHeightFrac: Float,
-    onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(16.dp)
     Box(
         Modifier
             .size(bw, bh)
-            .then(if (highlight) Modifier.shadow(4.dp, shape).border(3.dp, Color(0xFFF2B33D), shape) else Modifier)
-            .clip(shape)
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
+            .alpha(if (dimmed) 0.42f else 1f),
         contentAlignment = Alignment.BottomCenter,
     ) {
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
             val bodyH = h * visualHeightFrac
-            val topY = h - bodyH - h * 0.04f
+            val topY = h - bodyH - h * 0.06f
+            val left = w * 0.07f
+            val bodyW = w * 0.86f
+
+            // Steady warm golden glow behind the active target basket (no pulsing or flashing)
+            if (glow) {
+                drawRoundRect(
+                    Color(0x55FFD54F),
+                    Offset(left - 8f, topY - 8f),
+                    Size(bodyW + 16f, bodyH + 16f),
+                    CornerRadius(18f, 18f),
+                )
+                drawRoundRect(
+                    Color(0x99FFCA28),
+                    Offset(left - 4f, topY - 4f),
+                    Size(bodyW + 8f, bodyH + 8f),
+                    CornerRadius(15f, 15f),
+                )
+            }
+
             // Collected flowers peeking above basket rim
             val shown = collected.takeLast(3)
             shown.forEachIndexed { idx, spec ->
-                val fx = w * (0.28f + 0.22f * idx)
-                drawFlower(spec.copy(size = FlowerSize.NORMAL), Offset(fx, topY - h * 0.04f), bodyH * 0.34f)
+                val frac = if (shown.size == 1) 0.5f else 0.28f + 0.44f * idx / (shown.size - 1)
+                val fx = left + bodyW * frac
+                drawFlower(spec.copy(size = FlowerSize.NORMAL), Offset(fx, topY - bodyH * 0.04f), bodyH * 0.34f)
             }
-            // Wooden woven basket body (bottom-aligned so big vs small height difference is unmistakable)
-            val left = w * 0.05f
-            val bodyW = w * 0.90f
+
+            // Wooden woven basket body
             drawRoundRect(Color(0xFFB57C47), Offset(left, topY), Size(bodyW, bodyH), CornerRadius(12f, 12f))
-            // Vertical slats
             val slats = if (sizeKind == FlowerSize.BIG) 6 else 4
             for (k in 1 until slats) {
                 val x = left + bodyW * k / slats
                 drawLine(Color(0xFF966132), Offset(x, topY + 3f), Offset(x, topY + bodyH - 3f), strokeWidth = 2f)
             }
-            drawRoundRect(Color(0xFF7D4E24), Offset(left, topY), Size(bodyW, bodyH), CornerRadius(12f, 12f), style = Stroke(3.5f))
-            // Size-matched flower emblem centered on basket front (big sunflower vs small daisy)
-            val er = if (sizeKind == FlowerSize.BIG) bodyH * 0.42f else bodyH * 0.28f
-            drawFlower(emblem.copy(size = FlowerSize.NORMAL), Offset(w * 0.5f, topY + bodyH * 0.52f), er)
+            val borderCol = if (glow) Color(0xFFF2A91B) else Color(0xFF7D4E24)
+            val borderW = if (glow) 5f else 3.5f
+            drawRoundRect(borderCol, Offset(left, topY), Size(bodyW, bodyH), CornerRadius(12f, 12f), style = Stroke(borderW))
+
+            // Size-matched flower emblem centered on basket front
+            val er = if (sizeKind == FlowerSize.BIG) bodyH * 0.42f else bodyH * 0.27f
+            drawFlower(emblem.copy(size = FlowerSize.NORMAL), Offset(left + bodyW * 0.5f, topY + bodyH * 0.52f), er)
         }
     }
 }

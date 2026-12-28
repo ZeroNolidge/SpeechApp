@@ -335,6 +335,7 @@ fun KidScreen(
     /** Optional extra control(s) in the top bar right next to the title chip (e.g. step stone button). */
     topExtra: (@Composable RowScope.() -> Unit)? = null,
     hideTitleWhenTight: Boolean = false,
+    titleContent: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     SpeakOnOpen(spoken)
@@ -356,7 +357,8 @@ fun KidScreen(
                         horizontalArrangement = Arrangement.spacedBy(if (tight) 6.dp else 10.dp),
                     ) {
                         if (!(hideTitleWhenTight && tight)) {
-                            PaperChip(title, fontSize = (if (tight) 18 else 22).sp, maxLines = 1, horizontalPadding = if (tight) 6.dp else 12.dp)
+                            if (titleContent != null) titleContent()
+                            else PaperChip(title, fontSize = (if (tight) 18 else 22).sp, maxLines = 1, horizontalPadding = if (tight) 6.dp else 12.dp)
                         }
                         topExtra()
                     }

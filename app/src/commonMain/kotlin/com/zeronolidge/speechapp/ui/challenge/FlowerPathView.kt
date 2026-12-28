@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,14 +34,15 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.zeronolidge.speechapp.logic.Cell
 import com.zeronolidge.speechapp.logic.Cmd
 import com.zeronolidge.speechapp.logic.FlowerOutcome
 import com.zeronolidge.speechapp.logic.FlowerPath
 import com.zeronolidge.speechapp.logic.FlowerPuzzle
-import com.zeronolidge.speechapp.logic.FlowerRequest
 import com.zeronolidge.speechapp.logic.FlowerRung
 import com.zeronolidge.speechapp.logic.FlowerSize
 import com.zeronolidge.speechapp.logic.FlowerSpec
@@ -49,24 +50,22 @@ import com.zeronolidge.speechapp.logic.FlowerStopWhy
 import com.zeronolidge.speechapp.logic.LadderProgress
 import com.zeronolidge.speechapp.logic.PathScenery
 import com.zeronolidge.speechapp.logic.PlacedFlower
-import com.zeronolidge.speechapp.logic.RoryGames
 import com.zeronolidge.speechapp.logic.Species
-import com.zeronolidge.speechapp.ui.components.LocalApp
 import com.zeronolidge.speechapp.ui.art.Critter
-import com.zeronolidge.speechapp.ui.layout.LocalKidLayout
-import com.zeronolidge.speechapp.ui.theme.Kid
+import com.zeronolidge.speechapp.ui.components.LocalApp
 import com.zeronolidge.speechapp.ui.components.PaperArrowButton
+import com.zeronolidge.speechapp.ui.theme.Kid
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.min
 
-/** Test/screenshot hook for Rory's Flower Path (#test=flower&rung=1..7&picker=1). */
 internal val LocalFlowerVaseAdd = androidx.compose.runtime.compositionLocalOf<(FlowerSpec) -> Unit> { {} }
 
+/** Test/screenshot hook for Rory's Flower Path (#test=FLOWER_PATH&rung=1..7&picker=1&stage=start|mid|wrong|win). */
 object FlowerPathShot {
     var rung: Int? = null
     var solved: Int? = null
     var picker: Boolean = false
+    var stage: String? = null
 }
 
 @Composable
@@ -79,6 +78,7 @@ internal fun FlowerPathView(
     val app = LocalApp.current
     val p = app.progress
     val shot = FlowerPathShot.rung
+    val stage = FlowerPathShot.stage
     val maxRung = FlowerRung.entries.lastIndex
     var prog by remember {
         mutableStateOf(
@@ -95,19 +95,64 @@ internal fun FlowerPathView(
     var won by remember(puzzle) { mutableStateOf(false) }
     var tried by remember(puzzle) { mutableStateOf(false) }
     var bumpAt by remember(puzzle) { mutableStateOf<Cell?>(null) }
+    var question by remember(puzzle) { mutableStateOf(false) }
 
-    // Picked flower cells (shown gray with drawn gray checkmark)
+    // Picked / sorted flower cells (shown gray with drawn gray checkmark)
     val pickedCells = remember(puzzle) { mutableStateListOf<Cell>() }
-    // Rung 6 (Baskets) state
+    // Rung 6 (Baskets) state: no basket tap — one basket glows steadily as the active target.
     var roryStart by remember(puzzle) { mutableStateOf(puzzle.start) }
-    var pendingBasket by remember(puzzle) { mutableStateOf<PlacedFlower?>(null) }
+    var targetSize by remember(puzzle) {
+        mutableStateOf(if (rung == FlowerRung.BASKETS) FlowerPath.nextBasketTarget(puzzle, emptySet()) else null)
+    }
     val bigBasket = remember(puzzle) { mutableStateListOf<FlowerSpec>() }
     val smallBasket = remember(puzzle) { mutableStateListOf<FlowerSpec>() }
+
+    // Short arc/fall animation when a flower drops into the glowing basket on Rung 6
+    var flyingFlower by remember(puzzle) { mutableStateOf<PlacedFlower?>(null) }
+    val flyT = remember(puzzle) { Animatable(0f) }
 
     val rx = remember(puzzle) { Animatable(puzzle.start.col.toFloat()) }
     val ry = remember(puzzle) { Animatable(puzzle.start.row.toFloat()) }
     val hop = remember(puzzle) { Animatable(0f) }
     val scope = rememberCoroutineScope()
+
+    // Deterministic screenshot stages for Rung 6 verification
+    LaunchedEffect(puzzle, stage) {
+        if (rung == FlowerRung.BASKETS && stage != null) {
+            val firstBig = puzzle.flowers.firstOrNull { it.spec.size == FlowerSize.BIG }
+            val firstSmall = puzzle.flowers.firstOrNull { it.spec.size == FlowerSize.SMALL }
+            when (stage) {
+                "mid" -> if (firstBig != null) {
+                    pickedCells.clear(); pickedCells += firstBig.cell
+                    bigBasket.clear(); bigBasket += firstBig.spec
+                    smallBasket.clear()
+                    roryStart = firstBig.cell
+                    rx.snapTo(firstBig.cell.col.toFloat())
+                    ry.snapTo(firstBig.cell.row.toFloat())
+                    targetSize = FlowerPath.nextBasketTarget(puzzle, pickedCells.toSet(), firstBig.spec.size)
+                }
+                "wrong" -> if (firstSmall != null) {
+                    pickedCells.clear(); bigBasket.clear(); smallBasket.clear()
+                    targetSize = FlowerSize.BIG
+                    rx.snapTo(firstSmall.cell.col.toFloat())
+                    ry.snapTo(firstSmall.cell.row.toFloat())
+                    question = true
+                }
+                "win" -> {
+                    pickedCells.clear(); bigBasket.clear(); smallBasket.clear()
+                    puzzle.flowers.forEach { fl ->
+                        pickedCells += fl.cell
+                        if (fl.spec.size == FlowerSize.BIG) bigBasket += fl.spec else smallBasket += fl.spec
+                    }
+                    val last = puzzle.flowers.last()
+                    rx.snapTo(last.cell.col.toFloat())
+                    ry.snapTo(last.cell.row.toFloat())
+                    targetSize = null
+                    won = true
+                }
+            }
+        }
+    }
 
     fun persist(np: LadderProgress) {
         if (shot != null) return
@@ -117,12 +162,13 @@ internal fun FlowerPathView(
 
     fun finish(easy: Boolean) {
         won = true
+        targetSize = null
         persist(prog.solved(easy, maxRung = maxRung))
         val praise = FlowerPath.WIN_LINES[(prog.rung + visits) % FlowerPath.WIN_LINES.size]
         app.reward(area, praise) { done(false) }
     }
 
-    fun calmMiss(realAttempt: Boolean) {
+    fun calmMiss(realAttempt: Boolean, pauseMs: Long = 500L) {
         tried = true
         if (realAttempt) {
             miss()
@@ -131,8 +177,9 @@ internal fun FlowerPathView(
             prog = prog.copy(easy = np.easy, misses = np.misses)
         }
         scope.launch {
-            delay(500)
+            delay(pauseMs)
             bumpAt = null
+            question = false
             rx.snapTo(roryStart.col.toFloat())
             ry.snapTo(roryStart.row.toFloat())
             if (rung != FlowerRung.BASKETS) pickedCells.clear()
@@ -140,13 +187,28 @@ internal fun FlowerPathView(
         }
     }
 
+    suspend fun animateDropIntoBasket(fl: PlacedFlower) {
+        flyingFlower = fl
+        flyT.snapTo(0f)
+        flyT.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
+        flyingFlower = null
+        if (fl.spec.size == FlowerSize.BIG) bigBasket += fl.spec else smallBasket += fl.spec
+    }
+
     fun go() {
-        if (running || won || pendingBasket != null || program.isEmpty()) return
+        if (running || won || program.isEmpty()) return
         running = true
         bumpAt = null
+        question = false
         val plan = program.toList()
         scope.launch {
-            val outcome = FlowerPath.run(puzzle, plan, from = roryStart, alreadySorted = pickedCells.toSet())
+            val outcome = FlowerPath.run(
+                puzzle,
+                plan,
+                from = roryStart,
+                alreadySorted = pickedCells.toSet(),
+                targetSize = targetSize,
+            )
             var countSpoken = 0
             for (i in 1 until outcome.trace.size) {
                 val c = outcome.trace[i]
@@ -154,73 +216,92 @@ internal fun FlowerPathView(
                 launch { ry.animateTo(c.row.toFloat(), tween(250, easing = LinearEasing)) }
                 hop.animateTo(1f, tween(125, easing = FastOutSlowInEasing))
                 hop.animateTo(0f, tween(125, easing = FastOutSlowInEasing))
-                val pickedHere = outcome.picked.firstOrNull { it.cell == c }
-                if (pickedHere != null && c !in pickedCells) {
-                    pickedCells += c
-                    onVaseAdd(pickedHere.spec)
-                    countSpoken++
-                    app.speaker.say(FlowerPath.flowerName(pickedHere.spec.kind))
-                    if (rung == FlowerRung.COUNT) {
-                        delay(420)
-                        app.speaker.say(FlowerPath.countWord(countSpoken))
+                if (rung != FlowerRung.BASKETS) {
+                    val pickedHere = outcome.picked.firstOrNull { it.cell == c }
+                    if (pickedHere != null && c !in pickedCells) {
+                        pickedCells += c
+                        onVaseAdd(pickedHere.spec)
+                        countSpoken++
+                        app.speaker.say(FlowerPath.flowerName(pickedHere.spec.kind))
+                        if (rung == FlowerRung.COUNT) {
+                            delay(420)
+                            app.speaker.say(FlowerPath.countWord(countSpoken))
+                        }
+                        delay(220)
                     }
-                    delay(220)
                 }
             }
             when (outcome) {
-                is FlowerOutcome.Won -> {
-                    delay(350)
-                    finish(!tried)
-                }
-                is FlowerOutcome.PickedForBasket -> {
-                    // Rung 6: Rory stays on this stone and waits for the child to tap the big or small basket.
-                    roryStart = outcome.flower.cell
-                    pendingBasket = outcome.flower
+                is FlowerOutcome.SortedIntoBasket -> {
+                    val fl = outcome.flower
+                    pickedCells += fl.cell
+                    animateDropIntoBasket(fl)
+                    app.speaker.say(FlowerPath.sortedLine(fl.spec.kind, fl.spec.size))
+                    roryStart = fl.cell
                     program.clear()
+                    val next = FlowerPath.nextBasketTarget(puzzle, pickedCells.toSet(), fl.spec.size)
+                    targetSize = next
+                    if (next != null) {
+                        delay(650)
+                        app.speaker.say(FlowerPath.fillBasketLine(next))
+                    }
                     running = false
+                }
+                is FlowerOutcome.Won -> {
+                    if (rung == FlowerRung.BASKETS) {
+                        val fl = outcome.picked.lastOrNull()
+                        if (fl != null && fl.cell !in pickedCells) {
+                            pickedCells += fl.cell
+                            animateDropIntoBasket(fl)
+                            app.speaker.say(FlowerPath.sortedLine(fl.spec.kind, fl.spec.size))
+                            delay(550)
+                        }
+                    } else {
+                        delay(350)
+                    }
+                    finish(!tried)
                 }
                 is FlowerOutcome.Stopped -> {
                     bumpAt = outcome.bumped
                     when (outcome.why) {
-                        FlowerStopWhy.WRONG_FLOWER -> app.speaker.say(FlowerPath.WRONG_FLOWER_LINE)
-                        FlowerStopWhy.WRONG_ORDER -> app.speaker.say(FlowerPath.WRONG_ORDER_LINE)
-                        FlowerStopWhy.SHORT -> app.speaker.say(FlowerPath.SHORT_LINE)
-                        FlowerStopWhy.OFF_PATH -> {}
+                        FlowerStopWhy.WRONG_SIZE -> {
+                            question = true
+                            val wf = outcome.wrongFlower
+                            if (wf != null) app.speaker.say(FlowerPath.wrongSizeLine(wf.spec.kind, wf.spec.size))
+                            calmMiss(FlowerPath.isRealAttempt(puzzle, plan, outcome), pauseMs = 1150L)
+                        }
+                        FlowerStopWhy.WRONG_FLOWER -> {
+                            app.speaker.say(FlowerPath.WRONG_FLOWER_LINE)
+                            calmMiss(FlowerPath.isRealAttempt(puzzle, plan, outcome))
+                        }
+                        FlowerStopWhy.WRONG_ORDER -> {
+                            app.speaker.say(FlowerPath.WRONG_ORDER_LINE)
+                            calmMiss(FlowerPath.isRealAttempt(puzzle, plan, outcome))
+                        }
+                        FlowerStopWhy.SHORT -> {
+                            app.speaker.say(FlowerPath.SHORT_LINE)
+                            calmMiss(FlowerPath.isRealAttempt(puzzle, plan, outcome))
+                        }
+                        FlowerStopWhy.OFF_PATH -> {
+                            calmMiss(FlowerPath.isRealAttempt(puzzle, plan, outcome))
+                        }
                     }
-                    calmMiss(FlowerPath.isRealAttempt(puzzle, plan, outcome))
                 }
             }
-        }
-    }
-
-    fun pickBasket(chosen: FlowerSize) {
-        val held = pendingBasket ?: return
-        if (held.spec.size == chosen) {
-            if (chosen == FlowerSize.BIG) {
-                bigBasket += held.spec
-                app.speaker.say(FlowerPath.BIG_BASKET_LINE)
-            } else {
-                smallBasket += held.spec
-                app.speaker.say(FlowerPath.SMALL_BASKET_LINE)
-            }
-            pendingBasket = null
-            if (pickedCells.size >= puzzle.flowers.size) {
-                scope.launch {
-                    delay(450)
-                    finish(!tried)
-                }
-            }
-        } else {
-            // Gentle calm prompt, no failure sound
-            app.speaker.say(FlowerPath.TRY_OTHER_BASKET)
         }
     }
 
     LaunchedEffect(puzzle) {
-        app.speaker.say(puzzle.spoken)
+        if (stage != null) return@LaunchedEffect
+        if (rung == FlowerRung.BASKETS) {
+            val initTarget = targetSize ?: FlowerSize.BIG
+            app.speaker.say("${puzzle.spoken} ${FlowerPath.fillBasketLine(initTarget)}")
+        } else {
+            app.speaker.say(puzzle.spoken)
+        }
     }
 
-    val enabled = !running && !won && pendingBasket == null
+    val enabled = !running && !won
     fun addCmd(cmd: Cmd) {
         if (!enabled || program.size >= puzzle.maxSlots) return
         program += cmd
@@ -230,6 +311,7 @@ internal fun FlowerPathView(
     }
 
     val goEnabled = enabled && program.isNotEmpty()
+
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val phone = maxWidth < 600.dp
         val screenH = maxHeight
@@ -241,29 +323,44 @@ internal fun FlowerPathView(
                 repeat = false,
                 ringIndex = -1,
                 tappable = false,
-                slotIn = if (phone) 40.dp else if (tight) 46.dp else 60.dp,
+                slotIn = if (phone) 40.dp else if (tight && rung == FlowerRung.BASKETS) 38.dp else if (tight) 46.dp else 56.dp,
                 oneRow = !phone && tight,
                 onSlot = {},
             )
         }
-        val boardArea: @Composable (Modifier) -> Unit = { m ->
-            Column(m, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
-                if (rung != FlowerRung.BASKETS) {
-                    FlowerRequestCard(puzzle, compact = tight)
-                }
-                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    val cell = minOf(maxWidth / puzzle.cols, maxHeight / puzzle.rows)
-                    FlowerBoardCanvas(puzzle, cell, bumpAt, pickedCells.toSet(), rx.value, ry.value, hop.value)
-                }
-                if (rung == FlowerRung.BASKETS) {
-                    FlowerBasketsRow(puzzle.flowers.first().spec, bigBasket, smallBasket, pendingBasket != null, compact = tight, onPick = ::pickBasket)
-                }
+        val basketsView: @Composable () -> Unit = {
+            FlowerBasketsRow(
+                emblemFlower = puzzle.flowers.first().spec,
+                bigFlowers = bigBasket,
+                smallFlowers = smallBasket,
+                activeTarget = targetSize,
+                compact = tight,
+            )
+        }
+        val boardCanvasBox: @Composable (Modifier) -> Unit = { m ->
+            BoxWithConstraints(m, contentAlignment = Alignment.Center) {
+                val cell = minOf(maxWidth / puzzle.cols, maxHeight / puzzle.rows)
+                FlowerBoardCanvas(
+                    pz = puzzle,
+                    cell = cell,
+                    bumpAt = bumpAt,
+                    question = question,
+                    pickedCells = pickedCells.toSet(),
+                    px = rx.value,
+                    py = ry.value,
+                    hop = hop.value,
+                    flyingFlower = flyingFlower,
+                    flyT = flyT.value,
+                    flyRight = !phone,
+                )
             }
         }
         if (phone) {
             val btn = minOf(maxWidth / 5f, 76.dp)
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                boardArea(Modifier.fillMaxWidth().weight(1f))
+                // Portrait: baskets sit ABOVE the board in the request-card slot (never on bottom edge)
+                if (rung == FlowerRung.BASKETS) basketsView() else FlowerRequestCard(puzzle, compact = false)
+                boardCanvasBox(Modifier.fillMaxWidth().weight(1f))
                 strip()
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     LadderCross(btn, enabled) { addCmd(it) }
@@ -276,14 +373,27 @@ internal fun FlowerPathView(
             }
         } else {
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                boardArea(Modifier.weight(1f).fillMaxHeight())
-                Column(Modifier.weight(1.05f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    Modifier.weight(1f).fillMaxHeight(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+                ) {
+                    if (rung != FlowerRung.BASKETS) FlowerRequestCard(puzzle, compact = tight)
+                    boardCanvasBox(Modifier.weight(1f).fillMaxWidth())
+                }
+                Column(
+                    Modifier.weight(1.05f).fillMaxHeight(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(if (tight) 6.dp else 10.dp),
+                ) {
+                    // Landscape: baskets sit BESIDE the board in the right-hand column above the plan strip
+                    if (rung == FlowerRung.BASKETS) basketsView()
                     strip()
                     Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                        LadderCross(if (tight) 64.dp else 88.dp, enabled) { addCmd(it) }
+                        LadderCross(if (tight && rung == FlowerRung.BASKETS) 48.dp else if (tight) 58.dp else 84.dp, enabled) { addCmd(it) }
                         val undoGo: @Composable () -> Unit = {
-                            UndoButton(60.dp, enabled && program.isNotEmpty()) { undo() }
-                            PaperArrowButton(Kid.good, size = 96.dp, arrowColor = Color.White, enabled = goEnabled) { go() }
+                            UndoButton(if (tight) 52.dp else 60.dp, enabled && program.isNotEmpty()) { undo() }
+                            PaperArrowButton(Kid.good, size = if (tight) 80.dp else 94.dp, arrowColor = Color.White, enabled = goEnabled) { go() }
                         }
                         if (tight) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { undoGo() }
@@ -302,10 +412,14 @@ private fun FlowerBoardCanvas(
     pz: FlowerPuzzle,
     cell: Dp,
     bumpAt: Cell?,
+    question: Boolean,
     pickedCells: Set<Cell>,
     px: Float,
     py: Float,
     hop: Float,
+    flyingFlower: PlacedFlower?,
+    flyT: Float,
+    flyRight: Boolean,
 ) {
     val scenery = remember(pz) { PathScenery.forFlower(pz.rows, pz.cols, pz.stones, pz.rung.ordinal * 10 + pz.variant) }
     val bw = cell * pz.cols
@@ -318,7 +432,7 @@ private fun FlowerBoardCanvas(
             drawRoundRect(Color(0xFF7EC850), Offset.Zero, size, CornerRadius(cs * 0.24f))
             drawRoundRect(Color.White, Offset.Zero, size, CornerRadius(cs * 0.24f), style = Stroke(cs * 0.045f))
 
-            // Scenery (NO decorative flowers — only clover, ferns, butterfly, grass patches, sleeping snake)
+            // Scenery (no decorative flowers, no snake, at most 1 butterfly)
             drawScenery(scenery, cs)
 
             // Stones (solid + B85 sunken pale stones)
@@ -347,6 +461,19 @@ private fun FlowerBoardCanvas(
                 drawFlower(fl.spec, ctr, cs * 0.36f, picked = fl.cell in pickedCells)
             }
 
+            // Short parabolic arc animation for a flower dropping into the active basket
+            if (flyingFlower != null) {
+                val start = Offset((flyingFlower.cell.col + 0.5f) * cs, (flyingFlower.cell.row + 0.5f) * cs)
+                val target = if (flyRight) Offset(size.width + cs * 0.45f, cs * 0.25f) else Offset(size.width * 0.5f, -cs * 0.45f)
+                val t = flyT.coerceIn(0f, 1f)
+                val arcLift = -4f * t * (1f - t) * cs * 0.85f
+                val cur = Offset(
+                    start.x + (target.x - start.x) * t,
+                    start.y + (target.y - start.y) * t + arcLift,
+                )
+                drawFlower(flyingFlower.spec, cur, cs * 0.36f * (1f - 0.22f * t))
+            }
+
             // Gentle bump ring if off-path
             if (bumpAt != null) {
                 val ctr = Offset((bumpAt.col + 0.5f) * cs, (bumpAt.row + 0.5f) * cs)
@@ -360,6 +487,31 @@ private fun FlowerBoardCanvas(
         val yOff = cell * py + (cell - rorySize) / 2f - cell * 0.10f - cell * 0.18f * hop
         Box(Modifier.offset(x = xOff, y = yOff).size(rorySize)) {
             Critter(Species.ROBOT, Modifier.fillMaxSize(), Color(0xFFFFCC80), animate = false)
+        }
+
+        // Confused "?" bubble reused from Path Steps (level with Rory's head, 6 dp to his right or left at edge)
+        if (question) {
+            val orange = Color(0xFFE67E22)
+            val qSize = cell * 0.36f
+            val headRight = xOff + rorySize * 0.78f
+            val headLeft = xOff + rorySize * 0.22f
+            val headMid = yOff + rorySize * 0.46f
+            val right = headRight + 6.dp
+            val qx = if (right + qSize <= bw) right else (headLeft - 6.dp - qSize).coerceAtLeast(0.dp)
+            val qy = (headMid - qSize / 2f).coerceAtLeast(2.dp)
+            Box(Modifier.offset(qx, qy).size(qSize)) {
+                Canvas(Modifier.fillMaxSize()) {
+                    drawCircle(Color.White)
+                    drawCircle(orange, style = Stroke(size.width * 0.07f))
+                }
+                Text(
+                    "?",
+                    Modifier.align(Alignment.Center),
+                    fontSize = (cell.value * 0.24f).sp,
+                    fontWeight = FontWeight.Bold,
+                    color = orange,
+                )
+            }
         }
     }
 }

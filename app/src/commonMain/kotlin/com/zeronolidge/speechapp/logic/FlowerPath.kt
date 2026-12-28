@@ -73,15 +73,15 @@ data class FlowerPuzzle(
     fun flowerAt(c: Cell): PlacedFlower? = flowers.firstOrNull { it.cell == c }
 }
 
-enum class FlowerStopWhy { OFF_PATH, WRONG_FLOWER, WRONG_ORDER, SHORT }
+enum class FlowerStopWhy { OFF_PATH, WRONG_FLOWER, WRONG_ORDER, WRONG_SIZE, SHORT }
 
 sealed interface FlowerOutcome {
     val trace: List<Cell>
     /** Flowers picked along this run (in walk order). */
     val picked: List<PlacedFlower>
     data class Won(override val trace: List<Cell>, override val picked: List<PlacedFlower>) : FlowerOutcome
-    /** Rung 6: Rory walked to a flower and picked it; now the child taps the big or small basket. */
-    data class PickedForBasket(
+    /** Rung 6: Rory landed on a flower matching the active basket's size; it drops into the basket. */
+    data class SortedIntoBasket(
         override val trace: List<Cell>,
         override val picked: List<PlacedFlower>,
         val flower: PlacedFlower,
@@ -91,6 +91,7 @@ sealed interface FlowerOutcome {
         override val picked: List<PlacedFlower>,
         val why: FlowerStopWhy,
         val bumped: Cell? = null,
+        val wrongFlower: PlacedFlower? = null,
     ) : FlowerOutcome
 }
 
@@ -105,12 +106,53 @@ object FlowerPath {
         "You checked your plan!",
     )
 
-    const val TRY_OTHER_BASKET = "Try the other basket!"
-    const val BIG_BASKET_LINE = "In the big basket!"
-    const val SMALL_BASKET_LINE = "In the small basket!"
+    const val BASKETS_INTRO = "Rory needs flowers for his baskets! Fill the glowing basket."
+    const val FILL_BIG_BASKET = "Fill the big basket!"
+    const val FILL_SMALL_BASKET = "Fill the small basket!"
     const val WRONG_FLOWER_LINE = "Let's check the picture and try again!"
     const val WRONG_ORDER_LINE = "Check which flower comes first!"
     const val SHORT_LINE = "Rory needs a few more steps!"
+
+    fun fillBasketLine(size: FlowerSize): String =
+        if (size == FlowerSize.BIG) FILL_BIG_BASKET else FILL_SMALL_BASKET
+
+    /** Spoken when a flower drops into the glowing basket on Rung 6 (all 4 Rung 6 kinds x 2 sizes). */
+    fun sortedLine(kind: FlowerKind, size: FlowerSize): String = when (kind) {
+        FlowerKind.DAISY -> if (size == FlowerSize.BIG) "A big daisy!" else "A small daisy!"
+        FlowerKind.TULIP -> if (size == FlowerSize.BIG) "A big tulip!" else "A small tulip!"
+        FlowerKind.SUNFLOWER -> if (size == FlowerSize.BIG) "A big sunflower!" else "A small sunflower!"
+        FlowerKind.ROSE -> if (size == FlowerSize.BIG) "A big rose!" else "A small rose!"
+        FlowerKind.SNOWDROP -> if (size == FlowerSize.BIG) "A big snowdrop!" else "A small snowdrop!"
+    }
+
+    /** Spoken when Rory lands on a wrong-size flower on Rung 6 (Ruby's kind- and size-specific lines). */
+    fun wrongSizeLine(kind: FlowerKind, actualSize: FlowerSize): String = when (kind) {
+        FlowerKind.DAISY -> if (actualSize == FlowerSize.SMALL) "That's a small daisy. Let's find a big one!" else "That's a big daisy. Let's find a small one!"
+        FlowerKind.TULIP -> if (actualSize == FlowerSize.SMALL) "That's a small tulip. Let's find a big one!" else "That's a big tulip. Let's find a small one!"
+        FlowerKind.SUNFLOWER -> if (actualSize == FlowerSize.SMALL) "That's a small sunflower. Let's find a big one!" else "That's a big sunflower. Let's find a small one!"
+        FlowerKind.ROSE -> if (actualSize == FlowerSize.SMALL) "That's a small rose. Let's find a big one!" else "That's a big rose. Let's find a small one!"
+        FlowerKind.SNOWDROP -> if (actualSize == FlowerSize.SMALL) "That's a small snowdrop. Let's find a big one!" else "That's a big snowdrop. Let's find a small one!"
+    }
+
+    /**
+     * Pick the next active target basket on Rung 6:
+     * - Starts with BIG (if any big flower remains, else SMALL).
+     * - Alternates between BIG and SMALL while flowers of the opposite size remain;
+     *   otherwise picks whichever size is left; null when all flowers are sorted.
+     */
+    fun nextBasketTarget(
+        p: FlowerPuzzle,
+        alreadySorted: Set<Cell>,
+        lastSize: FlowerSize? = null,
+    ): FlowerSize? {
+        val rem = p.flowers.filter { it.cell !in alreadySorted }
+        if (rem.isEmpty()) return null
+        if (lastSize == null) {
+            return if (rem.any { it.spec.size == FlowerSize.BIG }) FlowerSize.BIG else FlowerSize.SMALL
+        }
+        val opposite = if (lastSize == FlowerSize.BIG) FlowerSize.SMALL else FlowerSize.BIG
+        return if (rem.any { it.spec.size == opposite }) opposite else lastSize
+    }
 
     fun countWord(n: Int): String = when (n) {
         1 -> "One!"
@@ -394,7 +436,7 @@ object FlowerPath {
                         PlacedFlower(Cell(2, 0), FlowerSpec(FlowerKind.DAISY, FlowerColor.WHITE, FlowerSize.SMALL)),
                     ),
                     FlowerRequest.SortBaskets,
-                    "Sort the flowers! Big ones in the big basket, small ones in the small basket.",
+                    BASKETS_INTRO,
                 )
                 1 -> FlowerPuzzle(
                     rung, v, 3, 4, LOOP_4X3, setOf(Cell(1, 0), Cell(2, 0)), Cell(0, 0),
@@ -404,7 +446,7 @@ object FlowerPath {
                         PlacedFlower(Cell(2, 1), FlowerSpec(FlowerKind.TULIP, FlowerColor.RED, FlowerSize.SMALL)),
                     ),
                     FlowerRequest.SortBaskets,
-                    "Sort the flowers! Big ones in the big basket, small ones in the small basket.",
+                    BASKETS_INTRO,
                 )
                 2 -> FlowerPuzzle(
                     rung, v, 3, 4, LOOP_4X3_CROSS, setOf(Cell(1, 1), Cell(1, 2)), Cell(0, 0),
@@ -414,7 +456,7 @@ object FlowerPath {
                         PlacedFlower(Cell(2, 3), FlowerSpec(FlowerKind.SUNFLOWER, FlowerColor.YELLOW, FlowerSize.BIG)),
                     ),
                     FlowerRequest.SortBaskets,
-                    "Sort the flowers! Big ones in the big basket, small ones in the small basket.",
+                    BASKETS_INTRO,
                 )
                 else -> FlowerPuzzle(
                     rung, v, 3, 4, LOOP_4X3, emptySet(), Cell(2, 0),
@@ -424,7 +466,7 @@ object FlowerPath {
                         PlacedFlower(Cell(2, 2), FlowerSpec(FlowerKind.ROSE, FlowerColor.RED, FlowerSize.SMALL)),
                     ),
                     FlowerRequest.SortBaskets,
-                    "Sort the flowers! Big ones in the big basket, small ones in the small basket.",
+                    BASKETS_INTRO,
                 )
             }
 
@@ -494,6 +536,7 @@ object FlowerPath {
         plan: List<Cmd>,
         from: Cell = p.start,
         alreadySorted: Set<Cell> = emptySet(),
+        targetSize: FlowerSize? = null,
     ): FlowerOutcome {
         val trace = mutableListOf(from)
         val picked = mutableListOf<PlacedFlower>()
@@ -573,17 +616,28 @@ object FlowerPath {
                 else FlowerOutcome.Stopped(trace, picked, FlowerStopWhy.SHORT)
             is FlowerRequest.SortBaskets -> {
                 val landed = p.flowerAt(pos)
-                if (landed != null && landed.cell !in alreadySorted) {
-                    FlowerOutcome.PickedForBasket(trace, listOf(landed), landed)
-                } else {
-                    FlowerOutcome.Stopped(trace, emptyList(), FlowerStopWhy.SHORT)
+                val want = targetSize ?: nextBasketTarget(p, alreadySorted)
+                when {
+                    landed == null || landed.cell in alreadySorted ->
+                        FlowerOutcome.Stopped(trace, emptyList(), FlowerStopWhy.SHORT)
+                    want == null || landed.spec.size == want -> {
+                        if (alreadySorted.size + 1 >= p.flowers.size) FlowerOutcome.Won(trace, listOf(landed))
+                        else FlowerOutcome.SortedIntoBasket(trace, listOf(landed), landed)
+                    }
+                    else ->
+                        FlowerOutcome.Stopped(trace, emptyList(), FlowerStopWhy.WRONG_SIZE, wrongFlower = landed)
                 }
             }
         }
     }
 
-    /** BFS solver: finds a shortest winning plan (for Rung 6, a shortest plan to an unpicked flower). */
-    fun solve(p: FlowerPuzzle, from: Cell = p.start, alreadySorted: Set<Cell> = emptySet()): List<Cmd>? {
+    /** BFS solver: finds a shortest winning plan (for Rung 6, a shortest plan to a flower matching [targetSize]). */
+    fun solve(
+        p: FlowerPuzzle,
+        from: Cell = p.start,
+        alreadySorted: Set<Cell> = emptySet(),
+        targetSize: FlowerSize? = null,
+    ): List<Cmd>? {
         val dirs = listOf(Cmd.UP, Cmd.DOWN, Cmd.LEFT, Cmd.RIGHT)
         data class State(val cell: Cell, val mask: Int)
         val startState = State(from, 0)
@@ -595,8 +649,8 @@ object FlowerPath {
         while (q.isNotEmpty()) {
             val (st, path) = q.removeFirst()
             if (path.isNotEmpty()) {
-                val out = run(p, path, from, alreadySorted)
-                if (out is FlowerOutcome.Won || out is FlowerOutcome.PickedForBasket) return path
+                val out = run(p, path, from, alreadySorted, targetSize)
+                if (out is FlowerOutcome.Won || out is FlowerOutcome.SortedIntoBasket) return path
             }
             if (path.size >= maxLen) continue
             for (d in dirs) {

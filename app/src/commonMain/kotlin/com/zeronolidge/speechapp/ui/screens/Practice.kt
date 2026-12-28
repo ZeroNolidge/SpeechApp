@@ -466,13 +466,15 @@ fun PracticeGameScreen(kind: PracticeKind, nav: Nav) {
     androidx.compose.runtime.CompositionLocalProvider(
         com.zeronolidge.speechapp.ui.challenge.LocalFlowerVaseAdd provides { spec -> vaseFlowers += spec }
     ) {
+    val showFlowerVase = isFlower && stepProg.rung != com.zeronolidge.speechapp.logic.FlowerRung.BASKETS.ordinal
     KidScreen(
         kind.emoji, nav.home, kind.spoken, onBack = nav.back,
-        hideTitleWhenTight = isFlower,
+        hideTitleWhenTight = showFlowerVase,
+        titleContent = if (isFlower) { { com.zeronolidge.speechapp.ui.challenge.NeutralFlowerChip() } } else null,
         topExtra = if (hasPicker) {
             {
                 com.zeronolidge.speechapp.ui.challenge.StepPickerButton(stepProg.rung + 1) { pickerOpen = true }
-                if (isFlower) {
+                if (showFlowerVase) {
                     com.zeronolidge.speechapp.ui.challenge.FlowerVase(vaseFlowers)
                 }
             }
