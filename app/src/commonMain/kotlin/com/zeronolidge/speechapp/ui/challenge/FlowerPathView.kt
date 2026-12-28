@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zeronolidge.speechapp.logic.Cell
 import com.zeronolidge.speechapp.logic.Cmd
+import com.zeronolidge.speechapp.logic.FlowerKind
 import com.zeronolidge.speechapp.logic.FlowerOutcome
 import com.zeronolidge.speechapp.logic.FlowerPath
 import com.zeronolidge.speechapp.logic.FlowerPuzzle
@@ -242,8 +243,9 @@ internal fun FlowerPathView(
                     val next = FlowerPath.nextBasketTarget(puzzle, pickedCells.toSet(), fl.spec.size)
                     targetSize = next
                     if (next != null) {
-                        delay(650)
-                        app.speaker.say(FlowerPath.fillBasketLine(next))
+                        // Aida: after the sorted line, announce the next target ("Now fill the ... basket!"),
+                        // whether or not the target switched.
+                        app.speaker.then(FlowerPath.nowFillBasketLine(next))
                     }
                     running = false
                 }
@@ -489,16 +491,41 @@ private fun FlowerBoardCanvas(
             Critter(Species.ROBOT, Modifier.fillMaxSize(), Color(0xFFFFCC80), animate = false)
         }
 
-        // Confused "?" bubble reused from Path Steps (level with Rory's head, 6 dp to his right or left at edge)
+        // Confused "?" bubble: straight above Rory's head, centered on him, kept inside the board,
+        // and kept clear of a flower on the stone directly above him (Ruby, rung 6 review).
         if (question) {
             val orange = Color(0xFFE67E22)
-            val qSize = cell * 0.36f
-            val headRight = xOff + rorySize * 0.78f
-            val headLeft = xOff + rorySize * 0.22f
-            val headMid = yOff + rorySize * 0.46f
-            val right = headRight + 6.dp
-            val qx = if (right + qSize <= bw) right else (headLeft - 6.dp - qSize).coerceAtLeast(0.dp)
-            val qy = (headMid - qSize / 2f).coerceAtLeast(2.dp)
+            var qSize = cell * 0.36f
+            val cx = cell * px + cell / 2f
+            // Top of Rory's antenna ball (art y ~12.5 of 100, +OY 15; box top yOff, u = rorySize/100).
+            val antennaTop = yOff + rorySize * 0.275f
+            val gap = cell * 0.03f
+            // Lowest point of a flower on the stone directly above Rory, if any.
+            val above = pz.flowers.firstOrNull {
+                it.cell.row == kotlin.math.round(py).toInt() - 1 && it.cell.col == kotlin.math.round(px).toInt()
+            }
+            var limitTop = 2.dp
+            if (above != null) {
+                val scale = when (above.spec.size) {
+                    FlowerSize.BIG -> 1.18f
+                    FlowerSize.SMALL -> 0.66f
+                    else -> 1.0f
+                }
+                val r = cell * 0.36f * scale
+                val cyA = cell * (above.cell.row + 0.5f)
+                val bottom = if (above.spec.kind == FlowerKind.SNOWDROP) cyA + r * 0.95f else cyA + r * 0.82f
+                limitTop = bottom + gap
+            }
+            var qy = antennaTop - gap - qSize
+            if (qy < limitTop) {
+                // Not enough room above (top row, or a flower above): shrink to fit rather than
+                // slide down onto a side neighbour, down to a readable minimum.
+                val room = antennaTop - gap - limitTop
+                if (room < qSize) qSize = maxOf(room, cell * 0.24f)
+                qy = antennaTop - gap - qSize
+                if (qy < limitTop) qy = limitTop
+            }
+            val qx = (cx - qSize / 2f).coerceIn(2.dp, bw - qSize - 2.dp)
             Box(Modifier.offset(qx, qy).size(qSize)) {
                 Canvas(Modifier.fillMaxSize()) {
                     drawCircle(Color.White)
@@ -507,7 +534,7 @@ private fun FlowerBoardCanvas(
                 Text(
                     "?",
                     Modifier.align(Alignment.Center),
-                    fontSize = (cell.value * 0.24f).sp,
+                    fontSize = (qSize.value * 0.66f).sp,
                     fontWeight = FontWeight.Bold,
                     color = orange,
                 )

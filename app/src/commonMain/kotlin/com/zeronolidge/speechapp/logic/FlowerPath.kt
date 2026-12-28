@@ -117,6 +117,13 @@ object FlowerPath {
         if (size == FlowerSize.BIG) FILL_BIG_BASKET else FILL_SMALL_BASKET
 
     /** Spoken when a flower drops into the glowing basket on Rung 6 (all 4 Rung 6 kinds x 2 sizes). */
+    const val NOW_FILL_BIG_BASKET = "Now fill the big basket!"
+    const val NOW_FILL_SMALL_BASKET = "Now fill the small basket!"
+
+    /** Spoken after a successful sort on Rung 6 (after the sorted line) to announce the next target. */
+    fun nowFillBasketLine(size: FlowerSize): String =
+        if (size == FlowerSize.BIG) NOW_FILL_BIG_BASKET else NOW_FILL_SMALL_BASKET
+
     fun sortedLine(kind: FlowerKind, size: FlowerSize): String = when (kind) {
         FlowerKind.DAISY -> if (size == FlowerSize.BIG) "A big daisy!" else "A small daisy!"
         FlowerKind.TULIP -> if (size == FlowerSize.BIG) "A big tulip!" else "A small tulip!"

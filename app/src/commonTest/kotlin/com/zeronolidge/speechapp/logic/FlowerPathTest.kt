@@ -120,6 +120,17 @@ class FlowerPathTest {
     }
 
     @Test
+    fun rung6AnnouncesNextTargetAfterEverySort() {
+        assertEquals("Now fill the big basket!", FlowerPath.nowFillBasketLine(FlowerSize.BIG))
+        assertEquals("Now fill the small basket!", FlowerPath.nowFillBasketLine(FlowerSize.SMALL))
+        assertEquals("Fill the big basket!", FlowerPath.fillBasketLine(FlowerSize.BIG))
+        val p = FlowerPath.puzzle(FlowerRung.BASKETS, 0)
+        // After sorting a big flower, the next target is small (switch) and gets announced.
+        val big = p.flowers.first { it.spec.size == FlowerSize.BIG }
+        assertEquals(FlowerSize.SMALL, FlowerPath.nextBasketTarget(p, setOf(big.cell), FlowerSize.BIG))
+    }
+
+    @Test
     fun rung6WrongSizeStopsWithWrongSizeAndLeavesFlowerPut() {
         val p = FlowerPath.puzzle(FlowerRung.BASKETS, 0) // BIG at (0,3),(2,1), SMALL at (2,0)
         // Target is BIG, but route ends on SMALL at (2,0)
