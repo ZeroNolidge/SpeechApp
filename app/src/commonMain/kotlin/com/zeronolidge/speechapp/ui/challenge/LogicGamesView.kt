@@ -189,6 +189,7 @@ internal fun SignsView(area: String, miss: () -> Unit, done: (revealed: Boolean)
                         SignsStopWhy.WRONG_ANSWER -> SignsPath.WRONG_ANSWER_LINE
                         SignsStopWhy.SHORT -> SignsPath.SHORT_LINE
                         SignsStopWhy.BUMP -> null
+                        SignsStopWhy.MISSED_SIGNS -> SignsPath.MISSED_SIGNS_LINE
                     }
                     Triple(o.path, EndState(false, true, line, SignsPath.isRealAttempt(puzzle, plan, o)), false)
                 }
@@ -377,7 +378,7 @@ private fun LogicBoard(
     prints: List<Pair<Cell, Cmd>>, question: Boolean, won: Boolean,
     extras: androidx.compose.ui.graphics.drawscope.DrawScope.(Float) -> Unit,
 ) {
-    val scenery = remember(stones, salt) { PathScenery.forFlower(rows, cols, stones, salt) }
+    val scenery = remember(stones, salt) { if (salt < 500) PathScenery.forOdd(rows, cols, stones, salt) else PathScenery.forFlower(rows, cols, stones, salt) }
     Box(Modifier.size(cell * cols, cell * rows)) {
         Canvas(Modifier.fillMaxSize()) {
             val cs = size.width / cols

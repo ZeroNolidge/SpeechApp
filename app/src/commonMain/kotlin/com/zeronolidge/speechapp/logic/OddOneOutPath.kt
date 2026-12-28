@@ -53,8 +53,8 @@ sealed interface OddOutcome {
 }
 
 object OddOneOutPath {
-    const val TITLE = "Odd One Out"
-    const val SPOKEN_TITLE = "Odd One Out!"
+    const val TITLE = "Rory's Odd One Out"
+    const val SPOKEN_TITLE = "Rory's Odd One Out!"
     const val INTRO = "Which one doesn't belong? Walk Rory to it!"
     const val WRONG_LINE = "Look again! Which one doesn't belong?"
     const val NO_THING_LINE = "Walk Rory to one of the pictures!"

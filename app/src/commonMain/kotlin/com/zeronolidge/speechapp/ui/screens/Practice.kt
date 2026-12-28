@@ -193,14 +193,14 @@ private fun PracticeGridTile(emoji: String, label: String, color: Color, framed:
             val shown = when (rory) {
                 PracticeKind.PATH_STEPS -> "Rory's\nPath Steps"
                 PracticeKind.FLOWER_PATH -> "Rory's\nFlower Path"
-                PracticeKind.ODD_ONE_OUT -> "Odd One\nOut"
+                PracticeKind.ODD_ONE_OUT -> "Rory's\nOdd One Out"
                 PracticeKind.SIGNS -> "Rory's\nSigns"
                 else -> label
             }
             val fitSample = when (rory) {
                 PracticeKind.PATH_STEPS -> "Path Steps"
                 PracticeKind.FLOWER_PATH -> "Flower Path"
-                PracticeKind.ODD_ONE_OUT -> "Odd One"
+                PracticeKind.ODD_ONE_OUT -> "Odd One Out"
                 PracticeKind.SIGNS -> "Rory's Signs"
                 else -> label
             }

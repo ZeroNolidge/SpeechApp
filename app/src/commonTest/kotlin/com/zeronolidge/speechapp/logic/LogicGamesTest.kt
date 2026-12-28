@@ -101,6 +101,62 @@ class LogicGamesTest {
         assertTrue(bad is SignsOutcome.Stopped && bad.why == SignsStopWhy.RULE)
     }
 
+    /** All rule-obeying walks (revisits allowed) of up to [limit] arrows, as plans. */
+    private fun ruleObeyingPlans(p: SignsPuzzle, limit: Int = 8): List<List<Cmd>> {
+        val out = mutableListOf<List<Cmd>>()
+        fun walk(pos: Cell, plan: List<Cmd>) {
+            if (plan.isNotEmpty()) out += plan
+            if (plan.size >= limit) return
+            val rule = SignsPath.ruleLeaving(p, pos)
+            for (a in arrows) {
+                if (rule != null && rule.arrow != a) continue
+                val to = pos.step(PathLadder.dir(a))
+                if (to in p.stones) walk(to, plan + a)
+            }
+        }
+        walk(p.start, emptyList())
+        return out
+    }
+
+    @Test
+    fun signsRungsThreeAndFourEveryWinVisitsBothSignStones() {
+        for (rung in listOf(SignsRung.TWO_RULES, SignsRung.NOT)) for (v in 0..3) {
+            val p = SignsPath.puzzle(rung, v)
+            var wins = 0
+            var goalWithoutBoth = 0
+            for (plan in ruleObeyingPlans(p)) {
+                val o = SignsPath.run(p, plan)
+                if (o is SignsOutcome.Won) {
+                    wins++
+                    assertTrue(p.ruleStones.all { it.cell in o.path }, "$rung v$v win $plan skipped a sign stone")
+                }
+                if (o is SignsOutcome.Stopped && o.why == SignsStopWhy.MISSED_SIGNS) {
+                    goalWithoutBoth++
+                    assertEquals(p.goal, o.path.last())
+                }
+                // Reaching the goal is never a win unless both sign stones were visited.
+                if (plan.isNotEmpty() && o.path.last() == p.goal && p.ruleStones.any { it.cell !in o.path }) {
+                    assertFalse(o is SignsOutcome.Won, "$rung v$v")
+                }
+            }
+            assertTrue(wins > 0, "$rung v$v has winning routes")
+            val solved = SignsPath.solve(p)
+            assertNotNull(solved)
+            assertTrue(SignsPath.run(p, solved) is SignsOutcome.Won, "$rung v$v solver plan wins")
+            println("SIGNS $rung v$v wins=$wins goalWithoutBoth=$goalWithoutBoth")
+        }
+    }
+
+    @Test
+    fun oddOneOutBoardsHaveNoButterfliesOrObjectScenery() {
+        for (rung in OddRung.entries) for (v in 0..3) {
+            val p = OddOneOutPath.puzzle(rung, v)
+            val sc = PathScenery.forOdd(p.rows, p.cols, p.stones, 400 + rung.ordinal * 10 + p.variant)
+            assertEquals(0, sc.items.count { it.kind == DecorKind.BUTTERFLY }, "$rung v$v butterflies")
+            assertTrue(sc.items.all { it.kind == DecorKind.CLOVER || it.kind == DecorKind.FERN }, "$rung v$v only clover and ferns: ${sc.items.map { it.kind }}")
+        }
+    }
+
     @Test
     fun signsVariantsDiffer() {
         for (rung in SignsRung.entries) {

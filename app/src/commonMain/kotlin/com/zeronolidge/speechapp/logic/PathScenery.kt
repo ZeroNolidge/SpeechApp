@@ -51,6 +51,12 @@ object PathScenery {
     fun forFlower(rows: Int, cols: Int, stones: Set<Cell>, salt: Int): Scenery =
         place(rows, cols, stones, emptyList(), seedOf(rows, cols, stones, salt = 200 + salt), allowFlowers = false, allowSnake = false, maxButterflies = 1)
 
+    /** Odd One Out boards: only clover and ferns, no butterflies or any other animal or object-like scenery. */
+    fun forOdd(rows: Int, cols: Int, stones: Set<Cell>, salt: Int): Scenery {
+        val sc = place(rows, cols, stones, emptyList(), seedOf(rows, cols, stones, salt = 200 + salt), allowFlowers = false, allowSnake = false, maxButterflies = 0)
+        return sc.copy(items = sc.items.filter { it.kind == DecorKind.CLOVER || it.kind == DecorKind.FERN })
+    }
+
     fun forPath(level: RobotLevel, pale: Set<Cell>): Scenery {
         val stones = (0 until level.rows).flatMap { r -> (0 until level.cols).map { c -> Cell(r, c) } }.filter { level.open(it) }.toSet() + pale
         return place(level.rows, level.cols, stones, emptyList(), seedOf(level.rows, level.cols, stones, salt = 50))

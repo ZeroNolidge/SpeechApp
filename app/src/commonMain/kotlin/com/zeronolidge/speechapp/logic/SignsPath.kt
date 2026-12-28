@@ -46,7 +46,7 @@ data class SignsPuzzle(
     val answerYes: Boolean get() = askedColor == SignColor.BLUE
 }
 
-enum class SignsStopWhy { RULE, WRONG_ANSWER, SHORT, BUMP }
+enum class SignsStopWhy { RULE, WRONG_ANSWER, SHORT, BUMP, MISSED_SIGNS }
 
 sealed interface SignsOutcome {
     val path: List<Cell>
@@ -60,8 +60,9 @@ object SignsPath {
     const val SPOKEN_TITLE = "Rory's Signs!"
     const val WRONG_ANSWER_LINE = "Look at the stone again! Is it blue?"
     const val SHORT_LINE = "Rory needs a few more steps!"
-    const val YES_LINE = "Yes! You checked the sign!"
-    const val NO_LINE = "No! You checked the sign!"
+    const val MISSED_SIGNS_LINE = "Rory needs to visit both sign stones!"
+    const val YES_LINE = "Yes, it's blue! You checked the stone!"
+    const val NO_LINE = "No, it's not blue! You checked the stone!"
     val WIN_LINES = listOf("You checked the sign!", "You planned it!", "You thought it through!")
 
     val arrows = listOf(Cmd.UP, Cmd.DOWN, Cmd.LEFT, Cmd.RIGHT)
@@ -98,7 +99,10 @@ object SignsPath {
             if (to !in p.stones) return SignsOutcome.Stopped(path, SignsStopWhy.BUMP)
             pos = to
             path += pos
-            if (p.rung != SignsRung.YES_NO && pos == p.goal) return SignsOutcome.Won(path)
+            if (p.rung != SignsRung.YES_NO && pos == p.goal) {
+                if (missedSigns(p, path)) return SignsOutcome.Stopped(path, SignsStopWhy.MISSED_SIGNS)
+                return SignsOutcome.Won(path)
+            }
         }
         if (p.rung == SignsRung.YES_NO) {
             return when (pos) {
@@ -113,18 +117,28 @@ object SignsPath {
         return SignsOutcome.Stopped(path, SignsStopWhy.SHORT)
     }
 
+    /** Rungs 3 and 4: the goal only counts once every rule stone (both colors) has been visited. */
+    fun missedSigns(p: SignsPuzzle, path: List<Cell>): Boolean =
+        (p.rung == SignsRung.TWO_RULES || p.rung == SignsRung.NOT) && p.ruleStones.any { it.cell !in path }
+
     /** Shortest plan that wins while obeying every rule (breadth first). */
     fun solve(p: SignsPuzzle, from: Cell = p.start): List<Cmd>? {
-        val prev = HashMap<Cell, Pair<Cell, Cmd>?>()
-        prev[from] = null
-        var frontier = listOf(from)
-        fun goal(n: Cell) = if (p.rung == SignsRung.YES_NO) n == (if (p.answerYes) p.yes else p.no) else n == p.goal
+        val need = p.ruleStones.map { it.cell }
+        fun maskOf(c: Cell, m: Int): Int { val i = need.indexOf(c); return if (i < 0) m else m or (1 shl i) }
+        val full = (1 shl need.size) - 1
+        val both = p.rung == SignsRung.TWO_RULES || p.rung == SignsRung.NOT
+        data class N(val c: Cell, val m: Int)
+        val startN = N(from, maskOf(from, 0))
+        val prev = HashMap<N, Pair<N, Cmd>?>()
+        prev[startN] = null
+        var frontier = listOf(startN)
+        fun goal(n: N) = if (p.rung == SignsRung.YES_NO) n.c == (if (p.answerYes) p.yes else p.no) else n.c == p.goal && (!both || n.m == full)
         while (frontier.isNotEmpty()) {
-            val next = mutableListOf<Cell>()
+            val next = mutableListOf<N>()
             for (n in frontier) {
-                if (goal(n) && (n != from || p.rung == SignsRung.YES_NO)) {
+                if (goal(n) && (n.c != from || p.rung == SignsRung.YES_NO)) {
                     val out = mutableListOf<Cmd>()
-                    var k: Cell? = n
+                    var k: N? = n
                     while (k != null) {
                         val pr = prev[k] ?: break
                         out += pr.second
@@ -132,13 +146,17 @@ object SignsPath {
                     }
                     return out.reversed()
                 }
-                val rule = ruleLeaving(p, n)
+                val rule = ruleLeaving(p, n.c)
                 for (a in arrows) {
                     if (rule != null && rule.arrow != a) continue
-                    val to = n.step(dir(a))
-                    if (to in p.stones && to !in prev) {
-                        prev[to] = n to a
-                        next += to
+                    val to = n.c.step(dir(a))
+                    if (to !in p.stones) continue
+                    // Reaching the goal without both sign stones stops the walk there.
+                    if (both && to == p.goal && maskOf(to, n.m) != full) continue
+                    val nn = N(to, maskOf(to, n.m))
+                    if (nn !in prev) {
+                        prev[nn] = n to a
+                        next += nn
                     }
                 }
             }
@@ -153,7 +171,8 @@ object SignsPath {
         val limit = 9
         fun wins(path: List<Cell>): Boolean {
             val end = path.last()
-            return if (p.rung == SignsRung.YES_NO) end == (if (p.answerYes) p.yes else p.no) else end == p.goal
+            if (p.rung == SignsRung.YES_NO) return end == (if (p.answerYes) p.yes else p.no)
+            return end == p.goal && !missedSigns(p, path)
         }
         fun walk(path: List<Cell>) {
             val here = path.last()
@@ -163,7 +182,7 @@ object SignsPath {
             for (a in arrows) {
                 if (rule != null && rule.arrow != a) continue
                 val to = here.step(dir(a))
-                if (to in p.stones && to !in path) walk(path + to)
+                if (to in p.stones && (to !in path || to == p.goal)) walk(path + to)
             }
         }
         walk(listOf(p.start))
