@@ -266,8 +266,11 @@ object StoryGen {
 
     /** A practice word for the current difficulty step, avoiding words already used. */
     fun practiceWord(p: StoryParams, used: Set<String>, rnd: Random): Pair<SpeechSound, Word> {
-        val sounds = SpeechContent.sounds.filter { p.focusSounds.isEmpty() || it.id in p.focusSounds }
-            .ifEmpty { SpeechContent.sounds }
+        // Picked sounds with no story swaps (l, r, ch, th, v, sp, sk, sm) can't give story words that
+        // word listening can tell apart, so stories quietly use the general mix for them. Talk, Pip
+        // and Echo Cave still use those sounds' own words.
+        val picked = SpeechContent.sounds.filter { it.id in p.focusSounds && hasStorySwaps(it) }
+        val sounds = picked.ifEmpty { SpeechContent.sounds }
         val all = sounds.flatMap { s -> s.words.map { s to it } }
         // The quiet speech steps: one word, then two words ("big pig"), then a short sentence.
         val atStep = when (p.speechStep) {
@@ -280,6 +283,11 @@ object StoryGen {
         val pairs = { list: List<Pair<SpeechSound, Word>> -> list.filter { Swaps.hasRealSwap(it.second.text.split(" ").last(), it.first.id) }.ifEmpty { list } }
         return pairs(fresh(atStep)).ifEmpty { fresh(all) }.ifEmpty { all }.random(rnd)
     }
+
+    /** True when some word or phrase of [sound] has a likely swap that is a real word, so stories can use it. */
+    fun hasStorySwaps(sound: SpeechSound): Boolean =
+        sound.words.any { Swaps.hasRealSwap(it.text, sound.id) } ||
+            sound.phrases.any { Swaps.hasRealSwap(it.text.split(" ").last(), sound.id) }
 
     /** A mix of subjects from the lands the hero can reach, always including speech. */
     private fun mixedSubjects(p: StoryParams, rnd: Random): List<Subject> {

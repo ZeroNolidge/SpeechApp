@@ -33,6 +33,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.zeronolidge.speechapp.logic.StoryGen
+import com.zeronolidge.speechapp.data.SpeechContent
 import com.zeronolidge.speechapp.logic.PracticeGroup
 import com.zeronolidge.speechapp.logic.PracticeGroups
 import com.zeronolidge.speechapp.state.Progress
@@ -76,8 +78,10 @@ fun SoundsToPractice(p: Progress) {
         Text(
             when {
                 !on -> "Turn on Talking and sounds to pick sounds."
-                p.focusSounds.isEmpty() -> "Pick 1 or 2. None picked, so stories use every sound."
-                else -> "Most practice words use the sounds you picked."
+                p.focusSounds.isEmpty() -> "Pick 1 or 2. None picked, so talking games use every sound."
+                p.focusSounds.none { id -> SpeechContent.sounds.any { it.id == id && StoryGen.hasStorySwaps(it) } } ->
+                    "Talking games focus on the sounds you picked. Stories use a mix of sounds."
+                else -> "Talking games focus on the sounds you picked."
             },
             fontSize = 14.sp, color = Kid.ink.copy(alpha = 0.7f),
         )
