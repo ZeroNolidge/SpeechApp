@@ -151,6 +151,8 @@ fun IslandMap(
     roryOutfit: Outfit = Outfit(),
     /** Nothing goes in the map's top [keepTop] (a phone's party bunting hangs over it). */
     keepTop: Dp = 0.dp,
+    /** "What to practice": lands whose group is off, drawn faded to about 40% with no star, so they look asleep. */
+    asleep: Set<Land> = emptySet(),
 ) {
     val t = rememberInfiniteTransition(label = "island")
     val slow by t.loop(0f, 1f, 24000, mode = RepeatMode.Restart, easing = LinearEasing, label = "slow")
@@ -367,7 +369,7 @@ fun IslandMap(
             // The island, baked with its broken and fixed places. During a fix moment the same
             // island with that place fixed is baked too, and shown inside a circle that grows from
             // the place's centre: the colour sweep.
-            BakedLayer(listOf("map-island", current, lap, fixedKey(fixed)), depth = 4.dp) { islandArt(current, lap, fixed) }
+            BakedLayer(listOf("map-island", current, lap, fixedKey(fixed), fixedKey(asleep)), depth = 4.dp) { islandArt(current, lap, fixed, asleep) }
             val sweepLand = fixLand?.takeIf { it != Land.CLOUDS }
             if (sweepLand != null) {
                 val sweep = sweepOf(fixT)
@@ -483,7 +485,7 @@ fun IslandMap(
             Land.entries.forEach { land ->
                 val area = MapAreas.of(land)
                 val open = reached(land)
-                val fade = when {
+                val fade = if (land in asleep) 0.4f else when {
                     land == newLand -> 0.65f + 0.35f * clearing.value
                     open -> 1f
                     land == peekLand -> 0.85f
@@ -586,6 +588,7 @@ fun IslandMap(
             // its tap circle stays 44 dp.
             starSpots.forEach { sp ->
                 val stop = (sp.target as MapTarget.Done).stop
+                if (Trail.landAt(stop) in asleep) return@forEach
                 val sd = with(LocalDensity.current) { DpOffset(sp.x.toDp(), sp.y.toDp()) }
                 val plain = Trail.landAt(stop) in fixed
                 val size = if (plain) starTap * 0.62f else sticker
@@ -892,11 +895,11 @@ private fun CaveStop(modifier: Modifier, pressed: Boolean, glow: () -> Float) {
 private fun fixedKey(fixed: Set<Land>) = Land.entries.filter { it in fixed }.joinToString(",") { it.name }
 
 /** The whole island with its places, each broken (sleepy) or fixed. */
-private fun DrawScope.islandArt(current: Int, lap: Int, fixed: Set<Land>) {
+private fun DrawScope.islandArt(current: Int, lap: Int, fixed: Set<Land>, asleep: Set<Land> = emptySet()) {
     island()
     riverBase()
     trail(current, lap)
-    fun place(land: Land, art: DrawScope.(Boolean) -> Unit) = sleepy(land !in fixed) { art(land in fixed) }
+    fun place(land: Land, art: DrawScope.(Boolean) -> Unit) = faded(land in asleep) { sleepy(land !in fixed) { art(land in fixed) } }
     place(Land.FOREST) { forest(Land.FOREST); forestStory(Land.FOREST, it) }
     place(Land.MEADOW) { meadow(Land.MEADOW); meadowStory(Land.MEADOW, it) }
     place(Land.LAGOON) { lagoon(Land.LAGOON); lagoonDock(Land.LAGOON) }
@@ -1558,6 +1561,16 @@ private val SleepyPaint = androidx.compose.ui.graphics.Paint().apply {
     colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(
         androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(0.6f) },
     )
+}
+
+/** A land whose "What to practice" group is off: drawn at about 40% opacity, asleep rather than finished. */
+private val AsleepPaint = androidx.compose.ui.graphics.Paint().apply { alpha = 0.4f }
+
+private inline fun DrawScope.faded(on: Boolean, block: DrawScope.() -> Unit) {
+    if (!on) { block(); return }
+    drawContext.canvas.saveLayer(androidx.compose.ui.geometry.Rect(-size.width, -size.height, size.width * 2f, size.height * 2f), AsleepPaint)
+    block()
+    drawContext.canvas.restore()
 }
 
 private inline fun DrawScope.sleepy(on: Boolean, block: DrawScope.() -> Unit) {

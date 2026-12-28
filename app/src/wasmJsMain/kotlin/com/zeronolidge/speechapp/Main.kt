@@ -271,6 +271,7 @@ private fun WebRoot(services: AppServices) {
             pr.setPracticeGroup(com.zeronolidge.speechapp.logic.PracticeGroup.TALKING, "talking" in on)
             pr.setPracticeGroup(com.zeronolidge.speechapp.logic.PracticeGroup.LOGIC, "logic" in on)
             pr.setPracticeGroup(com.zeronolidge.speechapp.logic.PracticeGroup.NUMBERS, "numbers" in on)
+            pr.setPracticeGroup(com.zeronolidge.speechapp.logic.PracticeGroup.LETTERS, "letters" in on)
         }
         services.testForceFPose = testHasFPose(testHash)
         Regex("&end=(\\d+)").find(testHash)?.groupValues?.get(1)?.toIntOrNull()?.let { com.zeronolidge.speechapp.ui.screens.ReviewTest.endAfter = it }

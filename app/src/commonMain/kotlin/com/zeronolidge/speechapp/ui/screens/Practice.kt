@@ -95,7 +95,7 @@ enum class PracticeKind(val emoji: String, val label: String, val spoken: String
     ADD("➕", "Add", "Let's add!", Kid.numbers),
     TAKE_AWAY("➖", "Take away", "Let's take away!", Kid.numbers),
     NEXT("🔁", "What's next?", "What comes next?", Kid.patterns),
-    ODD("🔍", "Odd one out", "Which one is different?", Kid.patterns),
+    ODD("🔍", "Which is different?", "Which is different?", Kid.patterns),
     // test67: the two robot games, redrawn so they look nothing alike (tiles drawn in RoryTiles).
     ROBOT_ARROWS("👣", RoryGames.PATH_TITLE, "Rory's Path!", Color(0xFFF59AC0)),
     ROBOT_TURNS("🚗", RoryGames.CAR_TITLE, "Rory's Car!", Color(0xFFA9B4F2)),

@@ -1,6 +1,7 @@
 
 package com.zeronolidge.speechapp.logic
 
+import com.zeronolidge.speechapp.data.SpeechContent
 import com.zeronolidge.speechapp.state.Prefs
 import com.zeronolidge.speechapp.state.Progress
 import com.zeronolidge.speechapp.ui.screens.PracticeKind
@@ -50,11 +51,17 @@ class PracticeGroupsTest {
     fun eachGroupHidesItsOwnTilesOnly() {
         val all = PracticeGroups()
         val noTalk = all.toggle(PracticeGroup.TALKING)
-        assertEquals(listOf("NUMBERS", "COUNT", "MORE", "ADD", "TAKE_AWAY", "NEXT", "ODD", "ROBOT_ARROWS", "ROBOT_TURNS", "PATH_STEPS", "FLOWER_PATH", "ODD_ONE_OUT", "SIGNS", "COINS").sorted(), shown(noTalk).sorted())
-        val logicOnly = PracticeGroups(talking = false, logic = true, numbers = false)
+        // Talking off still leaves early reading (Letters and reading).
+        assertEquals(listOf("ABC", "BIG_SMALL", "SMALL_BIG", "SOUND_OUT", "WHICH_WORD", "NUMBERS", "COUNT", "MORE", "ADD", "TAKE_AWAY", "NEXT", "ODD", "ROBOT_ARROWS", "ROBOT_TURNS", "PATH_STEPS", "FLOWER_PATH", "ODD_ONE_OUT", "SIGNS", "COINS").sorted(), shown(noTalk).sorted())
+        assertTrue(noTalk.showsLand(Land.LAGOON) && noTalk.showsLand(Land.CAVES) && !noTalk.showsLand(Land.FOREST))
+        val logicOnly = PracticeGroups(talking = false, logic = true, numbers = false, letters = false)
         assertEquals(listOf("NEXT", "ODD", "ROBOT_ARROWS", "ROBOT_TURNS", "PATH_STEPS", "FLOWER_PATH", "ODD_ONE_OUT", "SIGNS").sorted(), shown(logicOnly).sorted())
-        val talkOnly = PracticeGroups(talking = true, logic = false, numbers = false)
-        assertEquals(listOf("TALK", "ABC", "BIG_SMALL", "SMALL_BIG", "FIRST_SOUND", "SOUND_OUT", "WHICH_WORD").sorted(), shown(talkOnly).sorted())
+        val talkOnly = PracticeGroups(talking = true, logic = false, numbers = false, letters = false)
+        assertEquals(listOf("TALK", "FIRST_SOUND").sorted(), shown(talkOnly).sorted())
+        val lettersOnly = PracticeGroups(talking = false, logic = false, numbers = false, letters = true)
+        assertEquals(listOf("ABC", "BIG_SMALL", "SMALL_BIG", "SOUND_OUT", "WHICH_WORD").sorted(), shown(lettersOnly).sorted())
+        assertEquals(PracticeGroup.LETTERS, PracticeGroups.tileGroup("SOUND_OUT"))
+        assertEquals(PracticeGroup.LETTERS, PracticeGroups.landGroup(Land.CAVES))
         val noNumbers = all.toggle(PracticeGroup.NUMBERS)
         assertTrue(shown(noNumbers).none { it in listOf("NUMBERS", "COUNT", "MORE", "ADD", "TAKE_AWAY", "COINS") })
         assertEquals(menuTiles.size - 6, shown(noNumbers).size)
@@ -64,18 +71,22 @@ class PracticeGroupsTest {
 
     @Test
     fun atLeastOneGroupStaysOn() {
-        var g = PracticeGroups().toggle(PracticeGroup.TALKING).toggle(PracticeGroup.LOGIC)
-        assertEquals(PracticeGroups(false, false, true), g)
+        var g = PracticeGroups().toggle(PracticeGroup.TALKING).toggle(PracticeGroup.LOGIC).toggle(PracticeGroup.LETTERS)
+        assertEquals(PracticeGroups(false, false, true, false), g)
         g = g.toggle(PracticeGroup.NUMBERS)
-        assertEquals(PracticeGroups(false, false, true), g)
+        assertEquals(PracticeGroups(false, false, true, false), g)
         val p = Progress(MemPrefs())
         p.setPracticeGroup(PracticeGroup.TALKING, false)
         p.setPracticeGroup(PracticeGroup.NUMBERS, false)
         p.setPracticeGroup(PracticeGroup.LOGIC, false)
-        assertTrue(p.practiceGroups.logic)
+        p.setPracticeGroup(PracticeGroup.LETTERS, false)
+        assertTrue(p.practiceGroups.letters)
         assertEquals(1, p.practiceGroups.count)
         // A saved "nothing on" reads back as all on.
-        assertEquals(PracticeGroups(), PracticeGroups.decode("000"))
+        assertEquals(PracticeGroups(), PracticeGroups.decode("0000"))
+        // Saved before Letters was its own group: Letters stays on.
+        assertEquals(PracticeGroups(talking = false), PracticeGroups.decode("011"))
+        assertEquals(PracticeGroups(talking = false, letters = false), PracticeGroups.decode("0110"))
     }
 
     @Test
@@ -122,6 +133,7 @@ class PracticeGroupsTest {
         val logic = Progress(MemPrefs())
         logic.setPracticeGroup(PracticeGroup.TALKING, false)
         logic.setPracticeGroup(PracticeGroup.NUMBERS, false)
+        logic.setPracticeGroup(PracticeGroup.LETTERS, false)
         logic.skipHiddenStops()
         assertEquals(Land.PEAKS, Trail.landOf(logic.chapter))
         // Walk a whole lap: no stop on a hidden land.
@@ -132,9 +144,28 @@ class PracticeGroupsTest {
     }
 
     @Test
+    fun emptySoundsToPracticeUsesAGeneralMixNotWeightedToS() {
+        val sFamily = setOf("s", "sp", "sk", "sm")
+        for (step in 0..2) {
+            val counts = mutableMapOf<String, Int>()
+            var n = 0
+            for (seed in 0 until 4000) {
+                val (sound, _) = StoryGen.practiceWord(StoryParams(heroName = "Sam", focusSounds = emptySet(), speechStep = step), emptySet(), Random(seed))
+                counts[sound.id] = (counts[sound.id] ?: 0) + 1
+                n++
+            }
+            val share = counts.filterKeys { it in sFamily }.values.sum().toDouble() / n
+            println("speech step $step, no sounds picked: s/s-blend share $share, per sound: $counts")
+            // A general mix: many different sounds, and s plus the s-blends no more than about their even share.
+            assertTrue(counts.size >= 8, "step $step uses a mix of sounds: $counts")
+            assertTrue(share < 0.25, "step $step s share $share")
+        }
+    }
+
+    @Test
     fun storiesNeverUseAGroupThatIsOff() {
         val params = { g: PracticeGroups -> StoryParams(heroName = "Sam", chapter = 20, reachedLands = Land.entries, groups = g) }
-        for (g in listOf(PracticeGroups(talking = false), PracticeGroups(logic = false), PracticeGroups(numbers = false), PracticeGroups(false, true, false), PracticeGroups(true, false, false))) {
+        for (g in listOf(PracticeGroups(talking = false), PracticeGroups(logic = false), PracticeGroups(numbers = false), PracticeGroups(letters = false), PracticeGroups(false, true, false, false), PracticeGroups(true, false, false, false), PracticeGroups(false, false, false, true))) {
             for (land in Land.entries) for (seed in 0 until 12) {
                 val q = StoryGen.make(land, params(g), Random(seed))
                 assertTrue(q.beats.all { g.shows(it.challenge.subject) }, "$g $land seed $seed: " + q.beats.map { it.challenge.subject })

@@ -175,7 +175,7 @@ object SkillTree {
         game("TAKE_AWAY", SkillBranch.NUMBERS, "Take away", "➖", "taking away", SkillTier.NEXT),
         game("COINS", SkillBranch.NUMBERS, "Market", "💰", "paying at the market", SkillTier.STRETCH),
 
-        game("ODD", SkillBranch.THINKING, "Odd one out", "🔍", "odd one out", SkillTier.START),
+        game("ODD", SkillBranch.THINKING, "Which is different?", "🔍", "which is different", SkillTier.START),
         game("NEXT", SkillBranch.THINKING, "What's next?", "🔁", "what comes next", SkillTier.START),
         game("ROBOT_ARROWS", SkillBranch.THINKING, "Rory's Path", "👣", "Rory's path", SkillTier.NEXT),
         game("ROBOT_TURNS", SkillBranch.THINKING, "Rory's Car", "🚗", "Rory's car", SkillTier.STRETCH),

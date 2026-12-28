@@ -79,14 +79,16 @@ fun GrownUpsScreen(nav: Nav) {
     // test59: two tabs, the page as it was and the Skill tree.
     var tab by remember { mutableStateOf(SkillTreeTest.parentTab) }
     ScreenFrame(onHome = nav.home, top = { PaperChip("Grown-ups ⚙️", fontSize = 24.sp) }) {
-      Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+      BoxWithConstraints(Modifier.fillMaxSize()) {
+      val shortPage = maxHeight < 420.dp
+      Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(if (shortPage) 4.dp else 10.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("Settings & words", "Skill tree").forEachIndexed { i, t ->
                 Box(
                     Modifier.clip(RoundedCornerShape(18.dp))
                         .background(if (tab == i) Kid.ink else Color.White)
                         .clickable { tab = i }
-                        .padding(horizontal = 18.dp, vertical = 10.dp),
+                        .padding(horizontal = 18.dp, vertical = if (shortPage) 4.dp else 10.dp),
                 ) { Text(t, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = if (tab == i) Color.White else Kid.ink) }
             }
         }
@@ -106,10 +108,17 @@ fun GrownUpsScreen(nav: Nav) {
                 WordListeningSection()
                 SoundCardsSection()
             }
+            // A short screen (phone landscape): tighter headings and rows, so "What to practice"
+            // and its disclaimer fit without scrolling.
+            val short = maxHeight < 420.dp
             val right: @Composable () -> Unit = {
-                Heading("Settings")
-                Heading("What to practice")
-                WhatToPracticeSection(p)
+                if (short) {
+                    Text("Settings: What to practice", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Kid.ink)
+                } else {
+                    Heading("Settings")
+                    Heading("What to practice")
+                }
+                WhatToPracticeSection(p, short = short)
                 Spacer(Modifier.padding(4.dp))
                 OutlinedTextField(
                     value = p.childName,
@@ -175,9 +184,10 @@ fun GrownUpsScreen(nav: Nav) {
                 Card(Modifier.fillMaxWidth()) { right(); left() }
             } else Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Card(Modifier.weight(1f)) { left() }
-                Card(Modifier.weight(1f)) { right() }
+                Card(Modifier.weight(1f), pad = if (short) 10.dp else 20.dp) { right() }
             }
         }
+      }
       }
     }
 
@@ -450,14 +460,14 @@ internal fun SoundChips(selected: Set<String>, onToggle: (String) -> Unit) {
 }
 
 @Composable
-private fun Card(modifier: Modifier, content: @Composable () -> Unit) {
+private fun Card(modifier: Modifier, pad: androidx.compose.ui.unit.Dp = 20.dp, content: @Composable () -> Unit) {
     Column(
         modifier
             .fillMaxHeight()
             .clip(RoundedCornerShape(24.dp))
             .background(Color.White)
             .verticalScroll(rememberScrollState())
-            .padding(20.dp),
+            .padding(pad),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) { content() }
 }

@@ -281,6 +281,7 @@ fun MapScreen(nav: Nav) {
         }
         IslandMap(
             chapter = mapChapter,
+            asleep = Land.entries.filter { !p.practiceGroups.showsLand(it) }.toSet(),
             onStopAt = { x, y, r -> stopAt = floatArrayOf(x, y, r) },
             reached = isReached,
             fixed = if (pendingFix != null && fixT >= 0f) fixedLands - pendingFix else fixedLands,
@@ -313,7 +314,9 @@ fun MapScreen(nav: Nav) {
             // away; with more, the replay card beside the place, one picture per stop (test53).
             // The trail stays put either way.
             onDone = { stop ->
+                // "What to practice": a finished stop in a land whose group is off can't be replayed.
                 val at = Trail.landAt(stop)
+                if (!p.practiceGroups.showsLand(at)) return@IslandMap
                 val done = com.zeronolidge.speechapp.logic.ReplayPicker.finishedAt(at, mapChapter)
                 if (done.size <= 1) {
                     nav.go(Screen.Chapter(at, replay = true, stop = done.firstOrNull() ?: stop))
