@@ -106,6 +106,9 @@ if (started) {
             await page.evaluate(() => {
                 localStorage.setItem('talkandlearn.micAsked', 'true');
                 localStorage.setItem('talkandlearn.hero', 'KID');
+                // The first-launch practice question is already answered, like the microphone
+                // question and the buddy pick above. All groups stay on by default.
+                localStorage.setItem('talkandlearn.practiceAsked', '1');
                 localStorage.setItem('talkandlearn.chapter', '0');
                 localStorage.setItem('talkandlearn.unfoldedSeen', '0');
             });
