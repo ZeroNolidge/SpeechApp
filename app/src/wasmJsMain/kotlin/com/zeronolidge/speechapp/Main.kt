@@ -113,6 +113,8 @@ private fun testStart(hash: String): Screen? {
                 Screen.Practice
             }
             // test59: his trees, and the grown-ups page (on its Skill tree tab); "&branch=LETTERS" picks one.
+            // t73: "&groups=logic" (or talking, numbers, logic+numbers...) keeps only those "What to practice" groups on.
+            v == "practice-prompt" -> Screen.PracticePrompt
             v == "trees" || v == "grownups" || v == "grownups-tree" -> {
                 Regex("&branch=([A-Z]+)").find(hash)?.groupValues?.get(1)?.let { b ->
                     com.zeronolidge.speechapp.ui.screens.SkillTreeTest.branch = runCatching { com.zeronolidge.speechapp.logic.SkillBranch.valueOf(b) }.getOrNull()
@@ -263,6 +265,13 @@ private fun WebRoot(services: AppServices) {
     }
     LaunchedEffect(Unit) {
         services.testMode = testHash.startsWith("#test=")
+        // t73 stills: "&groups=logic" keeps only those "What to practice" groups on.
+        Regex("&groups=([a-z+]+)").find(testHash)?.groupValues?.get(1)?.split("+")?.let { on ->
+            val pr = services.progress
+            pr.setPracticeGroup(com.zeronolidge.speechapp.logic.PracticeGroup.TALKING, "talking" in on)
+            pr.setPracticeGroup(com.zeronolidge.speechapp.logic.PracticeGroup.LOGIC, "logic" in on)
+            pr.setPracticeGroup(com.zeronolidge.speechapp.logic.PracticeGroup.NUMBERS, "numbers" in on)
+        }
         services.testForceFPose = testHasFPose(testHash)
         Regex("&end=(\\d+)").find(testHash)?.groupValues?.get(1)?.toIntOrNull()?.let { com.zeronolidge.speechapp.ui.screens.ReviewTest.endAfter = it }
     }

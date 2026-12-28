@@ -223,6 +223,20 @@ class Progress(private val prefs: Prefs) {
         chapter++
         chaptersDone++
         prefs.edit().putInt("chapter", chapter).putInt("chaptersDone", chaptersDone).apply()
+        skipHiddenStops()
+    }
+
+    /**
+     * "What to practice": moves the trail past stops whose land belongs to a group that is off,
+     * without counting them as finished, so the next story is always one the child can play.
+     */
+    fun skipHiddenStops() {
+        var guard = 0
+        while (!practiceGroups.showsLand(Trail.landOf(chapter)) && guard < Trail.size) {
+            chapter++
+            guard++
+        }
+        if (guard > 0) prefs.edit().putInt("chapter", chapter).apply()
     }
 
     fun markUnfoldSeen() {
@@ -300,6 +314,13 @@ class Progress(private val prefs: Prefs) {
         set(v) { prefs.edit().putString("playSession", v?.encode() ?: "").apply() }
 
     init {
+        // Decide once, on the very first start with this version: an install that already has a buddy,
+        // the microphone question answered, or any chapters is an existing install and is never asked.
+        if (prefs.getString("practiceAsked", null) == null) {
+            val existing = prefs.getString("hero", null) != null || prefs.getBoolean("micAsked", false) || prefs.getInt("chapter", 0) > 0
+            prefs.edit().putString("practiceAsked", if (existing) "1" else "0").apply()
+            // practiceAsked reads this key below
+        }
         prefs.edit().putInt("sessionNo", sessionNo).apply()
     }
 
@@ -402,6 +423,27 @@ class Progress(private val prefs: Prefs) {
     }
 
     /** The "Can Rory hear you?" screen has been shown (it appears once, on first launch). */
+    // "What to practice" (t73): which groups are on, and whether the first-launch question was answered or skipped.
+    var practiceGroups by mutableStateOf(com.zeronolidge.speechapp.logic.PracticeGroups.decode(prefs.getString("practiceGroups", null)))
+        private set
+
+    fun setPracticeGroup(g: com.zeronolidge.speechapp.logic.PracticeGroup, on: Boolean) {
+        if (practiceGroups.isOn(g) == on) return
+        practiceGroups = practiceGroups.toggle(g)
+        prefs.edit().putString("practiceGroups", practiceGroups.encode()).apply()
+    }
+
+    var practiceAsked by mutableStateOf(prefs.getString("practiceAsked", null) == "1")
+        private set
+
+    /** True while a brand-new install should see "What would you like to practice?" (after the buddy is picked). */
+    val showPracticePrompt: Boolean get() = !practiceAsked
+
+    fun markPracticeAsked() {
+        practiceAsked = true
+        prefs.edit().putString("practiceAsked", "1").apply()
+    }
+
     var micAsked by mutableStateOf(prefs.getBoolean("micAsked", false))
         private set
 
@@ -430,6 +472,7 @@ class Progress(private val prefs: Prefs) {
         numbersSolved = areaStars(AREA_NUMBERS),
         lettersSolved = areaStars(AREA_LETTERS),
         reachedLands = Trail.reached(chapter),
+        groups = practiceGroups,
         speechStep = speechStep,
         today = today(),
         words = words,
@@ -643,6 +686,7 @@ class Progress(private val prefs: Prefs) {
             .putString("childName", childName)
             .putStringSet("focus", focusSounds)
             .putString("customWords", customWords.joinToString("\n") { "${it.first}|${it.second}" })
+            .putString("practiceGroups", practiceGroups.encode()).putString("practiceAsked", if (practiceAsked) "1" else "0")
             .apply()
         stars = 0
         hero = null

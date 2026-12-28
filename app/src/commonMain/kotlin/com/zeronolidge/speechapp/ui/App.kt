@@ -278,6 +278,12 @@ private fun Screens(start: Screen? = null) {
         return
     }
 
+    // First launch, once, after the buddy is picked: a grown-up picks what to practice (or skips).
+    if (app.progress.showPracticePrompt && !app.testMode) {
+        com.zeronolidge.speechapp.ui.screens.PracticePromptScreen(onDone = {})
+        return
+    }
+
     // A fresh key per back-stack entry, so every visit to a game starts clean.
     val s = stack.last()
     // Remembered, so a page that reloads by itself opens back here (see Screen.placeKey).
@@ -307,6 +313,7 @@ private fun ShowScreen(s: Screen, nav: Nav) {
         Screen.Trees -> KidTreeScreen(nav)
         Screen.Gate -> ParentGateScreen(nav)
         Screen.GrownUps -> GrownUpsScreen(nav)
+        Screen.PracticePrompt -> com.zeronolidge.speechapp.ui.screens.PracticePromptScreen(onDone = nav.home)
         Screen.HeroPick -> HeroPickScreen(onPicked = nav.home, onHome = nav.home, onBack = nav.back)
         Screen.Practice -> PracticeMenu(nav)
         is Screen.PracticeGame -> PracticeGameScreen(s.kind, nav)

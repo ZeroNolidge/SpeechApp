@@ -23,6 +23,8 @@ sealed interface Screen {
     /** The grown-up check in front of the grown-ups page. */
     data object Gate : Screen
     data object GrownUps : Screen
+    /** Test hook only: the first-launch "What would you like to practice?" screen. */
+    data object PracticePrompt : Screen
     data object HeroPick : Screen
 
     data object Practice : Screen

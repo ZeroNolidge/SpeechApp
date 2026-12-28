@@ -117,11 +117,21 @@ enum class PracticeKind(val emoji: String, val label: String, val spoken: String
 fun PracticeMenu(nav: Nav) {
     val app = LocalApp.current
     data class Tile(val emoji: String, val label: String, val spoken: String, val color: Color, val target: Screen, val framed: Boolean = false, val kind: PracticeKind? = null)
-    val tiles = listOf(
+    val allTiles = listOf(
         Tile("🗣️", "Talk", "Pick a sound to practice", Kid.talk, Screen.TalkMenu),
         Tile("🔠", "ABC", "The alphabet!", Kid.letters, Screen.Alphabet),
         Tile("🔟", "1 2 3", "Let's learn numbers!", Kid.numbers, Screen.NumberLine),
     ) + PracticeKind.entries.map { Tile(it.emoji, it.label, it.spoken, it.color, Screen.PracticeGame(it), framed = it == PracticeKind.WHICH_WORD, kind = it) }
+    // "What to practice": tiles of a group that is off are left out, and the grid closes up around the rest.
+    val groups = app.progress.practiceGroups
+    val tiles = allTiles.filter { t ->
+        groups.showsTile(when {
+            t.kind != null -> t.kind.name
+            t.target == Screen.TalkMenu -> "TALK"
+            t.target == Screen.Alphabet -> "ABC"
+            else -> "NUMBERS"
+        })
+    }
     val carLocked = !RoryGames.carUnlocked(PracticeTest.solved ?: app.progress.pathSolved)
     KidScreen("🎯 Practice", nav.home, "Practice games! Tap a picture to play.") {
         BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -372,7 +382,10 @@ fun landTiles(land: Land): List<LandTile> = if (land == Land.FOREST) {
 @Composable
 fun LandGamesScreen(land: Land, nav: Nav) {
     val app = LocalApp.current
-    val tiles = landTiles(land)
+    val groups = app.progress.practiceGroups
+    val tiles = landTiles(land).filter { t ->
+        if (t.kind != null) groups.showsTile(t.kind.name) else groups.talking
+    }.ifEmpty { landTiles(Land.CLOUDS).filter { t -> t.kind != null && groups.showsTile(t.kind.name) }.take(3) }
     KidScreen("${land.emoji} ${land.shortName}", nav.home, "${land.title}! Pick a game. Tap a picture to play.") {
         PagedChoices(tiles, perPage = if (tiles.size == 4) 4 else 3, modifier = Modifier.fillMaxSize().padding(vertical = 24.dp)) { t, m ->
             ChoiceTile(t.emoji, t.label, t.color, m, onClick = {

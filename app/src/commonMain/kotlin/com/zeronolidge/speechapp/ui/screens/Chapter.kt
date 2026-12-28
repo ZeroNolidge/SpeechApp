@@ -122,7 +122,8 @@ private sealed interface Phase {
 fun ChapterScreen(nav: Nav, visit: Land? = null, replay: Boolean = false, replayStop: Int? = null) {
     val app = LocalApp.current
     val p = app.progress
-    val chapter = remember { p.chapter }
+    // "What to practice": a trail stop in a land whose group is off is skipped before it opens.
+    val chapter = remember { if (visit == null && !replay) p.skipHiddenStops(); p.chapter }
     val land = remember { visit ?: Trail.landOf(chapter) }
     // Visiting an area already reached is a bonus story: it doesn't move the trail on.
     // A replayed ⭐ stop never moves it on either, even in the land he's in now.

@@ -148,6 +148,8 @@ data class StoryParams(
     val customWords: List<Pair<String, String>> = emptyList(),
     /** Lands the trail has reached, for mixed adventures. */
     val reachedLands: List<Land> = listOf(Land.FOREST, Land.MEADOW),
+    /** "What to practice": subjects of groups that are off never appear in a story. */
+    val groups: PracticeGroups = PracticeGroups(),
 )
 
 object StoryGen {
@@ -180,12 +182,21 @@ object StoryGen {
             // Every land also squeezes in a little speech practice.
             else -> (List(3) { land.subjects.first() } + Subject.SPEECH).shuffled(rnd)
         }
+        // Groups that are off: swap their subjects for ones that are on (a hidden land is skipped
+        // before its story starts, so this only matters for the speech squeezed into other lands
+        // and for Cloud Castle's mix).
+        val keptSubjects = subjects.mapIndexed { i, sub ->
+            if (p.groups.shows(sub)) sub else {
+                val ok = p.groups.allowedSubjects()
+                ok[(i + land.ordinal) % ok.size]
+            }
+        }
         val scenes = obstaclesFor(plot, subjects.size)
         val used = mutableSetOf<String>()
         val counters = Counters(p)
         val sayKinds = sayKinds(p, if (land == Land.FOREST) 4 else 1)
         fun fillScene(sc: Scene) = sc.copy(text = fill(sc.text, p, friend, land, visitor))
-        val beats = subjects.mapIndexed { i, subject ->
+        val beats = keptSubjects.mapIndexed { i, subject ->
             val kind = if (subject == Subject.SPEECH) sayKinds.removeFirstOrNull() ?: SayKind.PRACTICE else SayKind.PRACTICE
             val c = challenge(subject, land, plot.goal, p, counters, used, rnd, scenes[i].piece, kind)
             val scene = fillScene(scenes[i])
@@ -273,6 +284,11 @@ object StoryGen {
     /** A mix of subjects from the lands the hero can reach, always including speech. */
     private fun mixedSubjects(p: StoryParams, rnd: Random): List<Subject> {
         val open = p.reachedLands.filter { it != Land.CLOUDS }.flatMap { it.subjects }.distinct().filter { it != Subject.SPEECH }.shuffled(rnd)
+        if (!p.groups.talking) {
+            val ok = p.groups.allowedSubjects()
+            val mix = (open.filter { p.groups.shows(it) } + ok + ok + ok).distinct()
+            return (mix + ok).take(5).shuffled(rnd)
+        }
         return (listOf(Subject.SPEECH) + open.take(4)).let { if (it.size < 4) it + Subject.NUMBERS + Subject.SPEECH else it }
             .take(5).shuffled(rnd)
     }

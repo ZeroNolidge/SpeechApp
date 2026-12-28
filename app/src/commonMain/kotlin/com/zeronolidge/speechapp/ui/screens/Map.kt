@@ -127,6 +127,8 @@ fun MapScreen(nav: Nav) {
     // "island-party": the places fixed come from the test hook, every place open.)
     var testFixed by remember { mutableStateOf(com.zeronolidge.speechapp.logic.IslandTest.fixed) }
     val fixedLands = testFixed ?: p.fixedLands
+    // "What to practice": if the next stop is in a land whose group is off, move past it.
+    androidx.compose.runtime.LaunchedEffect(p.practiceGroups) { if (testFixed == null) p.skipHiddenStops() }
     // A place just fixed (its story finished): its fix moment plays as the map opens.
     val pendingFix = remember { com.zeronolidge.speechapp.logic.IslandTest.fix ?: p.pendingFix }
     var fixT by remember { mutableStateOf(if (pendingFix != null) 0f else -1f) }
@@ -230,10 +232,11 @@ fun MapScreen(nav: Nav) {
     // Where the buddy badge ends (dp from the left), so a tablet's bunting hangs clear of it.
     var badgeRight by remember { mutableStateOf(300.dp) }
     val startChapter = {
+        p.skipHiddenStops()
         p.markUnfoldSeen()
         // test55: the move cuts off whatever Rory was saying; the line for the new screen comes after it.
         nav.go(Screen.Chapter())
-        app.speaker.say("${land.title}! Let's go!")
+        app.speaker.say("${p.currentLand.title}! Let's go!")
     }
     // The island keeps its shape and fits the screen; the sea fills any space around it.
     // The corner buttons sit on top, in the same spots as on every screen.
@@ -290,7 +293,7 @@ fun MapScreen(nav: Nav) {
             onStop = startChapter,
             // Once Pip is found: the crystal cave, a stop just past the Forest, there for good
             // (glowing while it has new tries waiting). It lives only here, on the map.
-            cave = p.echoReady || p.pipTags > 0,
+            cave = (p.echoReady || p.pipTags > 0) && p.practiceGroups.talking,
             caveFresh = p.echoReady,
             onCave = {
                 nav.go(Screen.EchoCave())
@@ -299,7 +302,8 @@ fun MapScreen(nav: Nav) {
             // The voice stories, each a stop by its land (always in the same order, so they stay put).
             // Sleepy Owl's Morning is a reward stop, like the cave: it appears once the first
             // Forest chapter is done (the other stories are there from the start).
-            stories = com.zeronolidge.speechapp.logic.VoiceStories.all.filter { it.id != "owl" || owlOpen(p) }.map {
+            // "What to practice": the voice stories and the crystal cave are talking practice, so they go when Talking is off.
+            stories = com.zeronolidge.speechapp.logic.VoiceStories.all.filter { p.practiceGroups.talking && (it.id != "owl" || owlOpen(p)) }.map {
                 com.zeronolidge.speechapp.ui.art.MapStoryStop(it.id, it.emoji, it.land, it.id in p.voiceStoriesDone)
             } + com.zeronolidge.speechapp.ui.art.MapStoryStop(com.zeronolidge.speechapp.ui.art.TREE_STOP, "🌳", com.zeronolidge.speechapp.logic.SkillTree.MAP_LAND, done = true) +
                 // test64: Titan Slither, on its own swamp islet in the sea (placed after the 🌳).
@@ -339,7 +343,7 @@ fun MapScreen(nav: Nav) {
                 when {
                     // An open area (its label, picture or landmark): open that same area.
                     // The story itself starts from the yellow stop button or the Adventure banner.
-                    l in Trail.reached(p.chapter) || l == peek -> {
+                    (l in Trail.reached(p.chapter) || l == peek) && p.practiceGroups.showsLand(l) -> {
                         nav.go(Screen.LandGames(l))
                         app.speaker.say("${l.title}!")
                     }

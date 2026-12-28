@@ -108,6 +108,9 @@ fun GrownUpsScreen(nav: Nav) {
             }
             val right: @Composable () -> Unit = {
                 Heading("Settings")
+                Heading("What to practice")
+                WhatToPracticeSection(p)
+                Spacer(Modifier.padding(4.dp))
                 OutlinedTextField(
                     value = p.childName,
                     onValueChange = { p.updateChildName(it.take(20)) },
@@ -115,13 +118,6 @@ fun GrownUpsScreen(nav: Nav) {
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Text("Target sounds (pick 1 or 2)", fontSize = 18.sp)
-                Text(
-                    if (p.focusSounds.isEmpty()) "None picked, so stories use every sound." else "Most practice words use the sounds you picked.",
-                    fontSize = 14.sp,
-                    color = Kid.ink.copy(alpha = 0.7f),
-                )
-                SoundChips(p.focusSounds) { p.toggleFocusSound(it) }
                 Text("Voice speed: ${(p.speechRate * 100).roundToInt() / 100.0}", fontSize = 18.sp)
                 Slider(
                     value = p.speechRate,
@@ -434,7 +430,7 @@ private fun OwnWords() {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SoundChips(selected: Set<String>, onToggle: (String) -> Unit) {
+internal fun SoundChips(selected: Set<String>, onToggle: (String) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         SpeechContent.sounds.forEach { s ->
             val on = s.id in selected
