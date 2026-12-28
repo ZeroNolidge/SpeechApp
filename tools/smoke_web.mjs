@@ -10,7 +10,11 @@ const url = process.argv[2] || 'http://localhost:8123/';
 const browser = await puppeteer.launch({
     executablePath: process.env.CHROME || '/usr/bin/google-chrome',
     headless: true,
-    args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
+    // Software WebGL (SwiftShader): CI runners have no GPU, and Chrome 159+ no longer falls back
+    // to SwiftShader on its own, so without these the canvas gets no WebGL context and the app
+    // throws "Cannot read properties of undefined (reading 'getParameter')".
+    args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
+        '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
 });
 const page = await browser.newPage();
 await page.setViewport({ width: 1280, height: 800 });
