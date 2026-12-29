@@ -238,9 +238,14 @@ fun SpeakMoment(
         if (heard) shiny = stat
         // Gems are for trying to say words, not for getting things right.
         val piece = p.addGem()
+        val sv = com.zeronolidge.speechapp.logic.StickerVoice
+        val knownWord = sv.recorded(word.text)
+        val fullPraise = "${Echo.expansion(word.text, stat.tries)} I heard you! You got a shiny sticker!"
+        val shinyPraise = sv.pick(app.speaker, fullPraise, "Yay! " + sv.CUSTOM_SHINY, knownWord)
+        val expanded = if (shinyPraise == fullPraise) Echo.expansion(word.text, stat.tries) else sv.CUSTOM_ECHO
         val praise = when {
             // Rory says the target word back and adds one word ("Dog! A big dog!").
-            heard -> "${Echo.expansion(word.text, stat.tries)} I heard you! You got a shiny sticker!"
+            heard -> shinyPraise
             micUsed -> com.zeronolidge.speechapp.logic.TurnPraise.lineFor(heard = false, micUsed = true)
             else -> com.zeronolidge.speechapp.logic.TurnPraise.linesFor(heard = false, micUsed = false).random()
         }
@@ -260,8 +265,9 @@ fun SpeakMoment(
         // The slow echo of his word ("Climb!") plays to the end first, then the praise, which
         // adds a word ("A big climb!"), shown sliding in under the word.
         if (heard) {
-            app.speaker.say("${word.text}!", slow = true) {
-                expansion = Echo.expansion(word.text, stat.tries)
+            val slowEcho = sv.pick(app.speaker, "${word.text}!", sv.CUSTOM_ECHO, knownWord)
+            app.speaker.say(slowEcho, slow = true) {
+                expansion = expanded
                 praiseNow()
             }
         } else {

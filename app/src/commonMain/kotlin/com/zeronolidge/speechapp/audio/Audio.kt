@@ -29,6 +29,9 @@ interface Speaker {
 
     fun shutdown()
 
+    /** See [VoiceEngine.hasRecorded]. */
+    fun hasRecorded(text: String): Boolean? = null
+
     /** What's being said right now, for Rory's mouth (null: not known, e.g. the device's own voice). */
     fun mouth(): MouthNow? = null
 }
@@ -49,6 +52,9 @@ interface VoiceEngine {
     /** Stops talking now. A pending [onEnd] may still arrive; callers ignore it. */
     fun cancel()
     fun shutdown()
+    /** Whether every word has a recorded clip; null on platforms without recorded clips. */
+    fun hasRecorded(text: String): Boolean? = null
+
     /** See [Speaker.mouth]. */
     fun mouth(): MouthNow? = null
 }

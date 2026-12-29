@@ -106,8 +106,8 @@ These are the owner's rules for all work:
   automatically; sw.js keeps clips (like the .wasm) in the long-lived cache, cache-first, so they
   download once. A remade clip gets a new name (`-` + sound fingerprint); manifest.json is the only
   key-to-file record. `make_voice.py` checks every clip has sound (`sound_seconds`, read from the
-  MP3 frames' global gain, no extra software; under 0.2 s = silent) and remakes silent ones (last
-  try with tts-1); `--check` lists them. **After the owner's batch run, run
+  MP3 frames' global gain, no extra software; under 0.2 s = silent) and remakes silent ones with
+  the same voice and model; `--check` lists them. **After the owner's batch run, run
   `python3 tools/finish_clips.py` here** (it also fades the long held sounds in and out, `FADE_KEYS`; mmm nnn lll fade in only,
   zzz out only; manifest `faded`) (needs ffmpeg + numpy, which the owner may not have): it
   trims each clip to 0.03 s lead and 0.3 s tail, evens loudness to a normal speaking level (RMS

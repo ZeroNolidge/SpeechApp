@@ -201,6 +201,12 @@ def collect_lines():
         for raw in open(WHOLE_LINES, encoding="utf-8"):
             if raw.strip():
                 add(raw.strip())
+    # Whole numbers for sticker counts, so a number is said naturally in one clip.
+    sticker_lines = os.path.join(ROOT, "tools", "voice_sticker_lines.txt")
+    if os.path.exists(sticker_lines):
+        for raw in open(sticker_lines, encoding="utf-8"):
+            if raw.strip():
+                add(raw.strip())
     # Letter names, said on their own ("A says ah").
     for ch in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
         lines.setdefault(normalize(ch), ch)
@@ -297,16 +303,10 @@ HINTS = {
 
 
 def speak(key, text, voice, state):
-    """Makes one clip. If OpenAI turns down the newer model, switches the whole run to tts-1."""
+    """Makes one clip with the requested model; never silently changes to another voice model."""
     try:
         return speak_once(key, text, voice, state["model"])
     except SpeakError as e:
-        if state["model"] != "tts-1" and e.code in (400, 403, 404):
-            with state["lock"]:
-                if state["model"] != "tts-1":
-                    print("OpenAI turned down %s (%s: %s). Switching to tts-1, the same voices." % (state["model"], e.code, e.detail))
-                    state["model"] = "tts-1"
-            return speak(key, text, voice, state)
         raise SystemExit("OpenAI said %s for %r: %s\n%s" % (e.code, text, e.detail, HINTS.get(e.code, "")))
 
 
@@ -450,10 +450,9 @@ def main():
 
     def make(k):
         text = overrides.get(k, lines[k])
-        # Check it has sound; try again if not, the last time with tts-1 (the newer model has
-        # sent back silence for some single words and long sounds like "thhhh").
+        # Check it has sound; retry with the same voice and model if the clip is silent.
         for attempt in range(3):
-            audio = speak(key, text, voice, state if attempt < 2 else dict(state, model="tts-1"))
+            audio = speak(key, text, voice, state)
             if clip_ok(audio):
                 break
             print("  (%r came back silent, trying again)" % k)
@@ -489,7 +488,7 @@ def main():
         write_letters_page(made)
 
     try:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
             futures = {pool.submit(make, k): k for k in todo}
             for fut in concurrent.futures.as_completed(futures):
                 try:

@@ -79,6 +79,11 @@ class ClipVoiceEngine(private val clips: ClipPlayer, private val voice: VoiceEng
         run(0)
     }
 
+    override fun hasRecorded(text: String): Boolean? {
+        if (!clips.ready) return null
+        return ClipText.plan(text) { clips.has(it) }.none { it is ClipText.Part.Speak }
+    }
+
     override fun mouth(): MouthNow? = clips.mouth() ?: voice.mouth()
 
     override fun cancel() {

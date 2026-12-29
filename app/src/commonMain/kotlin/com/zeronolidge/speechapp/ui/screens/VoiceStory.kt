@@ -507,7 +507,10 @@ fun VoiceStoryScreen(id: String, nav: Nav, firstBeat: Int = 0) {
         p.skillTry("story:${story.id}")
         if (micUsed) p.speechResult(heard)
         p.addGem()?.let { app.showGift(it) }
-        app.speaker.say(com.zeronolidge.speechapp.logic.StoryPraise.line(b.success, voice = heard)) {
+        val originalBeat = com.zeronolidge.speechapp.logic.VoiceStories.byId(story.id)?.beats?.getOrNull(story.beats.indexOf(b))
+        val successLine = com.zeronolidge.speechapp.logic.StoryPraise.line(b.success, voice = heard)
+        val alternateSuccess = com.zeronolidge.speechapp.logic.StoryPraise.line(originalBeat?.success ?: "Good trying!", voice = heard)
+        app.speaker.say(com.zeronolidge.speechapp.logic.StickerVoice.pick(app.speaker, successLine, alternateSuccess, successLine == alternateSuccess)) {
             if (s != session) return@say
             if (b.game) { gamePhase = gamePhase.closed(); logGame(gamePhase) }
             if (b.kitchen != null) { kitchenPhase = kitchenPhase.closed(); logKitchen(kitchenPhase) }

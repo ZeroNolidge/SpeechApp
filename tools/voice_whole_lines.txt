@@ -521,3 +521,11 @@ wake owl
 warm
 warm owl
 you say it, and it will happen
+When I'm on the blue stone, I go up next!
+When I'm on the blue stone, I go down next!
+When I'm on the blue stone, I go right next!
+When I'm on the blue stone, I go left next!
+When I'm on the red stone, I go down next!
+When I'm on the red stone, I go right next!
+When I'm NOT on a blue stone, I go right next!
+When I'm NOT on a blue stone, I go up next!

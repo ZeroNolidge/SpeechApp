@@ -169,22 +169,34 @@ class LogicGamesTest {
     }
 
     @Test
-    fun signsRuleIntrosStateGoalAndUseConcreteFormOnFirstBoard() {
+    fun signsRuleIntrosStateGoalAndUseConcreteFirstPersonOnEveryBoard() {
         for (rung in listOf(SignsRung.ONE_RULE, SignsRung.TWO_RULES, SignsRung.NOT)) {
-            for (v in 0..3) {
+            for (v in 0..7) {
                 val p = SignsPath.puzzle(rung, v)
-                assertFalse(p.spoken.contains("Plan the arrows"), "$rung v$v no Plan the arrows")
-                assertTrue(p.spoken.endsWith("Get Rory to the flower!"), "$rung v$v ends with goal: ${p.spoken}")
-                if (v == 0) {
-                    assertTrue(p.spoken.startsWith("When "), "$rung v0 uses concrete When form: ${p.spoken}")
-                } else {
-                    assertTrue(p.spoken.startsWith("If "), "$rung v$v uses short If form: ${p.spoken}")
+                val expected = p.rules.joinToString(" ") { SignsPath.ruleLine(it) } + " Get me to the flower!"
+                assertEquals(expected, p.spoken, "$rung v$v")
+                assertTrue(p.spoken.startsWith("When I'm "), p.spoken)
+                assertFalse(p.spoken.contains("Rory"), p.spoken)
+                for (rule in p.rules) {
+                    val line = SignsPath.ruleLine(rule)
+                    assertTrue(line.contains(SignsPath.colorWord(rule.color)), line)
+                    assertTrue(line.endsWith("I go " + SignsPath.word(rule.arrow) + " next!"), line)
                 }
             }
             val demo = SignsPath.demoLine(rung)
             assertNotNull(demo, "$rung has demo line")
+            assertTrue(demo.startsWith("Watch me!"), demo)
+            assertTrue(demo.contains("When I'm "), demo)
+            assertFalse(demo.contains("Rory") || demo.contains(" he "), demo)
             assertNotNull(SignsPath.solve(SignsPath.puzzle(rung, 0)), "$rung v0 has demo plan")
         }
+        assertEquals("Your turn! Get me to the flower!", SignsPath.DEMO_HANDOFF)
+        assertEquals("It's blue, so the rule doesn't count. You pick my next step!", SignsPath.freeLine(SignColor.BLUE))
+        assertEquals("I need to step on the blue stone and the red stone!", SignsPath.MISSED_BLUE_RED_LINE)
+        assertEquals("I need to step on the blue stone and the yellow stone!", SignsPath.MISSED_BLUE_YELLOW_LINE)
+        assertEquals("I need flowers for my baskets! Fill the glowing basket.", FlowerPath.BASKETS_INTRO)
+        assertEquals("I need a few more steps!", FlowerPath.SHORT_LINE)
+        assertEquals("I need a few more steps!", SignsPath.SHORT_LINE)
     }
 
     @Test
@@ -200,9 +212,9 @@ class LogicGamesTest {
     }
 
     @Test
-    fun oddOneOutLinesIncludeWalkRory() {
-        assertEquals("Which one doesn't belong? Walk Rory to it!", OddOneOutPath.INTRO)
-        assertEquals("Look again! Which one doesn't belong? Walk Rory to it!", OddOneOutPath.WRONG_LINE)
+    fun oddOneOutLinesIncludeWalkMe() {
+        assertEquals("Which one doesn't belong? Walk me to it!", OddOneOutPath.INTRO)
+        assertEquals("Look again! Which one doesn't belong? Walk me to it!", OddOneOutPath.WRONG_LINE)
     }
 
     @Test

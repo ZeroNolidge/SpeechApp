@@ -498,7 +498,7 @@ private fun MapCorners(nav: Nav, onAdventure: () -> Unit, onBadgeRight: (Dp) -> 
                     Spacer(Modifier.weight(1f))
                 }
                 Spacer(Modifier.width(24.dp))
-                PaperIconButton("📒", Color(0xFFB2EBF2)) { nav.go(Screen.Stickers); app.speaker.say("Your sticker book!") }
+                PaperIconButton("📒", Color(0xFFB2EBF2)) { nav.go(Screen.Stickers); app.speaker.say(com.zeronolidge.speechapp.logic.StickerVoice.OPEN) }
                 Spacer(Modifier.width(18.dp))
                 PaperIconButton("🎯", Color(0xFFF8BBD0)) { nav.go(Screen.Practice); app.speaker.say("Practice games!") }
             }

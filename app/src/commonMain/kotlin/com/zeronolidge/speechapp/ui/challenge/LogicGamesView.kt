@@ -54,6 +54,7 @@ import com.zeronolidge.speechapp.logic.SignRule
 import com.zeronolidge.speechapp.logic.SignsOutcome
 import com.zeronolidge.speechapp.logic.SignsPath
 import com.zeronolidge.speechapp.logic.SignsRung
+import com.zeronolidge.speechapp.logic.SignsPuzzle
 import com.zeronolidge.speechapp.logic.SignsStopWhy
 import com.zeronolidge.speechapp.logic.Species
 import com.zeronolidge.speechapp.ui.art.Critter
@@ -182,9 +183,7 @@ internal fun SignsView(area: String, miss: () -> Unit, done: (revealed: Boolean)
                 drawCheckOrX(ctr, cs * (1f + 0.08f * hintPulse), false)
             }
             puzzle.goal?.let { g ->
-                val ctr = Offset((g.col + 0.5f) * cs, (g.row + 0.5f) * cs - cs * 0.06f)
-                if (hintPulse > 0f) drawCircle(Color(0xFFFFD54F).copy(alpha = 0.55f * hintPulse), cs * (0.34f + 0.09f * hintPulse), ctr)
-                drawFlower(FlowerSpec(FlowerKind.DAISY), ctr, cs * 0.26f * (1f + 0.14f * hintPulse))
+                drawSignsGoal(g.col, g.row, cols = puzzle.cols, cs = cs, pulse = hintPulse)
             }
         },
         stones = puzzle.stones,
@@ -223,6 +222,7 @@ internal fun SignsView(area: String, miss: () -> Unit, done: (revealed: Boolean)
         demoPlan = if (visits == 0) SignsPath.solve(puzzle) else null,
         demoFlagKey = if (rung != SignsRung.YES_NO) "signs_demo_${rung.ordinal}" else null,
         demoHandoff = SignsPath.DEMO_HANDOFF,
+        pulseOnOpen = true,
     )
 }
 
@@ -252,6 +252,7 @@ private fun LogicBoardShell(
     demoPlan: List<Cmd>? = null,
     demoFlagKey: String? = null,
     demoHandoff: String? = null,
+    pulseOnOpen: Boolean = false,
 ) {
     val app = LocalApp.current
     val p = app.progress
@@ -280,6 +281,14 @@ private fun LogicBoardShell(
         writeLadderProgress(p, prefix, np)
     }
 
+    // One gentle pulse when the goal line starts: on opening, or at the demo's handover.
+    fun pulseGoal() {
+        if (pulseOnOpen && !shot) scope.launch {
+            hintPulse.animateTo(1f, tween(550, easing = FastOutSlowInEasing))
+            hintPulse.animateTo(0f, tween(550, easing = FastOutSlowInEasing))
+        }
+    }
+
     fun finishDemo(sayHandoff: Boolean) {
         demoJob?.cancel()
         demoJob = null
@@ -295,7 +304,7 @@ private fun LogicBoardShell(
         }
         if (demoFlagKey != null && !shot) p.setLevel(demoFlagKey, 1)
         bumpIdle()
-        if (sayHandoff && demoHandoff != null) app.speaker.say(demoHandoff)
+        if (sayHandoff && demoHandoff != null) { app.speaker.say(demoHandoff); pulseGoal() } else pulseGoal()
     }
 
     fun go() {
@@ -374,6 +383,7 @@ private fun LogicBoardShell(
             }
         } else {
             app.speaker.say(intro)
+            pulseGoal()
             if (program.isEmpty() && RoryGameShot.plan.isNotEmpty()) program.addAll(RoryGameShot.plan)
             if (played) {
                 delay(1200)
@@ -433,7 +443,10 @@ private fun LogicBoardShell(
         val boardArea: @Composable (Modifier) -> Unit = { m ->
             Column(m, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
                 Box(Modifier.clickable(enabled = enabled) { bumpIdle(); app.speaker.say(intro) }) {
-                    card(if (phone || tight) 52.dp else 76.dp)
+                    card(
+                        if (phone && !tight && key is SignsPuzzle && (key as SignsPuzzle).rung != SignsRung.YES_NO && (key as SignsPuzzle).rules.size == 1) 68.dp
+                        else if (phone || tight) 52.dp else 76.dp
+                    )
                 }
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     val cell = minOf(maxWidth / cols, maxHeight / rows)

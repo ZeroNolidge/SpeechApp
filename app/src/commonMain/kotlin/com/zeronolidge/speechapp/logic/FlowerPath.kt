@@ -106,12 +106,12 @@ object FlowerPath {
         "You checked your plan!",
     )
 
-    const val BASKETS_INTRO = "Rory needs flowers for his baskets! Fill the glowing basket."
+    const val BASKETS_INTRO = "I need flowers for my baskets! Fill the glowing basket."
     const val FILL_BIG_BASKET = "Fill the big basket!"
     const val FILL_SMALL_BASKET = "Fill the small basket!"
     const val WRONG_FLOWER_LINE = "Let's check the picture and try again!"
     const val WRONG_ORDER_LINE = "Check which flower comes first!"
-    const val SHORT_LINE = "Rory needs a few more steps!"
+    const val SHORT_LINE = "I need a few more steps!"
 
     fun fillBasketLine(size: FlowerSize): String =
         if (size == FlowerSize.BIG) FILL_BIG_BASKET else FILL_SMALL_BASKET

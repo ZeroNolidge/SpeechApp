@@ -129,7 +129,8 @@ fun EchoCaveScreen(nav: Nav, rest: Boolean) {
         p.addGem()?.let { app.showGift(it) }
         lit = i + 1
         // The echo bounces back from the cave, softer and softer.
-        app.speaker.say(EchoCave.echo(w.text)) {
+        app.speaker.say(if (w.text.isBlank()) com.zeronolidge.speechapp.logic.StickerVoice.CUSTOM_ECHO else
+                com.zeronolidge.speechapp.logic.StickerVoice.pick(app.speaker, EchoCave.echo(w.text), com.zeronolidge.speechapp.logic.StickerVoice.CUSTOM_ECHO, com.zeronolidge.speechapp.logic.StickerVoice.recorded(w.text))) {
             if (s != session) return@say
             when {
                 i + 1 >= words.size -> done()
@@ -356,7 +357,7 @@ fun RestScreen(nav: Nav) {
     }
     LaunchedEffect(Unit) {
         app.sessionClosed = true
-        val line = "Pip's sleepy. Let's rest! " + (sticker?.let { "Look, your sticker from today: ${it.text}! " } ?: "") + "Great playing, ${p.heroName}. See you next time!"
+        val line = com.zeronolidge.speechapp.logic.StickerVoice.rest(app.speaker, sticker?.text, p.heroName)
         app.rememberInstruction(line)
         app.instruct(line)
     }

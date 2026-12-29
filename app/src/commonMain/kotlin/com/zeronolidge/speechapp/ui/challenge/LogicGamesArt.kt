@@ -258,7 +258,8 @@ internal fun DrawScope.drawCheckOrX(ctr: Offset, cs: Float, yes: Boolean) {
 internal fun RuleCards(rules: List<SignRule>, question: Boolean, height: Dp, dot: Boolean = true) {
     val parts: Float = if (question) (if (dot) 2f else 1f) else rules.size * 3f + (rules.size - 1) * 0.3f
     val w = height * (parts * 0.8f + 0.3f)
-    Canvas(Modifier.size(w, height)) {
+    Box(Modifier.size(w, height)) {
+    Canvas(Modifier.fillMaxSize()) {
         val h = size.height
         drawRoundRect(Color(0xFFDCCDB4), Offset(0f, h * 0.05f), size, CornerRadius(h * 0.22f))
         drawRoundRect(Color.White, Offset.Zero, Size(size.width, h * 0.95f), CornerRadius(h * 0.22f))
@@ -294,7 +295,13 @@ internal fun RuleCards(rules: List<SignRule>, question: Boolean, height: Dp, dot
                 drawLine(Color(0xFFDCCDB4), Offset(x + tw * 0.15f, h * 0.18f), Offset(x + tw * 0.15f, h * 0.78f), h * 0.035f)
                 x += tw * 0.3f
             }
-            dot(signColor(rule.color), rule.negated)
+            val color = signColor(rule.color)
+            val stone = Offset(x + tw / 2f, h * 0.72f)
+            val sw = tw * 0.98f
+            val sh = h * 0.32f
+            drawOval(color, stone - Offset(sw / 2f, sh / 2f), Size(sw, sh))
+            drawOval(darker(color), stone - Offset(sw / 2f, sh / 2f), Size(sw, sh), style = Stroke(h * 0.025f))
+            x += tw
             // then arrow
             val c = Offset(x + tw / 2f, mid)
             val tc = Color(0xFF8C7864)
@@ -308,6 +315,27 @@ internal fun RuleCards(rules: List<SignRule>, question: Boolean, height: Dp, dot
             drawArrowShape(Offset(x + tw / 2f, mid), tw * 0.28f, rule.arrow)
             x += tw
         }
+    }
+    if (!question) {
+        rules.forEachIndexed { i, rule ->
+            val tw = height * 0.8f
+            val x = height * 0.15f + tw * (i * 3.3f)
+            Critter(
+                Species.ROBOT,
+                Modifier.offset(x = x + tw * 0.09f, y = height * 0.03f).size(tw * 0.82f, height * 0.72f),
+                Color(0xFFFFCC80), animate = false,
+            )
+            if (rule.negated) {
+                // Slash the blue stone while leaving Rory's face readable.
+                Canvas(Modifier.offset(x = x, y = 0.dp).size(tw, height)) {
+                    val ww = size.width
+                    val hh = size.height
+                    drawLine(Color.White, Offset(ww * 0.06f, hh * 0.86f), Offset(ww * 0.94f, hh * 0.56f), hh * 0.115f, StrokeCap.Round)
+                    drawLine(Color(0xFF463223), Offset(ww * 0.06f, hh * 0.86f), Offset(ww * 0.94f, hh * 0.56f), hh * 0.065f, StrokeCap.Round)
+                }
+            }
+        }
+    }
     }
 }
 
@@ -443,4 +471,30 @@ internal fun SignsChip(modifier: Modifier = Modifier) {
             drawPath(b, Color(0xFFB89A3A), style = Stroke(s * 0.04f))
         }
     }
+}
+
+/** Always-visible goal: a steady golden ring and a small flag, with the existing gentle pulse. */
+internal fun DrawScope.drawSignsGoal(col: Int, row: Int, cols: Int, cs: Float, pulse: Float) {
+    val stone = Offset((col + 0.5f) * cs, (row + 0.5f) * cs)
+    val side = if (col == cols - 1) -1f else 1f
+    val ctr = stone - Offset(0f, cs * 0.06f)
+    val w = cs * (0.90f + 0.08f * pulse)
+    val h = cs * (0.76f + 0.08f * pulse)
+    val tl = stone - Offset(w / 2f, h / 2f)
+    drawOval(Color(0xFFFFD54F).copy(alpha = 0.28f + 0.27f * pulse), tl, Size(w, h))
+    drawOval(Color(0xFFFFF6D5), tl, Size(w, h), style = Stroke(cs * 0.085f))
+    drawOval(Color(0xFFD9A21B), tl, Size(w, h), style = Stroke(cs * 0.05f))
+    val x = stone.x + side * cs * 0.23f
+    val bottom = stone.y + cs * 0.18f
+    val top = stone.y - cs * (0.40f + 0.03f * pulse)
+    drawLine(Color(0xFF5D432C), Offset(x, bottom), Offset(x, top), cs * 0.035f, StrokeCap.Round)
+    val flag = Path().apply {
+        moveTo(x, top)
+        lineTo(x + side * cs * 0.22f, top + cs * 0.09f)
+        lineTo(x, top + cs * 0.18f)
+        close()
+    }
+    drawPath(flag, Color(0xFFE85D4A))
+    drawPath(flag, Color(0xFF5D432C), style = Stroke(cs * 0.018f))
+    drawFlower(FlowerSpec(FlowerKind.DAISY), ctr - Offset(side * cs * 0.10f, 0f), cs * 0.24f * (1f + 0.14f * pulse))
 }

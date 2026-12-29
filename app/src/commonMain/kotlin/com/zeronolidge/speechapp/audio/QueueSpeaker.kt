@@ -96,6 +96,8 @@ class QueueSpeaker(private val engine: VoiceEngine) : Speaker {
         queue.clear()
     }
 
+    override fun hasRecorded(text: String): Boolean? = engine.hasRecorded(text)
+
     override fun mouth(): MouthNow? = if (speaking) engine.mouth() else null
 
     override fun stop() {

@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zeronolidge.speechapp.logic.Species
+import com.zeronolidge.speechapp.logic.StickerVoice
 import com.zeronolidge.speechapp.logic.WordStat
 import com.zeronolidge.speechapp.ui.Nav
 import com.zeronolidge.speechapp.ui.art.Critter
@@ -102,11 +103,7 @@ fun StickerBookScreen(nav: Nav) {
     val app = LocalApp.current
     val p = app.progress
     val stickers = p.words.stickers
-    val spoken = if (stickers.isEmpty()) {
-        "This is your sticker book! It's empty right now. Say words in the story, and each word becomes a sticker!"
-    } else {
-        "Your sticker book! You have ${stickers.size} ${if (stickers.size == 1) "sticker" else "stickers"}. Tap a sticker to hear its word. The sparkly ones are words I heard really clearly!"
-    }
+    val spoken = StickerVoice.book(stickers.size)
     KidScreen("📒", nav.home, spoken) {
         if (stickers.isEmpty()) {
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -120,7 +117,7 @@ fun StickerBookScreen(nav: Nav) {
                 val size = minOf(maxWidth / 6.2f, maxHeight / 1.9f, 190.dp)
                 PagedChoices(stickers, perPage = 4, modifier = Modifier.fillMaxSize()) { w, m ->
                     Column(m, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Sticker(w, size, onTap = { app.speaker.say(w.text) })
+                        Sticker(w, size, onTap = { app.speaker.say(StickerVoice.tap(app.speaker, w.text)) })
                         Spacer(Modifier.height(14.dp))
                         PaperChip(w.text, fontSize = 22.sp, modifier = Modifier.offset(y = 0.dp))
                     }

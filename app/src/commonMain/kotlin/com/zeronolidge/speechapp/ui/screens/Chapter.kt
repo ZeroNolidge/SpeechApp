@@ -597,8 +597,9 @@ private fun Goodbye(piece: Cosmetic?, stickers: List<WordStat>, onMap: () -> Uni
         val parts = buildList {
             add("What an adventure!")
             if (piece != null) add("Your buddy got a new ${piece.name} from the backpack!")
-            if (stickers.isNotEmpty()) add(if (stickers.size == 1) "And you got a new sticker!" else "And you got ${stickers.size} new stickers!")
-            add("See you next time, ${p.heroName}! Tap the big green arrow to go back to the map.")
+            if (stickers.isNotEmpty()) add(com.zeronolidge.speechapp.logic.StickerVoice.earned(stickers.size))
+            val sv = com.zeronolidge.speechapp.logic.StickerVoice
+            add(sv.pick(app.speaker, sv.goodbye(p.heroName), sv.GOODBYE, sv.knownName(p.heroName)))
         }
         app.celebrate(parts.joinToString(" "))
         app.rememberInstruction(parts.last())
