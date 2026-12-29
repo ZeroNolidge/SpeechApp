@@ -217,6 +217,18 @@ object Trail {
     fun landOf(chapter: Int) = landAt(stopOf(chapter))
     fun landAt(stop: Int) = lands[stop / STOPS_PER_LAND]
 
+    /** [chapter] itself, or the next chapter in a land that is on, wrapping into the next lap. */
+    fun availableChapter(chapter: Int, asleep: Set<Land>): Int {
+        if (asleep.isEmpty() || lands.all { it in asleep }) return chapter
+        var next = chapter
+        var guard = 0
+        while (landOf(next) in asleep && guard < size) {
+            next++
+            guard++
+        }
+        return next
+    }
+
     /** True for the first stop in a land, where a new place (and maybe a new skill) begins. */
     fun opensLand(chapter: Int) = stopOf(chapter) % STOPS_PER_LAND == 0
 

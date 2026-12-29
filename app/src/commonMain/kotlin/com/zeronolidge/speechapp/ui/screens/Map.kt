@@ -121,7 +121,7 @@ fun MapScreen(nav: Nav) {
     val app = LocalApp.current
     val p = app.progress
     val land = p.currentLand
-    val unfoldNew = p.unfoldedSeen < p.chapter
+    val unfoldNew = p.unfoldedSeen < p.playableChapter
     val hintLine = "Tap the big yellow button by ${land.hint}, where the hand is pointing!"
     // Island story. (Review and deep links, "#test=island&fixed=N" / "island-fix:LAND" /
     // "island-party": the places fixed come from the test hook, every place open.)
@@ -215,8 +215,11 @@ fun MapScreen(nav: Nav) {
     // Island story: which places are fixed. (Review stills, "#test=island&fixed=N": the first N
     // trail places fixed, every place open, and the trail just past them.)
     // (A fix-moment preview stands on the fixed place's second stop, as just after its first.)
-    val mapChapter = testFixed?.let { tf -> tf.size * Trail.STOPS_PER_LAND - if (pendingFix != null) 1 else 0 } ?: p.chapter
-    val isReached: (Land) -> Boolean = { testFixed != null || it in Trail.reached(p.chapter) }
+    val mapChapter = Trail.availableChapter(
+        testFixed?.let { tf -> tf.size * Trail.STOPS_PER_LAND - if (pendingFix != null) 1 else 0 } ?: p.chapter,
+        Land.entries.filter { !p.practiceGroups.showsLand(it) }.toSet(),
+    )
+    val isReached: (Land) -> Boolean = { testFixed != null || it in Trail.reached(p.playableChapter) }
     var hintFrom by remember { mutableStateOf<Land?>(null) }
     var hintKey by remember { mutableStateOf(0) }
     // The pointing hand hides as soon as anything is tapped, and comes back after a quiet while.
@@ -268,9 +271,9 @@ fun MapScreen(nav: Nav) {
         val mapTop = frame.top.dp
         // For checking: every area and the scene a tap on it opens, from the same rule as onElsewhere.
         LaunchedEffect(p.chapter) {
-            val peek = if (!Trail.opensLand(p.chapter)) Trail.lands.getOrNull(Trail.lands.indexOf(land) + 1) else null
+            val peek = if (!Trail.opensLand(p.playableChapter)) Trail.lands.drop(Trail.lands.indexOf(land) + 1).firstOrNull { p.practiceGroups.showsLand(it) } else null
             Land.entries.forEach { l ->
-                val opens = if (l in Trail.reached(p.chapter) || l == peek) {
+                val opens = if (l in Trail.reached(p.playableChapter) || l == peek) {
                     "${l.title} games: " + landTiles(l).joinToString(", ") { it.label }
                 } else {
                     "misty: wiggles, Rory shows the way to ${land.title}"
@@ -342,11 +345,11 @@ fun MapScreen(nav: Nav) {
             },
             onElsewhere = { l ->
                 // The next area along the trail is already peeking out of its mist: it opens too.
-                val peek = if (!Trail.opensLand(p.chapter)) Trail.lands.getOrNull(Trail.lands.indexOf(land) + 1) else null
+                val peek = if (!Trail.opensLand(p.playableChapter)) Trail.lands.drop(Trail.lands.indexOf(land) + 1).firstOrNull { p.practiceGroups.showsLand(it) } else null
                 when {
                     // An open area (its label, picture or landmark): open that same area.
                     // The story itself starts from the yellow stop button or the Adventure banner.
-                    (l in Trail.reached(p.chapter) || l == peek) && p.practiceGroups.showsLand(l) -> {
+                    (l in Trail.reached(p.playableChapter) || l == peek) && p.practiceGroups.showsLand(l) -> {
                         nav.go(Screen.LandGames(l))
                         app.speaker.say("${l.title}!")
                     }

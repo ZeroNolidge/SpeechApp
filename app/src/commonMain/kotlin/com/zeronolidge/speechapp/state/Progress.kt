@@ -231,12 +231,12 @@ class Progress(private val prefs: Prefs) {
      * without counting them as finished, so the next story is always one the child can play.
      */
     fun skipHiddenStops() {
-        var guard = 0
-        while (!practiceGroups.showsLand(Trail.landOf(chapter)) && guard < Trail.size) {
-            chapter++
-            guard++
+        val asleep = Land.entries.filter { !practiceGroups.showsLand(it) }.toSet()
+        val next = Trail.availableChapter(chapter, asleep)
+        if (next != chapter) {
+            chapter = next
+            prefs.edit().putInt("chapter", chapter).apply()
         }
-        if (guard > 0) prefs.edit().putInt("chapter", chapter).apply()
     }
 
     fun markUnfoldSeen() {
@@ -244,7 +244,10 @@ class Progress(private val prefs: Prefs) {
         prefs.edit().putInt("unfoldedSeen", chapter).apply()
     }
 
-    val currentLand: Land get() = Trail.landOf(chapter)
+    /** The chapter Play opens: never in a land whose group is off, even before the map saves its skip. */
+    val playableChapter: Int get() = Trail.availableChapter(chapter, Land.entries.filter { !practiceGroups.showsLand(it) }.toSet())
+
+    val currentLand: Land get() = Trail.landOf(playableChapter)
 
     /**
      * Called when the map opens. On the first visit of a new day (after the very first day),
@@ -431,6 +434,8 @@ class Progress(private val prefs: Prefs) {
         if (practiceGroups.isOn(g) == on) return
         practiceGroups = practiceGroups.toggle(g)
         prefs.edit().putString("practiceGroups", practiceGroups.encode()).apply()
+        // Turning off the current land moves the trail (and Play) to the next land that is on.
+        if (!on) skipHiddenStops()
     }
 
     var practiceAsked by mutableStateOf(prefs.getString("practiceAsked", null) == "1")

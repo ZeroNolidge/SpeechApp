@@ -11,7 +11,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-private class MemPrefs : Prefs {
+internal class MemPrefs : Prefs {
     val ints = mutableMapOf<String, Int>()
     val floats = mutableMapOf<String, Float>()
     val bools = mutableMapOf<String, Boolean>()

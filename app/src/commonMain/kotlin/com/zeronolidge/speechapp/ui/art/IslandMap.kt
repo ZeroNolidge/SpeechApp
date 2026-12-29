@@ -164,12 +164,18 @@ fun IslandMap(
     val bob by t.loop(0f, 1f, 1600, mode = RepeatMode.Restart, easing = LinearEasing, label = "bob")
     val still = LocalReduceMotion.current
 
-    val current = Trail.stopOf(chapter)
-    val lap = chapter / Trail.size
+    // Ruby: the ring, the buddy and the Play stop never sit on a land that is turned off.
+    // Resolved during composition, so the very first frame (and every preview) is already there.
+    val playChapter = Trail.availableChapter(chapter, asleep)
+    val current = Trail.stopOf(playChapter)
+    val lap = playChapter / Trail.size
     // A land the trail has just reached: its mist clears as the new stop unfolds.
-    val newLand = if (unfoldNew && Trail.opensLand(chapter)) Trail.landOf(chapter) else null
+    val newLand = if (unfoldNew && Trail.opensLand(playChapter)) Trail.landOf(playChapter) else null
     // On a land's last stop, the next land starts to show through its mist.
-    val peekLand = if (!Trail.opensLand(chapter)) Trail.lands.getOrNull(Trail.lands.indexOf(Trail.landOf(chapter)) + 1) else null
+    val peekLand = if (!Trail.opensLand(playChapter)) {
+        val i = Trail.lands.indexOf(Trail.landOf(playChapter))
+        Trail.lands.drop(i + 1).firstOrNull { it !in asleep }
+    } else null
     val clearing = remember(newLand) { Animatable(if (newLand != null && !still) 0f else 1f) }
     LaunchedEffect(newLand) { if (newLand != null) clearing.animateTo(1f, tween(MaxMotionMs)) }
 
