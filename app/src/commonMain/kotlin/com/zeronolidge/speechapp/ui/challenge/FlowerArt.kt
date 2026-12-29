@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
@@ -477,6 +478,7 @@ internal fun FlowerBasketsRow(
     smallFlowers: List<FlowerSpec>,
     activeTarget: FlowerSize?,
     compact: Boolean = false,
+    hintPulse: Float = 0f,
 ) {
     val bigW = if (compact) 100.dp else 132.dp
     val bigH = if (compact) 60.dp else 88.dp
@@ -495,6 +497,7 @@ internal fun FlowerBasketsRow(
             bw = bigW,
             bh = bigH,
             visualHeightFrac = 0.72f,
+            pulse = if (activeTarget == FlowerSize.BIG) hintPulse else 0f,
         )
         BasketCard(
             sizeKind = FlowerSize.SMALL,
@@ -505,6 +508,7 @@ internal fun FlowerBasketsRow(
             bw = smallW,
             bh = smallH,
             visualHeightFrac = 0.68f,
+            pulse = if (activeTarget == FlowerSize.SMALL) hintPulse else 0f,
         )
     }
 }
@@ -519,12 +523,18 @@ private fun BasketCard(
     bw: Dp,
     bh: Dp,
     visualHeightFrac: Float,
+    pulse: Float = 0f,
 ) {
     val shape = RoundedCornerShape(16.dp)
     Box(
         Modifier
             .size(bw, bh)
-            .alpha(if (dimmed) 0.42f else 1f),
+            .alpha(if (dimmed) 0.42f else 1f)
+            .graphicsLayer {
+                val sc = 1f + 0.06f * pulse
+                scaleX = sc
+                scaleY = sc
+            },
         contentAlignment = Alignment.BottomCenter,
     ) {
         Canvas(Modifier.fillMaxSize()) {
@@ -535,18 +545,19 @@ private fun BasketCard(
             val left = w * 0.07f
             val bodyW = w * 0.86f
 
-            // Steady warm golden glow behind the active target basket (no pulsing or flashing)
+            // Warm golden glow behind the active target basket (gently expands on idle hint)
             if (glow) {
+                val extra = 8f * pulse
                 drawRoundRect(
-                    Color(0x55FFD54F),
-                    Offset(left - 8f, topY - 8f),
-                    Size(bodyW + 16f, bodyH + 16f),
-                    CornerRadius(18f, 18f),
+                    Color(0xFFFFD54F).copy(alpha = 0.34f + 0.34f * pulse),
+                    Offset(left - 8f - extra, topY - 8f - extra),
+                    Size(bodyW + 16f + extra * 2f, bodyH + 16f + extra * 2f),
+                    CornerRadius(18f + extra * 0.5f, 18f + extra * 0.5f),
                 )
                 drawRoundRect(
-                    Color(0x99FFCA28),
-                    Offset(left - 4f, topY - 4f),
-                    Size(bodyW + 8f, bodyH + 8f),
+                    Color(0xFFFFCA28).copy(alpha = 0.60f + 0.28f * pulse),
+                    Offset(left - 4f - extra * 0.5f, topY - 4f - extra * 0.5f),
+                    Size(bodyW + 8f + extra, bodyH + 8f + extra),
                     CornerRadius(15f, 15f),
                 )
             }

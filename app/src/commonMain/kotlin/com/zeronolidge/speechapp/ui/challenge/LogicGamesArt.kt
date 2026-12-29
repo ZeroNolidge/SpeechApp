@@ -215,11 +215,26 @@ internal fun DrawScope.drawRuleStone(ctr: Offset, cs: Float, color: Color, free:
     drawOval(color, tl, Size(w, hh))
     drawOval(Color(color.red + (1f - color.red) * 0.35f, color.green + (1f - color.green) * 0.35f, color.blue + (1f - color.blue) * 0.35f), tl + Offset(w * 0.15f, hh * 0.12f), Size(w * 0.5f, hh * 0.35f))
     if (free) {
-        // Free choice: a soft open dashed ring, no rule.
+        // Free choice: dashed ring plus a tiny 4-way arrow mark ("any way").
         drawOval(
             Color.White.copy(alpha = 0.95f), tl + Offset(w * 0.08f, hh * 0.1f), Size(w * 0.84f, hh * 0.8f),
             style = Stroke(cs * 0.035f, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(cs * 0.08f, cs * 0.06f))),
         )
+        val arm = cs * 0.15f
+        val head = cs * 0.065f
+        val sw = cs * 0.032f
+        val wc = Color.White.copy(alpha = 0.95f)
+        drawLine(wc, ctr - Offset(arm, 0f), ctr + Offset(arm, 0f), sw, StrokeCap.Round)
+        drawLine(wc, ctr - Offset(0f, arm), ctr + Offset(0f, arm), sw, StrokeCap.Round)
+        // Tiny arrowheads on all four ends
+        drawLine(wc, ctr + Offset(arm - head, -head * 0.75f), ctr + Offset(arm, 0f), sw, StrokeCap.Round)
+        drawLine(wc, ctr + Offset(arm - head, head * 0.75f), ctr + Offset(arm, 0f), sw, StrokeCap.Round)
+        drawLine(wc, ctr + Offset(-arm + head, -head * 0.75f), ctr + Offset(-arm, 0f), sw, StrokeCap.Round)
+        drawLine(wc, ctr + Offset(-arm + head, head * 0.75f), ctr + Offset(-arm, 0f), sw, StrokeCap.Round)
+        drawLine(wc, ctr + Offset(-head * 0.75f, -arm + head), ctr + Offset(0f, -arm), sw, StrokeCap.Round)
+        drawLine(wc, ctr + Offset(head * 0.75f, -arm + head), ctr + Offset(0f, -arm), sw, StrokeCap.Round)
+        drawLine(wc, ctr + Offset(-head * 0.75f, arm - head), ctr + Offset(0f, arm), sw, StrokeCap.Round)
+        drawLine(wc, ctr + Offset(head * 0.75f, arm - head), ctr + Offset(0f, arm), sw, StrokeCap.Round)
     }
 }
 
@@ -310,10 +325,42 @@ private fun DrawScope.drawArrowShape(c: Offset, s: Float, cmd: Cmd) {
     drawPath(p, Color.White)
 }
 
-/** Odd One Out prompt card: a calm "?". */
+/** Odd One Out prompt card (Ruby): three matching flat gray circles plus one amber star in a row. */
 @Composable
 internal fun OddPromptCard(height: Dp) {
-    RuleCards(emptyList(), question = true, height = height, dot = false)
+    val w = height * 2.55f
+    Canvas(Modifier.size(w, height)) {
+        val h = size.height
+        drawRoundRect(Color(0xFFDCCDB4), Offset(0f, h * 0.05f), size, CornerRadius(h * 0.22f))
+        drawRoundRect(Color.White, Offset.Zero, Size(size.width, h * 0.95f), CornerRadius(h * 0.22f))
+        drawRoundRect(Color(0xFFDCCDB4), Offset.Zero, Size(size.width, h * 0.95f), CornerRadius(h * 0.22f), style = Stroke(h * 0.04f))
+        val midY = h * 0.475f
+        val pad = h * 0.34f
+        val span = size.width - pad * 2f
+        val r = h * 0.175f
+        val grayFill = Color(0xFFB8B0A4)
+        val grayEdge = Color(0xFF8C8478)
+        for (i in 0 until 3) {
+            val cx = pad + span * (i / 3f)
+            drawCircle(grayFill, r, Offset(cx, midY))
+            drawCircle(grayEdge, r, Offset(cx, midY), style = Stroke(r * 0.12f))
+        }
+        // Fourth slot: warm amber 5-point star
+        val sx = pad + span
+        val outer = r * 1.28f
+        val inner = outer * 0.46f
+        val star = Path()
+        for (k in 0 until 10) {
+            val a = (-90.0 + k * 36.0) * PI / 180.0
+            val rad = if (k % 2 == 0) outer else inner
+            val px = sx + cos(a).toFloat() * rad
+            val py = midY + sin(a).toFloat() * rad
+            if (k == 0) star.moveTo(px, py) else star.lineTo(px, py)
+        }
+        star.close()
+        drawPath(star, Color(0xFFF2A922))
+        drawPath(star, Color(0xFFC47E0E), style = Stroke(r * 0.11f))
+    }
 }
 
 @Composable

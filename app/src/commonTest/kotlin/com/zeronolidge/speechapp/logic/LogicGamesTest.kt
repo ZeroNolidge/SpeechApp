@@ -158,6 +158,54 @@ class LogicGamesTest {
     }
 
     @Test
+    fun signsYesNoHasBothYesAndNoBoards() {
+        val yesBoards = (0..3).map { SignsPath.puzzle(SignsRung.YES_NO, it) }
+        assertTrue(yesBoards.any { it.answerYes }, "YES_NO has yes boards")
+        assertTrue(yesBoards.any { !it.answerYes }, "YES_NO has no boards")
+        for (p in yesBoards) {
+            assertEquals(p.askedColor == SignColor.BLUE, p.answerYes, "v${p.variant} answerYes matches blue check")
+            assertTrue(p.spoken.contains("Is this stone blue?"), "v${p.variant} asks about blue")
+        }
+    }
+
+    @Test
+    fun signsRuleIntrosStateGoalAndUseConcreteFormOnFirstBoard() {
+        for (rung in listOf(SignsRung.ONE_RULE, SignsRung.TWO_RULES, SignsRung.NOT)) {
+            for (v in 0..3) {
+                val p = SignsPath.puzzle(rung, v)
+                assertFalse(p.spoken.contains("Plan the arrows"), "$rung v$v no Plan the arrows")
+                assertTrue(p.spoken.endsWith("Get Rory to the flower!"), "$rung v$v ends with goal: ${p.spoken}")
+                if (v == 0) {
+                    assertTrue(p.spoken.startsWith("When "), "$rung v0 uses concrete When form: ${p.spoken}")
+                } else {
+                    assertTrue(p.spoken.startsWith("If "), "$rung v$v uses short If form: ${p.spoken}")
+                }
+            }
+            val demo = SignsPath.demoLine(rung)
+            assertNotNull(demo, "$rung has demo line")
+            assertNotNull(SignsPath.solve(SignsPath.puzzle(rung, 0)), "$rung v0 has demo plan")
+        }
+    }
+
+    @Test
+    fun signsMissedStonesLineNamesBoardColors() {
+        for (v in 0..3) {
+            val p2 = SignsPath.puzzle(SignsRung.TWO_RULES, v)
+            val l2 = SignsPath.missedSignsLine(p2)
+            assertTrue(l2.contains("blue") && l2.contains("red"), "TWO_RULES v$v names blue and red: $l2")
+            val p4 = SignsPath.puzzle(SignsRung.NOT, v)
+            val l4 = SignsPath.missedSignsLine(p4)
+            assertTrue(l4.contains("blue") && l4.contains("yellow"), "NOT v$v names blue and yellow: $l4")
+        }
+    }
+
+    @Test
+    fun oddOneOutLinesIncludeWalkRory() {
+        assertEquals("Which one doesn't belong? Walk Rory to it!", OddOneOutPath.INTRO)
+        assertEquals("Look again! Which one doesn't belong? Walk Rory to it!", OddOneOutPath.WRONG_LINE)
+    }
+
+    @Test
     fun signsVariantsDiffer() {
         for (rung in SignsRung.entries) {
             val sigs = (0..3).map { SignsPath.puzzle(rung, it).let { p -> "${p.start}|${p.stones}|${p.ruleStones}|${p.rules}|${p.goal}|${p.askedColor}|${p.yes}" } }.toSet()

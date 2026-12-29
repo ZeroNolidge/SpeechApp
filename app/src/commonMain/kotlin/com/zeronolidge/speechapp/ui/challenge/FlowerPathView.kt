@@ -5,6 +5,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -97,6 +98,11 @@ internal fun FlowerPathView(
     var tried by remember(puzzle) { mutableStateOf(false) }
     var bumpAt by remember(puzzle) { mutableStateOf<Cell?>(null) }
     var question by remember(puzzle) { mutableStateOf(false) }
+    var finished by remember(puzzle) { mutableStateOf(false) }
+    var idleTick by remember(puzzle) { mutableStateOf(0) }
+    var idleHintsShown by remember(puzzle) { mutableStateOf(0) }
+    val hintPulse = remember(puzzle) { Animatable(0f) }
+    fun bumpIdle() { idleTick++ }
 
     // Picked / sorted flower cells (shown gray with drawn gray checkmark)
     val pickedCells = remember(puzzle) { mutableStateListOf<Cell>() }
@@ -158,13 +164,15 @@ internal fun FlowerPathView(
     fun persist(np: LadderProgress) {
         if (shot != null) return
         writeLadderProgress(p, "flower_rung", np)
-        p.setLevel("flower_rung_n${prog.rung}", p.level("flower_rung_n${prog.rung}") + 1)
     }
 
     fun finish(easy: Boolean) {
+        if (finished) return
+        finished = true
         won = true
         targetSize = null
         persist(prog.solved(easy, maxRung = maxRung))
+        if (shot == null) p.setLevel("flower_rung_n${prog.rung}", visits + 1)
         val praise = FlowerPath.WIN_LINES[(prog.rung + visits) % FlowerPath.WIN_LINES.size]
         app.reward(area, praise) { done(false) }
     }
@@ -198,6 +206,7 @@ internal fun FlowerPathView(
 
     fun go() {
         if (running || won || program.isEmpty()) return
+        bumpIdle()
         running = true
         bumpAt = null
         question = false
@@ -293,23 +302,52 @@ internal fun FlowerPathView(
         }
     }
 
+    fun currentGoalLine(): String = if (rung == FlowerRung.BASKETS) {
+        val t = targetSize ?: FlowerSize.BIG
+        if (pickedCells.isEmpty()) "${puzzle.spoken} ${FlowerPath.fillBasketLine(t)}"
+        else FlowerPath.fillBasketLine(t)
+    } else puzzle.spoken
+
     LaunchedEffect(puzzle) {
         if (stage != null) return@LaunchedEffect
-        if (rung == FlowerRung.BASKETS) {
-            val initTarget = targetSize ?: FlowerSize.BIG
-            app.speaker.say("${puzzle.spoken} ${FlowerPath.fillBasketLine(initTarget)}")
-        } else {
-            app.speaker.say(puzzle.spoken)
+        app.speaker.say(currentGoalLine())
+    }
+
+    LaunchedEffect(puzzle, idleTick, running, won) {
+        if (running || won || shot != null || stage != null || idleHintsShown >= 2) return@LaunchedEffect
+        val firstWait = if (idleHintsShown == 0) 8_000L else 12_000L
+        delay(firstWait)
+        if (running || won) return@LaunchedEffect
+        idleHintsShown++
+        app.speaker.say(currentGoalLine())
+        repeat(3) {
+            hintPulse.animateTo(1f, tween(550, easing = FastOutSlowInEasing))
+            hintPulse.animateTo(0f, tween(550, easing = FastOutSlowInEasing))
+        }
+        if (idleHintsShown < 2 && !running && !won) {
+            delay(8_700L)
+            if (!running && !won) {
+                idleHintsShown++
+                app.speaker.say(currentGoalLine())
+                repeat(3) {
+                    hintPulse.animateTo(1f, tween(550, easing = FastOutSlowInEasing))
+                    hintPulse.animateTo(0f, tween(550, easing = FastOutSlowInEasing))
+                }
+            }
         }
     }
 
     val enabled = !running && !won
     fun addCmd(cmd: Cmd) {
         if (!enabled || program.size >= puzzle.maxSlots) return
+        bumpIdle()
         program += cmd
     }
     fun undo() {
-        if (enabled && program.isNotEmpty()) program.removeAt(program.lastIndex)
+        if (enabled && program.isNotEmpty()) {
+            bumpIdle()
+            program.removeAt(program.lastIndex)
+        }
     }
 
     val goEnabled = enabled && program.isNotEmpty()
@@ -331,13 +369,16 @@ internal fun FlowerPathView(
             )
         }
         val basketsView: @Composable () -> Unit = {
-            FlowerBasketsRow(
-                emblemFlower = puzzle.flowers.first().spec,
-                bigFlowers = bigBasket,
-                smallFlowers = smallBasket,
-                activeTarget = targetSize,
-                compact = tight,
-            )
+            Box(Modifier.clickable(enabled = enabled) { bumpIdle(); app.speaker.say(currentGoalLine()) }) {
+                FlowerBasketsRow(
+                    emblemFlower = puzzle.flowers.first().spec,
+                    bigFlowers = bigBasket,
+                    smallFlowers = smallBasket,
+                    activeTarget = targetSize,
+                    compact = tight,
+                    hintPulse = hintPulse.value,
+                )
+            }
         }
         val boardCanvasBox: @Composable (Modifier) -> Unit = { m ->
             BoxWithConstraints(m, contentAlignment = Alignment.Center) {
@@ -361,7 +402,7 @@ internal fun FlowerPathView(
             val btn = minOf(maxWidth / 5f, 76.dp)
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 // Portrait: baskets sit ABOVE the board in the request-card slot (never on bottom edge)
-                if (rung == FlowerRung.BASKETS) basketsView() else FlowerRequestCard(puzzle, compact = false)
+                if (rung == FlowerRung.BASKETS) basketsView() else Box(Modifier.clickable(enabled = enabled) { bumpIdle(); app.speaker.say(currentGoalLine()) }) { FlowerRequestCard(puzzle, compact = false) }
                 boardCanvasBox(Modifier.fillMaxWidth().weight(1f))
                 strip()
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -380,7 +421,7 @@ internal fun FlowerPathView(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
                 ) {
-                    if (rung != FlowerRung.BASKETS) FlowerRequestCard(puzzle, compact = tight)
+                    if (rung != FlowerRung.BASKETS) Box(Modifier.clickable(enabled = enabled) { bumpIdle(); app.speaker.say(currentGoalLine()) }) { FlowerRequestCard(puzzle, compact = tight) }
                     boardCanvasBox(Modifier.weight(1f).fillMaxWidth())
                 }
                 Column(

@@ -5,6 +5,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -46,6 +47,7 @@ import com.zeronolidge.speechapp.logic.OddOneOutPath
 import com.zeronolidge.speechapp.logic.OddOutcome
 import com.zeronolidge.speechapp.logic.OddRung
 import com.zeronolidge.speechapp.logic.OddStopWhy
+import com.zeronolidge.speechapp.logic.PathLadder
 import com.zeronolidge.speechapp.logic.PathScenery
 import com.zeronolidge.speechapp.logic.RoryGames
 import com.zeronolidge.speechapp.logic.SignRule
@@ -58,8 +60,11 @@ import com.zeronolidge.speechapp.ui.art.Critter
 import com.zeronolidge.speechapp.ui.components.LocalApp
 import com.zeronolidge.speechapp.ui.components.PaperArrowButton
 import com.zeronolidge.speechapp.ui.theme.Kid
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.sin
 
 /** Screenshot hooks: #test=ODD_ONE_OUT&rung=N and #test=SIGNS&rung=N (&picker=1, &rungsolved=N, &plan=RRU, &played=1). */
 object OddShot {
@@ -101,10 +106,12 @@ internal fun OddOneOutView(area: String, miss: () -> Unit, done: (revealed: Bool
         intro = puzzle.spoken,
         played = OddShot.played,
         card = { h -> OddPromptCard(h) },
-        drawExtras = { cs ->
+        drawExtras = { cs, hintPulse ->
+            val wiggleX = if (hintPulse > 0f) sin(hintPulse * PI.toFloat() * 2f) * cs * 0.055f else 0f
+            val wiggleScale = if (hintPulse > 0f) 1f + 0.06f * sin(hintPulse * PI.toFloat()) else 1f
             for (s in puzzle.spots) {
-                val ctr = Offset((s.cell.col + 0.5f) * cs, (s.cell.row + 0.5f) * cs)
-                drawOddThing(s.thing, ctr - Offset(0f, cs * 0.06f), cs * 0.3f)
+                val ctr = Offset((s.cell.col + 0.5f) * cs + wiggleX, (s.cell.row + 0.5f) * cs)
+                drawOddThing(s.thing, ctr - Offset(0f, cs * 0.06f), cs * 0.3f * wiggleScale)
             }
         },
         stones = puzzle.stones,
@@ -153,7 +160,7 @@ internal fun SignsView(area: String, miss: () -> Unit, done: (revealed: Boolean)
             if (rung == SignsRung.YES_NO) RuleCards(listOf(SignRule(com.zeronolidge.speechapp.logic.SignColor.BLUE, Cmd.UP)), question = true, height = h)
             else RuleCards(puzzle.rules, question = false, height = h)
         },
-        drawExtras = { cs ->
+        drawExtras = { cs, hintPulse ->
             for (rs in puzzle.ruleStones) {
                 val ctr = Offset((rs.cell.col + 0.5f) * cs, (rs.cell.row + 0.5f) * cs)
                 drawRuleStone(ctr, cs, signColor(rs.color), rs.free)
@@ -164,10 +171,20 @@ internal fun SignsView(area: String, miss: () -> Unit, done: (revealed: Boolean)
                 // The stone Rory asks about: a soft ring.
                 drawOval(Color(0xFFFFF6E3), ctr - Offset(cs * 0.47f, cs * 0.38f), Size(cs * 0.94f, cs * 0.76f), style = Stroke(cs * 0.045f))
             }
-            puzzle.yes?.let { drawCheckOrX(Offset((it.col + 0.5f) * cs, (it.row + 0.5f) * cs - cs * 0.04f), cs, true) }
-            puzzle.no?.let { drawCheckOrX(Offset((it.col + 0.5f) * cs, (it.row + 0.5f) * cs - cs * 0.04f), cs, false) }
+            puzzle.yes?.let {
+                val ctr = Offset((it.col + 0.5f) * cs, (it.row + 0.5f) * cs - cs * 0.04f)
+                if (hintPulse > 0f) drawCircle(Color(0xFFFFD54F).copy(alpha = 0.45f * hintPulse), cs * (0.31f + 0.07f * hintPulse), ctr)
+                drawCheckOrX(ctr, cs * (1f + 0.08f * hintPulse), true)
+            }
+            puzzle.no?.let {
+                val ctr = Offset((it.col + 0.5f) * cs, (it.row + 0.5f) * cs - cs * 0.04f)
+                if (hintPulse > 0f) drawCircle(Color(0xFFFFD54F).copy(alpha = 0.45f * hintPulse), cs * (0.31f + 0.07f * hintPulse), ctr)
+                drawCheckOrX(ctr, cs * (1f + 0.08f * hintPulse), false)
+            }
             puzzle.goal?.let { g ->
-                drawFlower(FlowerSpec(FlowerKind.DAISY), Offset((g.col + 0.5f) * cs, (g.row + 0.5f) * cs - cs * 0.06f), cs * 0.26f)
+                val ctr = Offset((g.col + 0.5f) * cs, (g.row + 0.5f) * cs - cs * 0.06f)
+                if (hintPulse > 0f) drawCircle(Color(0xFFFFD54F).copy(alpha = 0.55f * hintPulse), cs * (0.34f + 0.09f * hintPulse), ctr)
+                drawFlower(FlowerSpec(FlowerKind.DAISY), ctr, cs * 0.26f * (1f + 0.14f * hintPulse))
             }
         },
         stones = puzzle.stones,
@@ -189,7 +206,7 @@ internal fun SignsView(area: String, miss: () -> Unit, done: (revealed: Boolean)
                         SignsStopWhy.WRONG_ANSWER -> SignsPath.WRONG_ANSWER_LINE
                         SignsStopWhy.SHORT -> SignsPath.SHORT_LINE
                         SignsStopWhy.BUMP -> null
-                        SignsStopWhy.MISSED_SIGNS -> SignsPath.MISSED_SIGNS_LINE
+                        SignsStopWhy.MISSED_SIGNS -> SignsPath.missedSignsLine(puzzle)
                     }
                     Triple(o.path, EndState(false, true, line, SignsPath.isRealAttempt(puzzle, plan, o)), false)
                 }
@@ -202,6 +219,10 @@ internal fun SignsView(area: String, miss: () -> Unit, done: (revealed: Boolean)
         praise = {
             if (rung == SignsRung.YES_NO) SignsPath.WIN_LINES[1] else SignsPath.WIN_LINES[(prog.rung + visits) % SignsPath.WIN_LINES.size]
         },
+        demoLine = if (visits == 0) SignsPath.demoLine(rung) else null,
+        demoPlan = if (visits == 0) SignsPath.solve(puzzle) else null,
+        demoFlagKey = if (rung != SignsRung.YES_NO) "signs_demo_${rung.ordinal}" else null,
+        demoHandoff = SignsPath.DEMO_HANDOFF,
     )
 }
 
@@ -223,33 +244,67 @@ private fun LogicBoardShell(
     intro: String,
     played: Boolean,
     card: @Composable (Dp) -> Unit,
-    drawExtras: androidx.compose.ui.graphics.drawscope.DrawScope.(Float) -> Unit,
+    drawExtras: androidx.compose.ui.graphics.drawscope.DrawScope.(Float, Float) -> Unit,
     run: (List<Cmd>) -> Triple<List<Cell>, EndState, Boolean>,
     praise: () -> String,
     landedLine: (Cell) -> String? = { null },
+    demoLine: String? = null,
+    demoPlan: List<Cmd>? = null,
+    demoFlagKey: String? = null,
+    demoHandoff: String? = null,
 ) {
     val app = LocalApp.current
     val p = app.progress
     val scope = rememberCoroutineScope()
     val program = remember(key) { mutableStateListOf<Cmd>() }
     var running by remember(key) { mutableStateOf(false) }
+    var demoRunning by remember(key) { mutableStateOf(false) }
+    var demoJob by remember(key) { mutableStateOf<Job?>(null) }
     var won by remember(key) { mutableStateOf(false) }
     var tried by remember(key) { mutableStateOf(false) }
     var question by remember(key) { mutableStateOf(false) }
     var finished by remember(key) { mutableStateOf(false) }
+    var idleTick by remember(key) { mutableStateOf(0) }
+    var idleHintsShown by remember(key) { mutableStateOf(0) }
+    val hintPulse = remember(key) { Animatable(0f) }
     val prints = remember(key) { mutableStateListOf<Pair<Cell, Cmd>>() }
     val rx = remember(key) { Animatable(start.col.toFloat()) }
     val ry = remember(key) { Animatable(start.row.toFloat()) }
     val hop = remember(key) { Animatable(0f) }
     var pos by remember(key) { mutableStateOf(start) }
 
+    fun bumpIdle() { idleTick++ }
+
     fun persist(np: LadderProgress) {
         if (shot) return
         writeLadderProgress(p, prefix, np)
     }
 
+    fun finishDemo(sayHandoff: Boolean) {
+        demoJob?.cancel()
+        demoJob = null
+        if (!demoRunning) return
+        demoRunning = false
+        program.clear()
+        prints.clear()
+        pos = start
+        scope.launch {
+            rx.snapTo(start.col.toFloat())
+            ry.snapTo(start.row.toFloat())
+            hop.snapTo(0f)
+        }
+        if (demoFlagKey != null && !shot) p.setLevel(demoFlagKey, 1)
+        bumpIdle()
+        if (sayHandoff && demoHandoff != null) app.speaker.say(demoHandoff)
+    }
+
     fun go() {
+        if (demoRunning) {
+            finishDemo(sayHandoff = true)
+            return
+        }
         if (running || won || program.isEmpty()) return
+        bumpIdle()
         running = true
         question = false
         val plan = program.toList()
@@ -295,28 +350,78 @@ private fun LogicBoardShell(
     }
 
     LaunchedEffect(key) {
-        app.speaker.say(intro)
-        if (program.isEmpty() && RoryGameShot.plan.isNotEmpty()) program.addAll(RoryGameShot.plan)
-        if (played) {
-            delay(1200)
-            go()
+        val shouldDemo = demoLine != null && demoPlan != null && demoFlagKey != null && !shot && p.level(demoFlagKey) == 0 && RoryGameShot.plan.isEmpty() && !played
+        if (shouldDemo) {
+            demoRunning = true
+            demoJob = scope.launch {
+                app.speaker.say(demoLine!!)
+                delay(1500)
+                var cur = start
+                for (cmd in demoPlan!!) {
+                    program += cmd
+                    val next = cur.step(PathLadder.dir(cmd))
+                    launch { rx.animateTo(next.col.toFloat(), tween(320, easing = LinearEasing)) }
+                    launch { ry.animateTo(next.row.toFloat(), tween(320, easing = LinearEasing)) }
+                    hop.animateTo(1f, tween(160, easing = FastOutSlowInEasing))
+                    hop.animateTo(0f, tween(160, easing = FastOutSlowInEasing))
+                    prints += cur to cmd
+                    cur = next
+                    pos = next
+                    delay(520)
+                }
+                delay(700)
+                finishDemo(sayHandoff = true)
+            }
+        } else {
+            app.speaker.say(intro)
+            if (program.isEmpty() && RoryGameShot.plan.isNotEmpty()) program.addAll(RoryGameShot.plan)
+            if (played) {
+                delay(1200)
+                go()
+            }
         }
     }
 
-    val enabled = !running && !won
+    LaunchedEffect(key, idleTick, running, demoRunning, won) {
+        if (running || demoRunning || won || shot || idleHintsShown >= 2) return@LaunchedEffect
+        val firstWait = if (idleHintsShown == 0) 8_000L else 12_000L
+        delay(firstWait)
+        if (running || demoRunning || won) return@LaunchedEffect
+        idleHintsShown++
+        app.speaker.say(intro)
+        repeat(3) {
+            hintPulse.animateTo(1f, tween(550, easing = FastOutSlowInEasing))
+            hintPulse.animateTo(0f, tween(550, easing = FastOutSlowInEasing))
+        }
+        if (idleHintsShown < 2 && !running && !demoRunning && !won) {
+            delay(8_700L)
+            if (!running && !demoRunning && !won) {
+                idleHintsShown++
+                app.speaker.say(intro)
+                repeat(3) {
+                    hintPulse.animateTo(1f, tween(550, easing = FastOutSlowInEasing))
+                    hintPulse.animateTo(0f, tween(550, easing = FastOutSlowInEasing))
+                }
+            }
+        }
+    }
+
+    val enabled = !running && !demoRunning && !won
     fun addCmd(cmd: Cmd) {
         if (!enabled || program.size >= 10) return
+        bumpIdle()
         program += cmd
         question = false
         app.speaker.say(RoryGames.line(cmd))
     }
     fun undo() {
         if (enabled && program.isNotEmpty()) {
+            bumpIdle()
             program.removeAt(program.lastIndex)
             question = false
         }
     }
-    val goEnabled = enabled && program.isNotEmpty()
+    val goEnabled = (enabled && program.isNotEmpty()) || demoRunning
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val phone = maxWidth < 600.dp
@@ -327,10 +432,13 @@ private fun LogicBoardShell(
         }
         val boardArea: @Composable (Modifier) -> Unit = { m ->
             Column(m, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
-                card(if (phone || tight) 52.dp else 76.dp)
+                Box(Modifier.clickable(enabled = enabled) { bumpIdle(); app.speaker.say(intro) }) {
+                    card(if (phone || tight) 52.dp else 76.dp)
+                }
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     val cell = minOf(maxWidth / cols, maxHeight / rows)
-                    LogicBoard(rows, cols, stones, scenerySalt, cell, pos, rx.value, ry.value, hop.value, prints, question, won, drawExtras)
+                    val hp = hintPulse.value
+                    LogicBoard(rows, cols, stones, scenerySalt, cell, pos, rx.value, ry.value, hop.value, prints, question, won) { cs -> drawExtras(cs, hp) }
                 }
             }
         }
