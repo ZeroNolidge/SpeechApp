@@ -265,10 +265,12 @@ internal fun RuleCards(rules: List<SignRule>, question: Boolean, height: Dp, dot
     val pad = height * (if (!question && rules.size > 1) 0.10f else 0.15f)
     val sepSlot = height * (if (rules.size > 1) 0.14f else 0.24f)
     val thenSlot = height * (if (rules.size > 1) 0.45f else 0.52f)
-    val roryH = height * 0.72f
-    val roryTop = height * 0.05f
+    // 1.5 times the previous size. The top of Rory's drawing box is transparent,
+    // so offset it upward to use the card's empty space without much extra height.
+    val roryH = height * (0.72f * 1.5f)
+    val roryTop = height * -0.13f
     val stoneTop = roryTop + roryH - stoneH * 0.43f
-    val cardH = if (question) height else stoneTop + stoneH + height * 0.16f
+    val cardH = if (question) height else stoneTop + stoneH + height * 0.14f
     val parts: Float = if (question) (if (dot) 2f else 1f) else rules.size * 3f + (rules.size - 1) * 0.3f
     val w = if (question) height * (parts * 0.8f + 0.3f)
         else pad * 2f + (stoneSlot + thenSlot + height * 0.8f) * rules.size + sepSlot * (rules.size - 1)
@@ -346,9 +348,10 @@ internal fun RuleCards(rules: List<SignRule>, question: Boolean, height: Dp, dot
         rules.forEachIndexed { i, rule ->
             val tw = height * 0.8f
             val x = pad + (stoneSlot + thenSlot + tw + sepSlot) * i
+            val roryW = tw * (0.82f * 1.5f)
             Critter(
                 Species.ROBOT,
-                Modifier.offset(x = x + (stoneSlot - tw * 0.82f) / 2f, y = roryTop).size(tw * 0.82f, roryH),
+                Modifier.offset(x = x + (stoneSlot - roryW) / 2f, y = roryTop).size(roryW, roryH),
                 Color(0xFFFFCC80), animate = false,
             )
         }
