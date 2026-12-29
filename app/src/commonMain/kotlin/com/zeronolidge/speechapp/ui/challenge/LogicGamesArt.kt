@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -256,17 +257,31 @@ internal fun DrawScope.drawCheckOrX(ctr: Offset, cs: Float, yes: Boolean) {
 /** Picture rule cards: color dot (slashed if NOT), then-arrow, direction arrow in its arrow-card color. */
 @Composable
 internal fun RuleCards(rules: List<SignRule>, question: Boolean, height: Dp, dot: Boolean = true) {
+    // The stone is twice as wide as before, in the same shape as the board stones.
+    // Keep the connecting arrow and direction card at their original size.
+    val stoneW = height * (0.8f * 0.98f * 2f)
+    val stoneH = stoneW * (0.62f / 0.80f)
+    val stoneSlot = stoneW + height * (if (rules.size > 1) 0.04f else 0.12f)
+    val pad = height * (if (!question && rules.size > 1) 0.10f else 0.15f)
+    val sepSlot = height * (if (rules.size > 1) 0.14f else 0.24f)
+    val thenSlot = height * (if (rules.size > 1) 0.45f else 0.52f)
+    val roryH = height * 0.72f
+    val roryTop = height * 0.05f
+    val stoneTop = roryTop + roryH - stoneH * 0.43f
+    val cardH = if (question) height else stoneTop + stoneH + height * 0.16f
     val parts: Float = if (question) (if (dot) 2f else 1f) else rules.size * 3f + (rules.size - 1) * 0.3f
-    val w = height * (parts * 0.8f + 0.3f)
-    Box(Modifier.size(w, height)) {
+    val w = if (question) height * (parts * 0.8f + 0.3f)
+        else pad * 2f + (stoneSlot + thenSlot + height * 0.8f) * rules.size + sepSlot * (rules.size - 1)
+    Box(Modifier.size(w, cardH)) {
     Canvas(Modifier.fillMaxSize()) {
-        val h = size.height
+        val h = height.toPx()
+        val fullH = size.height
         drawRoundRect(Color(0xFFDCCDB4), Offset(0f, h * 0.05f), size, CornerRadius(h * 0.22f))
-        drawRoundRect(Color.White, Offset.Zero, Size(size.width, h * 0.95f), CornerRadius(h * 0.22f))
-        drawRoundRect(Color(0xFFDCCDB4), Offset.Zero, Size(size.width, h * 0.95f), CornerRadius(h * 0.22f), style = Stroke(h * 0.04f))
+        drawRoundRect(Color.White, Offset.Zero, Size(size.width, fullH - h * 0.05f), CornerRadius(h * 0.22f))
+        drawRoundRect(Color(0xFFDCCDB4), Offset.Zero, Size(size.width, fullH - h * 0.05f), CornerRadius(h * 0.22f), style = Stroke(h * 0.04f))
         val tw = h * 0.8f
-        var x = h * 0.15f
-        val mid = h * 0.47f
+        var x = pad.toPx()
+        val mid = if (question) h * 0.47f else (fullH - h * 0.05f) / 2f
         fun dot(color: Color, slash: Boolean) {
             val r = tw * 0.32f
             val c = Offset(x + tw / 2f, mid)
@@ -292,23 +307,34 @@ internal fun RuleCards(rules: List<SignRule>, question: Boolean, height: Dp, dot
         }
         rules.forEachIndexed { i, rule ->
             if (i > 0) {
-                drawLine(Color(0xFFDCCDB4), Offset(x + tw * 0.15f, h * 0.18f), Offset(x + tw * 0.15f, h * 0.78f), h * 0.035f)
-                x += tw * 0.3f
+                drawLine(Color(0xFFDCCDB4), Offset(x + sepSlot.toPx() / 2f, fullH * 0.18f), Offset(x + sepSlot.toPx() / 2f, fullH * 0.78f), h * 0.035f)
+                x += sepSlot.toPx()
             }
             val color = signColor(rule.color)
-            val stone = Offset(x + tw / 2f, h * 0.72f)
-            val sw = tw * 0.98f
-            val sh = h * 0.32f
-            drawOval(color, stone - Offset(sw / 2f, sh / 2f), Size(sw, sh))
-            drawOval(darker(color), stone - Offset(sw / 2f, sh / 2f), Size(sw, sh), style = Stroke(h * 0.025f))
-            x += tw
+            val sw = stoneW.toPx()
+            val sh = stoneH.toPx()
+            val stone = Offset(x + stoneSlot.toPx() / 2f, (stoneTop + stoneH / 2f).toPx())
+            // Draw order: stone, then the slash on the stone, then Rory (overlaid below).
+            drawRuleStone(stone, sw / 0.8f, color, free = false)
+            if (rule.negated) {
+                val outline = Path().apply {
+                    addOval(androidx.compose.ui.geometry.Rect(stone - Offset(sw / 2f, sh / 2f), Size(sw, sh)))
+                }
+                clipPath(outline) {
+                    val from = stone + Offset(-sw * 0.36f, sh * 0.24f)
+                    val to = stone + Offset(sw * 0.36f, -sh * 0.02f)
+                    drawLine(Color.White, from, to, h * 0.115f, StrokeCap.Round)
+                    drawLine(Color(0xFF463223), from, to, h * 0.065f, StrokeCap.Round)
+                }
+            }
+            x += stoneSlot.toPx()
             // then arrow
-            val c = Offset(x + tw / 2f, mid)
+            val c = Offset(x + thenSlot.toPx() / 2f, mid)
             val tc = Color(0xFF8C7864)
             drawLine(tc, Offset(c.x - tw * 0.25f, c.y), Offset(c.x + tw * 0.2f, c.y), tw * 0.08f, StrokeCap.Round)
             drawLine(tc, Offset(c.x + tw * 0.05f, c.y - tw * 0.16f), Offset(c.x + tw * 0.22f, c.y), tw * 0.08f, StrokeCap.Round)
             drawLine(tc, Offset(c.x + tw * 0.05f, c.y + tw * 0.16f), Offset(c.x + tw * 0.22f, c.y), tw * 0.08f, StrokeCap.Round)
-            x += tw
+            x += thenSlot.toPx()
             // direction arrow card
             val col = Color(RoryGames.color(rule.arrow))
             drawRoundRect(col, Offset(x + tw * 0.08f, mid - tw * 0.4f), Size(tw * 0.84f, tw * 0.8f), CornerRadius(tw * 0.16f))
@@ -319,21 +345,12 @@ internal fun RuleCards(rules: List<SignRule>, question: Boolean, height: Dp, dot
     if (!question) {
         rules.forEachIndexed { i, rule ->
             val tw = height * 0.8f
-            val x = height * 0.15f + tw * (i * 3.3f)
+            val x = pad + (stoneSlot + thenSlot + tw + sepSlot) * i
             Critter(
                 Species.ROBOT,
-                Modifier.offset(x = x + tw * 0.09f, y = height * 0.03f).size(tw * 0.82f, height * 0.72f),
+                Modifier.offset(x = x + (stoneSlot - tw * 0.82f) / 2f, y = roryTop).size(tw * 0.82f, roryH),
                 Color(0xFFFFCC80), animate = false,
             )
-            if (rule.negated) {
-                // Slash the blue stone while leaving Rory's face readable.
-                Canvas(Modifier.offset(x = x, y = 0.dp).size(tw, height)) {
-                    val ww = size.width
-                    val hh = size.height
-                    drawLine(Color.White, Offset(ww * 0.06f, hh * 0.86f), Offset(ww * 0.94f, hh * 0.56f), hh * 0.115f, StrokeCap.Round)
-                    drawLine(Color(0xFF463223), Offset(ww * 0.06f, hh * 0.86f), Offset(ww * 0.94f, hh * 0.56f), hh * 0.065f, StrokeCap.Round)
-                }
-            }
         }
     }
     }

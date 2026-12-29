@@ -181,6 +181,10 @@ class LogicGamesTest {
                     val line = SignsPath.ruleLine(rule)
                     assertTrue(line.contains(SignsPath.colorWord(rule.color)), line)
                     assertTrue(line.endsWith("I go " + SignsPath.word(rule.arrow) + " next!"), line)
+                    if (rule.negated) {
+                        assertTrue(line.startsWith("When I'm on the yellow stone, that's NOT " + SignsPath.colorWord(rule.color) + ", so I go "), line)
+                        assertFalse(p.spoken.contains("When I'm NOT on"), p.spoken)
+                    }
                 }
             }
             val demo = SignsPath.demoLine(rung)
@@ -190,6 +194,7 @@ class LogicGamesTest {
             assertFalse(demo.contains("Rory") || demo.contains(" he "), demo)
             assertNotNull(SignsPath.solve(SignsPath.puzzle(rung, 0)), "$rung v0 has demo plan")
         }
+        assertEquals("Watch me! This means NOT blue. When I'm on the yellow stone, that's NOT blue, so I go right! Blue stones, you pick my next step!", SignsPath.demoLine(SignsRung.NOT))
         assertEquals("Your turn! Get me to the flower!", SignsPath.DEMO_HANDOFF)
         assertEquals("It's blue, so the rule doesn't count. You pick my next step!", SignsPath.freeLine(SignColor.BLUE))
         assertEquals("I need to step on the blue stone and the red stone!", SignsPath.MISSED_BLUE_RED_LINE)

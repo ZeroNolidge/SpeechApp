@@ -70,7 +70,7 @@ object SignsPath {
     fun demoLine(rung: SignsRung): String? = when (rung) {
         SignsRung.ONE_RULE -> "Watch me! When I'm on the blue stone, I go up next!"
         SignsRung.TWO_RULES -> "Watch me! When I'm on the red stone, I go down next! When I'm on the blue stone, I go up next!"
-        SignsRung.NOT -> "Watch me! This means NOT blue. When I'm NOT on a blue stone, I go right! Blue stones, you pick my next step!"
+        SignsRung.NOT -> "Watch me! This means NOT blue. When I'm on the yellow stone, that's NOT blue, so I go right! Blue stones, you pick my next step!"
         SignsRung.YES_NO -> null
     }
     const val YES_LINE = "Yes, it's blue! You checked the stone!"
@@ -212,7 +212,7 @@ object SignsPath {
     fun freeLine(c: SignColor) = "It's ${colorWord(c)}, so the rule doesn't count. You pick my next step!"
 
     fun ruleLine(r: SignRule): String =
-        if (r.negated) "When I'm NOT on a ${colorWord(r.color)} stone, I go ${word(r.arrow)} next!"
+        if (r.negated) "When I'm on the yellow stone, that's NOT ${colorWord(r.color)}, so I go ${word(r.arrow)} next!"
         else "When I'm on the ${colorWord(r.color)} stone, I go ${word(r.arrow)} next!"
 
     private fun all(rows: Int, cols: Int) = (0 until rows).flatMap { r -> (0 until cols).map { c(r, it) } }.toSet()
@@ -310,25 +310,25 @@ object SignsPath {
                 goal = c(1, 3),
                 ruleStones = listOf(RuleStone(c(1, 1), SignColor.YELLOW), RuleStone(c(1, 2), SignColor.BLUE, free = true)),
                 rules = listOf(SignRule(SignColor.BLUE, Cmd.RIGHT, negated = true)),
-                spoken = "When I'm NOT on a blue stone, I go right next! Get me to the flower!")
+                spoken = "When I'm on the yellow stone, that's NOT blue, so I go right next! Get me to the flower!")
             1 -> SignsPuzzle(SignsRung.NOT, v, 3, 4,
                 setOf(start, c(1, 1), c(1, 2), c(0, 2), c(0, 3), c(2, 2), c(0, 1), c(2, 1)), start,
                 goal = c(0, 3),
                 ruleStones = listOf(RuleStone(c(1, 1), SignColor.BLUE, free = true), RuleStone(c(1, 2), SignColor.YELLOW)),
                 rules = listOf(SignRule(SignColor.BLUE, Cmd.UP, negated = true)),
-                spoken = "When I'm NOT on a blue stone, I go up next! Get me to the flower!")
+                spoken = "When I'm on the yellow stone, that's NOT blue, so I go up next! Get me to the flower!")
             2 -> SignsPuzzle(SignsRung.NOT, v, 3, 4,
                 setOf(start, c(1, 1), c(1, 2), c(2, 2), c(2, 3), c(0, 2), c(0, 1), c(2, 1)), start,
                 goal = c(2, 3),
                 ruleStones = listOf(RuleStone(c(1, 1), SignColor.YELLOW), RuleStone(c(1, 2), SignColor.BLUE, free = true)),
                 rules = listOf(SignRule(SignColor.BLUE, Cmd.RIGHT, negated = true)),
-                spoken = "When I'm NOT on a blue stone, I go right next! Get me to the flower!")
+                spoken = "When I'm on the yellow stone, that's NOT blue, so I go right next! Get me to the flower!")
             else -> SignsPuzzle(SignsRung.NOT, v, 3, 4,
                 setOf(start, c(1, 1), c(1, 2), c(1, 3), c(2, 3), c(0, 1), c(2, 1), c(0, 2)), start,
                 goal = c(2, 3),
                 ruleStones = listOf(RuleStone(c(1, 1), SignColor.BLUE, free = true), RuleStone(c(1, 2), SignColor.YELLOW)),
                 rules = listOf(SignRule(SignColor.BLUE, Cmd.RIGHT, negated = true)),
-                spoken = "When I'm NOT on a blue stone, I go right next! Get me to the flower!")
+                spoken = "When I'm on the yellow stone, that's NOT blue, so I go right next! Get me to the flower!")
         }
     }
 }
