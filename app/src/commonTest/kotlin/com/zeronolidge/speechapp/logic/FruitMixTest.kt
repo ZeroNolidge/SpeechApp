@@ -124,6 +124,46 @@ class FruitMixTest {
         assertTrue(FruitMix.poses(all, 3f, true, 0f, 0f) == FruitMix.poses(all, 3f, true, 0f, 0f))
     }
 
+
+    @Test
+    fun fruitTypesStayInterleavedAndDoNotFollowTheSpoon() {
+        for (k in 0..40) {
+            val sw = k * 0.35f
+            val f = fork(sw)
+            val poses = FruitMix.poses(all, sw, k != 0, f.first, f.second, motion = if (k == 0) 0f else 1f)
+            for (fruit in all.map { it.fruit }.toSet()) {
+                val group = poses.filter { it.fruit == fruit }
+                if (group.size < 2) continue
+                var same = 0f
+                var any = 0f
+                for (p in group) {
+                    var nearestSame = Float.MAX_VALUE
+                    var nearestAny = Float.MAX_VALUE
+                    for (q in poses) {
+                        if (q.id == p.id) continue
+                        val d = hypot(p.x - q.x, p.y - q.y)
+                        if (d < nearestAny) nearestAny = d
+                        if (q.fruit == fruit && d < nearestSame) nearestSame = d
+                    }
+                    same += nearestSame
+                    any += nearestAny
+                }
+                same /= group.size
+                any /= group.size
+                assertTrue(
+                    same >= any * 1.25f,
+                    "swirl $sw: $fruit clusters (same-type neighbor $same vs any neighbor $any)",
+                )
+                val cx = group.map { it.x }.average().toFloat()
+                val cy = group.map { it.y }.average().toFloat()
+                val fromCenter = hypot(cx, cy)
+                val fromSpoon = hypot(cx - f.first, cy - f.second)
+                assertTrue(fromCenter < 0.32f, "swirl $sw: $fruit centroid is $fromCenter from the bowl center")
+                assertTrue(fromSpoon > fromCenter, "swirl $sw: $fruit centroid follows the spoon")
+            }
+        }
+    }
+
     @Test
     fun stoppingKeepsAMixedScatter() {
         val start = FruitMix.poses(all, 0f, false, 0.42f, 0f).associateBy { it.id }

@@ -52,38 +52,40 @@ object FruitMix {
     ): Piece {
         val radiusFactor = 0.84f + 0.32f * ((id * 7) % 11) / 10f
         val speedFactor = 0.84f + 0.32f * ((id * 5) % 11) / 10f
-        return Piece(id, fruit, x, y, size, radiusFactor, speedFactor, id * 1.31f, host)
+        return Piece(id, fruit, x, y, size, radiusFactor, speedFactor, id * 2.399963f, host)
     }
 
     val pieces: List<Piece> = listOf(
-        p(0, FruitPicker.Fruit.BANANA, 0.0056f, -0.0491f, 0.160f),
-        p(1, FruitPicker.Fruit.BANANA, 0.2777f, -0.2159f, 0.160f),
-        p(2, FruitPicker.Fruit.BANANA, 0.2146f, -0.5310f, 0.160f),
-        p(3, FruitPicker.Fruit.BANANA, -0.1057f, -0.5668f, 0.160f),
-        p(4, FruitPicker.Fruit.STRAWBERRY, -0.1816f, 0.1974f, 0.150f),
-        p(5, FruitPicker.Fruit.STRAWBERRY, -0.0687f, 0.4684f, 0.150f),
-        p(6, FruitPicker.Fruit.STRAWBERRY, 0.2270f, 0.5128f, 0.150f),
-        p(7, FruitPicker.Fruit.GRAPE, 0.0322f, -0.3240f, 0.120f),
-        p(8, FruitPicker.Fruit.GRAPE, -0.1931f, -0.3036f, 0.120f),
-        p(9, FruitPicker.Fruit.GRAPE, -0.4266f, -0.3101f, 0.120f),
-        p(10, FruitPicker.Fruit.GRAPE, 0.4177f, 0.3276f, 0.120f),
-        p(11, FruitPicker.Fruit.GRAPE, 0.0415f, 0.7081f, 0.120f),
-        p(12, FruitPicker.Fruit.ORANGE, 0.1139f, 0.2367f, 0.150f),
-        p(13, FruitPicker.Fruit.ORANGE, 0.3549f, 0.0731f, 0.150f),
-        p(14, FruitPicker.Fruit.ORANGE, 0.5743f, -0.1259f, 0.150f),
-        p(15, FruitPicker.Fruit.ORANGE, -0.5992f, -0.1043f, 0.150f),
-        p(16, FruitPicker.Fruit.APPLE, -0.3028f, -0.0685f, 0.150f),
-        p(17, FruitPicker.Fruit.APPLE, -0.4806f, 0.1694f, 0.150f),
-        p(18, FruitPicker.Fruit.APPLE, -0.3621f, 0.4403f, 0.150f),
-        p(19, FruitPicker.Fruit.APPLE, 0.5050f, -0.4195f, 0.150f),
-        p(20, FruitPicker.Fruit.BLUEBERRY, -0.4130f, -0.2151f, 0.072f, host = 9),
-        p(21, FruitPicker.Fruit.BLUEBERRY, -0.0312f, 0.6453f, 0.072f, host = 11),
-        p(22, FruitPicker.Fruit.BLUEBERRY, 0.4742f, -0.1921f, 0.072f, host = 14),
-        p(23, FruitPicker.Fruit.BLUEBERRY, -0.1884f, 0.0776f, 0.072f, host = 4),
-        p(24, FruitPicker.Fruit.BLUEBERRY, 0.0960f, -0.4828f, 0.072f, host = 2),
-        p(25, FruitPicker.Fruit.BLUEBERRY, 0.3226f, 0.3406f, 0.072f, host = 10),
-        p(26, FruitPicker.Fruit.BLUEBERRY, -0.1796f, -0.4623f, 0.072f, host = 3),
-        p(27, FruitPicker.Fruit.BLUEBERRY, 0.2637f, -0.0887f, 0.072f, host = 1),
+        // Golden-angle slots over the whole bowl, with fruit types interleaved so
+        // pieces of one type do not start next to each other.
+        p(0, FruitPicker.Fruit.BANANA, -0.1214f, 0.4514f, 0.160f),
+        p(1, FruitPicker.Fruit.BANANA, 0.5021f, 0.1834f, 0.160f),
+        p(2, FruitPicker.Fruit.BANANA, -0.7664f, 0.0317f, 0.160f),
+        p(3, FruitPicker.Fruit.BANANA, 0.5590f, -0.5563f, 0.160f),
+        p(4, FruitPicker.Fruit.STRAWBERRY, -0.3830f, -0.0677f, 0.150f),
+        p(5, FruitPicker.Fruit.STRAWBERRY, 0.2518f, -0.5381f, 0.150f),
+        p(6, FruitPicker.Fruit.STRAWBERRY, 0.1861f, 0.5933f, 0.150f),
+        p(7, FruitPicker.Fruit.GRAPE, 0.0253f, -0.2888f, 0.120f),
+        p(8, FruitPicker.Fruit.GRAPE, 0.2087f, 0.2722f, 0.120f),
+        p(9, FruitPicker.Fruit.GRAPE, -0.5609f, -0.3250f, 0.120f),
+        p(10, FruitPicker.Fruit.GRAPE, 0.6580f, -0.1447f, 0.120f),
+        p(11, FruitPicker.Fruit.GRAPE, -0.4016f, 0.5712f, 0.120f),
+        p(12, FruitPicker.Fruit.ORANGE, 0.1297f, 0.0000f, 0.150f),
+        p(13, FruitPicker.Fruit.ORANGE, -0.2314f, -0.4456f, 0.150f),
+        p(14, FruitPicker.Fruit.ORANGE, -0.5224f, 0.2156f, 0.150f),
+        p(15, FruitPicker.Fruit.ORANGE, 0.5695f, 0.4800f, 0.150f),
+        p(16, FruitPicker.Fruit.APPLE, -0.1656f, 0.1517f, 0.150f),
+        p(17, FruitPicker.Fruit.APPLE, 0.3628f, -0.2308f, 0.150f),
+        p(18, FruitPicker.Fruit.APPLE, -0.0928f, -0.7159f, 0.150f),
+        p(19, FruitPicker.Fruit.APPLE, -0.0374f, 0.8088f, 0.150f),
+        p(20, FruitPicker.Fruit.BLUEBERRY, 0.2597f, 0.0000f, 0.072f, host = 12),
+        p(21, FruitPicker.Fruit.BLUEBERRY, -0.7509f, -0.3250f, 0.072f, host = 9),
+        p(22, FruitPicker.Fruit.BLUEBERRY, -0.5142f, 0.6362f, 0.072f, host = 11),
+        p(23, FruitPicker.Fruit.BLUEBERRY, 0.0717f, -0.8109f, 0.072f, host = 18),
+        p(24, FruitPicker.Fruit.BLUEBERRY, 0.2811f, 0.7578f, 0.072f, host = 6),
+        p(25, FruitPicker.Fruit.BLUEBERRY, 0.7530f, -0.3092f, 0.072f, host = 10),
+        p(26, FruitPicker.Fruit.BLUEBERRY, -0.3180f, 0.0449f, 0.072f, host = 4),
+        p(27, FruitPicker.Fruit.BLUEBERRY, 0.7081f, 0.4000f, 0.072f, host = 15),
     )
 
     private val originalById = pieces.associateBy { it.id }
@@ -159,9 +161,11 @@ object FruitMix {
         val px = cos(base + delta) * radius
         val py = sin(base + delta) * radius
         val d2 = (px - forkX) * (px - forkX) + (py - forkY) * (py - forkY)
-        val near = exp(-d2 / 0.20f)
+        // Small falloff and a small nudge: the spoon pushes nearby pieces and releases them,
+        // instead of carrying a whole fruit type along with it.
+        val near = exp(-d2 / 0.055f)
         val edge = 1f - 0.65f * radius.coerceIn(0f, 1f)
-        delta += env * motion * 0.10f * near * edge
+        delta += env * motion * 0.028f * near * edge
         return Orbit(cos(base + delta) * radius, sin(base + delta) * radius, delta)
     }
 
