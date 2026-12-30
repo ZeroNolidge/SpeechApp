@@ -830,6 +830,7 @@ fun KitchenEndingScene(
                         grapeIn = FruitPicker.Fruit.GRAPE in fruitSaladFruits,
                         blueberryIn = if (FruitPicker.Fruit.BLUEBERRY in fruitSaladFruits) KitchenHandful.MAX_IN_BOWL else 0,
                         fruitStirring = true,
+                        ending = true,
                     )
                 } else PancakeStackArt(bitten, landscape = landscape, patWidthPx = patWpx, patHeightPx = patHpx)
             }
@@ -2066,12 +2067,25 @@ private fun PropArt(
  * Rory, in place of the pancake stack Rory's Kitchen's own ending shows).
  */
 @Composable
-private fun FruitBowlArt(bananaIn: Boolean, strawberryIn: Boolean, grapeIn: Boolean, blueberryIn: Int, fruitStirring: Boolean) {
+private fun FruitBowlArt(bananaIn: Boolean, strawberryIn: Boolean, grapeIn: Boolean, blueberryIn: Int, fruitStirring: Boolean, ending: Boolean = false) {
     val grapesShown = if (grapeIn) 5 else GrapesInBowl.intValue
     val strawShown = if (strawberryIn) 3 else StrawberriesInBowl.intValue
-    val autoSwirl = rememberInfiniteTransition(label = "autoSwirl").animateFloat(0f, 2f * PI.toFloat(), infiniteRepeatable(tween(1600, easing = LinearEasing), RepeatMode.Restart), label = "as")
-    val stirLive = FruitStir.live.value
-    val swirl = if (!fruitStirring) 0f else if (stirLive) FruitStir.swirl.floatValue else autoSwirl.value
+    val reduceMotion = LocalReduceMotion.current
+    // When the stir ends, coast a little farther and come to rest in the mixed scatter.
+    LaunchedEffect(ending) {
+        if (ending && !FruitStir.settled) {
+            val start = FruitStir.swirl.floatValue
+            val distance = if (start > 0f) 0.35f else 0f
+            val settle = Animatable(0f)
+            settle.animateTo(1f, tween(if (reduceMotion) 0 else 750,
+                easing = androidx.compose.animation.core.LinearOutSlowInEasing)) {
+                FruitStir.swirl.floatValue = start + distance * value
+                FruitStir.motion.floatValue = 1f - value
+            }
+            FruitStir.settled = true
+        }
+    }
+    val swirl = FruitStir.swirl.floatValue
     val finger = FruitStir.finger.value
     // K-fruit10: a small wiggle around a 45-degree base, not side to side around upright -- a
     // fork standing nearly straight up and swinging like a windshield wiper didn't read as
@@ -2115,71 +2129,38 @@ private fun FruitBowlArt(bananaIn: Boolean, strawberryIn: Boolean, grapeIn: Bool
             addRect(Rect(w * 0.13f, 0f, w * 0.87f, rimMid))
         }
         clipPath(inside) {
-            val filled = FruitScene.inBowl.value.size
-            val base = rimMid + rimH * (0.12f - 0.07f * (filled - 1).coerceIn(0, 5))
-            // Mound height at x (0..1): highest in the middle, sinking toward the sides.
-            fun mound(x: Float) = base - rimH * 0.55f * (1f - ((x - 0.5f) / 0.36f).let { it * it }).coerceAtLeast(0f)
-            fun swx(ph: Float) = sin(swirl + ph) * w * 0.07f
-            fun swy(ph: Float) = cos(swirl + ph) * rimH * 0.12f
-            if (bananaIn) translate(swx(0f), swy(0f)) {
-                val sliceR = w * 0.075f
-                listOf(0.22f to 0.15f, 0.36f to 0.0f, 0.5f to 0.25f, 0.64f to 0.05f).forEach { (x, dy) ->
-                    val c = Offset(w * x, mound(x) + rimH * dy)
-                    paperCircle(Color(0xFFFFF3C4), sliceR, c)
-                    drawCircle(Color(0xFFE8B74B), sliceR, c, style = Stroke(1.2.dp.toPx()))
-                    drawCircle(Color(0xFFF3E2A0), sliceR * 0.35f, c)
-                }
-            }
-            if (strawShown > 0) translate(swx(2.1f), swy(2.1f)) {
-                // test40: plump hearts lying on their sides, tops off, nestled in the fruit
-                val bw = w * 0.17f
-                listOf(0.20f to 0.30f, 0.44f to 0.16f, 0.62f to 0.34f).take(strawShown).forEach { (x, dy) ->
-                    paperStrawberrySide(w * x, mound(x + 0.08f) + rimH * dy + bw * 0.4f, bw, capped = false)
-                }
-            }
-            if (grapesShown > 0) translate(swx(4.2f), swy(4.2f)) {
-                // test37: nestled down INSIDE the bowl (the inner rim's own oval clips their
-                // lower halves), one more each time he pops one off the bunch.
-                val r = w * 0.05f
-                listOf(0.30f, 0.62f, 0.46f, 0.38f, 0.54f).take(grapesShown).forEachIndexed { i, x ->
-                    val c = Offset(w * x, rimMid + rimH * (0.22f - 0.12f * (i / 2)))
-                    drawOval(Color(0xFF6A3D9A), c - Offset(r * 0.85f, r), Size(r * 1.7f, r * 2f))
-                    drawOval(Color(0xFF8E5BC4), c - Offset(r * 0.7f, r * 0.95f), Size(r * 1.3f, r * 1.6f))
-                    drawCircle(Color.White.copy(alpha = 0.6f), r * 0.18f, c + Offset(-r * 0.3f, -r * 0.45f))
-                }
-            }
-            val inSet = FruitScene.inBowl.value
-            if (FruitPicker.Fruit.ORANGE in inSet) translate(swx(1.0f), swy(1.0f)) {
-                // test44: orange segments (crescents) with a pale pith edge
-                listOf(0.28f to 0.05f, 0.47f to -0.06f, 0.70f to 0.10f, 0.58f to 0.30f).forEachIndexed { i, (x, dy) ->
-                    drawOrangeSegment(Offset(w * x, mound(x) + rimH * dy), w * 0.085f, (i * 50f - 30f))
-                }
-            }
-            if (FruitPicker.Fruit.APPLE in inSet) translate(swx(3.1f), swy(3.1f)) {
-                // test44 (Ruby): cream apple chunks with red skin edges
-                listOf(0.36f to 0.02f, 0.56f to 0.18f, 0.24f to 0.26f, 0.74f to 0.0f).forEachIndexed { i, (x, dy) ->
-                    drawAppleChunk(Offset(w * x, mound(x) + rimH * dy), w * 0.07f, i * 37f - 20f)
-                }
-            }
-            if (blueberryIn > 0) translate(swx(5.5f), swy(5.5f)) {
-                // (x, depth below the mound line as a fraction of the rim height, radius scale)
-                listOf(
-                    Triple(0.34f, 0.18f, 1.0f), Triple(0.52f, 0.10f, 1.12f), Triple(0.66f, 0.30f, 0.9f),
-                    Triple(0.40f, 0.42f, 0.95f), Triple(0.58f, 0.48f, 1.05f), Triple(0.24f, 0.40f, 0.85f),
-                    Triple(0.72f, 0.22f, 0.88f), Triple(0.46f, 0.34f, 1.0f),
-                ).take(blueberryIn).forEach { (x, dy, sc) ->
-                    val r = w * 0.052f * sc
-                    val c = Offset(w * x, mound(x) + rimH * dy)
-                    drawCircle(Color(0xFF2E3A8C), r, c)
-                    drawCircle(Color(0xFF4A5BB8), r * 0.72f, c + Offset(-r * 0.12f, -r * 0.12f))
-                    drawCircle(Color(0xFF1B2260), r, c, style = Stroke(1.dp.toPx()))
-                    // highlight
-                    drawCircle(Color.White.copy(alpha = 0.75f), r * 0.2f, c + Offset(-r * 0.42f, -r * 0.42f))
-                    // little crown (the blossom end): a tiny dark star near the top
-                    val cc = c + Offset(r * 0.15f, -r * 0.3f)
-                    for (k in 0 until 5) {
-                        val ang = (k * 72f - 90f) * PI.toFloat() / 180f
-                        drawLine(Color(0xFF121640), cc, cc + Offset(cos(ang) * r * 0.26f, sin(ang) * r * 0.26f), 1.4.dp.toPx(), cap = StrokeCap.Round)
+            val mixed = fruitStirring
+            val shown = com.zeronolidge.speechapp.logic.FruitMix.shown(
+                bananaIn, strawShown, grapesShown, blueberryIn,
+                FruitPicker.Fruit.ORANGE in FruitScene.inBowl.value,
+                FruitPicker.Fruit.APPLE in FruitScene.inBowl.value,
+            )
+            val fork = finger
+            val forkX = if (fork != null) (fork.x - 0.5f) / 0.36f else cos(swirl) * 0.42f
+            val forkY = if (fork != null) (fork.y - (rimMid / h)) / 0.22f else sin(swirl) * 0.42f
+            val poses = com.zeronolidge.speechapp.logic.FruitMix.poses(shown, swirl, mixed, forkX, forkY,
+                motion = FruitStir.motion.floatValue)
+            val rx = w * 0.38f
+            val ry = rimH * 0.78f
+            for (pose in poses) {
+                val c = Offset(w * 0.5f + pose.x * rx, rimMid + pose.y * ry - rimH * 0.22f)
+                val piece = w * pose.size * 0.36f
+                rotate(pose.rotationDeg, c) {
+                    when (pose.fruit) {
+                        FruitPicker.Fruit.BANANA -> {
+                            paperCircle(Color(0xFFFFF3C4), piece, c)
+                            drawCircle(Color(0xFFE8B74B), piece, c, style = Stroke(1.2.dp.toPx()))
+                            drawCircle(Color(0xFFF3E2A0), piece * 0.35f, c)
+                        }
+                        FruitPicker.Fruit.STRAWBERRY -> paperStrawberrySide(c.x - piece * 1.05f, c.y + piece * 0.72f, piece * 2.1f, capped = false)
+                        FruitPicker.Fruit.GRAPE -> {
+                            drawOval(Color(0xFF6A3D9A), c - Offset(piece * 0.85f, piece), Size(piece * 1.7f, piece * 2f))
+                            drawOval(Color(0xFF8E5BC4), c - Offset(piece * 0.7f, piece * 0.95f), Size(piece * 1.3f, piece * 1.6f))
+                            drawCircle(Color.White.copy(alpha = 0.6f), piece * 0.18f, c + Offset(-piece * 0.3f, -piece * 0.45f))
+                        }
+                        FruitPicker.Fruit.ORANGE -> drawOrangeSegment(c, piece * 1.15f, 0f)
+                        FruitPicker.Fruit.APPLE -> drawAppleChunk(c, piece, 0f)
+                        FruitPicker.Fruit.BLUEBERRY -> paperBlueberry(c, piece)
                     }
                 }
             }
@@ -2752,6 +2733,8 @@ private object FruitStir {
     val swirl = androidx.compose.runtime.mutableFloatStateOf(0f)
     val finger = mutableStateOf<Offset?>(null)
     val live = mutableStateOf(false)
+    val motion = androidx.compose.runtime.mutableFloatStateOf(1f)
+    var settled = false
 }
 
 /** test40: a plump rounded-heart strawberry LYING ON ITS SIDE (tip to the right, shoulders and
@@ -3083,6 +3066,8 @@ private fun BoxWithConstraintsScope.FruitStirOverlay(landscape: Boolean, onDone:
     val doneCb by androidx.compose.runtime.rememberUpdatedState(onDone)
     androidx.compose.runtime.DisposableEffect(Unit) {
         FruitStir.live.value = true
+        FruitStir.motion.floatValue = 1f
+        FruitStir.settled = false
         onDispose { FruitStir.live.value = false; FruitStir.finger.value = null }
     }
     fun finish(byChild: Boolean) {
@@ -3943,6 +3928,8 @@ private fun resetFruitPlayArt() {
     FruitStir.swirl.floatValue = 0f
     FruitStir.finger.value = null
     FruitStir.live.value = false
+    FruitStir.motion.floatValue = 1f
+    FruitStir.settled = false
 }
 
 /** test44: one orange segment (a plump crescent with a pale pith edge), [r] long, at [angle]. */
@@ -4142,25 +4129,31 @@ private fun TopDownBowl(fruits: Set<FruitPicker.Fruit>, swirl: () -> Float, fing
         val inner = R * 0.84f
         drawCircle(Color(0xFFFFFDF7), inner, ctr)
         drawCircle(Color(0xFFD7CCC8), inner, ctr, style = Stroke(R * 0.015f))
-        val list = fruits.toList()
+        val shown = com.zeronolidge.speechapp.logic.FruitMix.shown(
+            FruitPicker.Fruit.BANANA in fruits,
+            if (FruitPicker.Fruit.STRAWBERRY in fruits) 3 else 0,
+            if (FruitPicker.Fruit.GRAPE in fruits) 5 else 0,
+            if (FruitPicker.Fruit.BLUEBERRY in fruits) 8 else 0,
+            FruitPicker.Fruit.ORANGE in fruits,
+            FruitPicker.Fruit.APPLE in fruits,
+        )
+        val fp0 = finger()
+        val forkX = if (fp0 != null) (fp0.x - ctr.x) / inner else cos(auto.value) * 0.45f
+        val forkY = if (fp0 != null) (fp0.y - ctr.y) / inner else sin(auto.value) * 0.45f
+        val poses = com.zeronolidge.speechapp.logic.FruitMix.poses(shown, sw, true, forkX, forkY)
         clipPath(Path().apply { addOval(Rect(ctr - Offset(inner, inner), Size(inner * 2f, inner * 2f))) }) {
-            var k = 0
-            for (f in list) {
-                for (j in 0 until 5) {
-                    val ph = k * 2.399f
-                    val rad = inner * (0.2f + 0.6f * ((k * 37) % 10) / 10f)
-                    val a = ph + sw * (1.1f - rad / inner * 0.5f)
-                    val p = ctr + Offset(cos(a) * rad, sin(a) * rad)
-                    val s = inner * 0.12f
-                    when (f) {
+            for (pose in poses) {
+                val p = ctr + Offset(pose.x * inner, pose.y * inner)
+                val s = inner * pose.size * 0.95f
+                rotate(pose.rotationDeg, p) {
+                    when (pose.fruit) {
                         FruitPicker.Fruit.BANANA -> { paperCircle(Color(0xFFFFF3C4), s, p); drawCircle(Color(0xFFE8B74B), s, p, style = Stroke(s * 0.12f)); drawCircle(Color(0xFFF3E2A0), s * 0.35f, p) }
                         FruitPicker.Fruit.STRAWBERRY -> { drawOval(Color(0xFFE53935), p - Offset(s, s * 0.8f), Size(s * 2f, s * 1.6f)); drawCircle(Color(0xFFFFEB3B), s * 0.08f, p + Offset(s * 0.3f, -s * 0.2f)); drawCircle(Color(0xFFFFEB3B), s * 0.08f, p + Offset(-s * 0.3f, s * 0.2f)) }
                         FruitPicker.Fruit.GRAPE -> { drawCircle(Color(0xFF6A3D9A), s * 0.8f, p); drawCircle(Color(0xFF8E5BC4), s * 0.55f, p - Offset(s * 0.1f, s * 0.1f)) }
-                        FruitPicker.Fruit.BLUEBERRY -> { drawCircle(Color(0xFF2E3A8C), s * 0.6f, p); drawCircle(Color(0xFF4A5BB8), s * 0.4f, p - Offset(s * 0.1f, s * 0.1f)) }
-                        FruitPicker.Fruit.ORANGE -> drawOrangeSegment(p, s * 1.1f, a * 57f)
-                        FruitPicker.Fruit.APPLE -> drawAppleChunk(p, s * 0.95f, a * 57f)
+                        FruitPicker.Fruit.BLUEBERRY -> paperBlueberry(p, s)
+                        FruitPicker.Fruit.ORANGE -> drawOrangeSegment(p, s * 1.1f, 0f)
+                        FruitPicker.Fruit.APPLE -> drawAppleChunk(p, s * 0.95f, 0f)
                     }
-                    k++
                 }
             }
         }
