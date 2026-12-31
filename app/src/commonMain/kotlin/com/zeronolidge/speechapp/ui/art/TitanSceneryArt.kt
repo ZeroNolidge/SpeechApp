@@ -307,7 +307,7 @@ fun DrawScope.titanSwamp(
 
     if (sc.rain) {
         for (d in TitanScene.rain(w, h, t, keepOut)) {
-            drawLine(Color(0x99FFFFFF), Offset(d.x, d.y), Offset(d.x - d.len * 0.15f, d.y + d.len), 2.5f, cap = StrokeCap.Round)
+            drawLine(Color.White.copy(alpha = d.alpha), Offset(d.x, d.y), Offset(d.x - d.len * TitanScene.RAIN_SLANT, d.y + d.len), 2.5f, cap = StrokeCap.Round)
         }
         for (k in 0 until 6) {
             val ph = ((t * 0.5f + k * 0.37f) % 1f)

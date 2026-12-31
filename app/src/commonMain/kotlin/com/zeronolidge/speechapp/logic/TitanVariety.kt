@@ -271,26 +271,67 @@ class TitanVariety(
  * root arch stays inside a single lane.
  */
 object TitanScene {
-    data class Drop(val x: Float, val y: Float, val len: Float)
+    data class Drop(val x: Float, val y: Float, val len: Float, val alpha: Float = RAIN_ALPHA)
     data class Fly(val x: Float, val y: Float, val r: Float)
 
     /** Sparse, slow rain: [RAIN_DROPS] drops falling at [RAIN_SPEED] screen heights a second. */
     const val RAIN_DROPS = 22
     const val RAIN_SPEED = 0.16f
+    const val RAIN_ALPHA = 0x99 / 255f
+    /** Every drop falls with the same gentle wind: this far left per pixel down. */
+    const val RAIN_SLANT = 0.15f
     const val FIREFLIES = 9
 
     private fun hit(x: Float, y: Float, w: Float, h: Float, keepOut: List<Titan.Box>, gap: Float) =
         keepOut.any { it.overlaps(Titan.Box(x, y, w, h), gap) }
 
+    private fun mix(value: UInt): UInt {
+        var v = value
+        v = (v xor (v shr 16)) * 0x7feb352du
+        v = (v xor (v shr 15)) * 0x846ca68bu
+        return v xor (v shr 16)
+    }
+
+    /** Deterministic, independent values in [0, 1) for each drop, property and fall. */
+    private fun rainRandom(i: Int, salt: Int, cycle: Int = 0): Float {
+        var v = mix((i + 1).toUInt() * 0x9e3779b9u xor (salt + 1).toUInt() * 0x85ebca6bu)
+        v = mix(v xor mix(cycle.toUInt() + 0x165667b1u))
+        return (v shr 8).toInt() / 16777216f
+    }
+
+    private fun positiveMod(v: Float, m: Float): Float = ((v % m) + m) % m
+
+    // Spread the initial fall phases through the height, in a separately shuffled order,
+    // so that random clumps do not leave large patches without rain.
+    private val rainPhases = FloatArray(RAIN_DROPS).also { phases ->
+        val order = (0 until RAIN_DROPS).sortedBy { rainRandom(it, 5) }
+        for (rank in 0 until RAIN_DROPS) {
+            val i = order[rank]
+            phases[i] = (rank + 0.15f + 0.70f * rainRandom(i, 1)) / RAIN_DROPS
+        }
+    }
+
     fun rain(w: Float, h: Float, t: Float, keepOut: List<Titan.Box>): List<Drop> {
-        val len = h * 0.035f
         val out = ArrayList<Drop>(RAIN_DROPS)
+        if (w <= 0f || h <= 0f) return out
         for (i in 0 until RAIN_DROPS) {
-            val fx = ((i * 0.6180339f + 0.13f) % 1f)
-            val phase = ((i * 0.3819660f + 0.41f) % 1f)
-            val x = fx * w + 6f * kotlin.math.sin(t * 0.7f + i)
-            val y = (((t * RAIN_SPEED + phase) % 1f) * (h + len * 2)) - len
-            if (!hit(x - 2f, y, 4f, len, keepOut, 10f)) out += Drop(x, y, len)
+            val speed = 0.75f + 0.50f * rainRandom(i, 0)
+            val phase = rainPhases[i]
+            val len = h * 0.035f * (0.70f + 0.60f * rainRandom(i, 2))
+            val alpha = RAIN_ALPHA * (0.85f + 0.30f * rainRandom(i, 3))
+            val progress = t * RAIN_SPEED * speed + phase
+            val cycle = kotlin.math.floor(progress)
+            val f = progress - cycle
+            // The whole streak is offscreen when it wraps from the bottom to the top.
+            val margin = 4f
+            val y = f * (h + len * 2f) - len
+            // Fall straight with the wind, along the same slant for every drop.
+            val left = -margin
+            val right = w + len * RAIN_SLANT + margin
+            val span = right - left
+            val rawX = rainRandom(i, 4, cycle.toInt()) * span - y * RAIN_SLANT - left
+            val x = left + positiveMod(rawX, span)
+            if (!hit(x - 2f, y, 4f, len, keepOut, 10f)) out += Drop(x, y, len, alpha)
         }
         return out
     }
